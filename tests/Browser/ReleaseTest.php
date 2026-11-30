@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\PlatformLink;
 use App\Models\ReleaseFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 test('files are uploaded on the release page, the cover shows and audio gets a player', function () {
@@ -151,4 +153,30 @@ test('the files of a release are shown by type, images with a thumbnail and audi
         ->click('[role="tab"]:has-text("All")')
         ->assertSee('press sheet.pdf')
         ->assertNoJavaScriptErrors();
+});
+
+test('a release that is on Discogs already is linked by pasting its address into the Discogs row', function () {
+    Http::fake(['*' => Http::response([], 404)]);
+    $scenario = royaltyScenario();
+    // Without a barcode the browser does not search MusicBrainz.
+    $scenario['release']->update(['upc' => null]);
+    $this->actingAs($scenario['admin']);
+    $linked = fn () => PlatformLink::query()->withoutGlobalScopes()->where('release_id', $scenario['release']->id)->where('platform', 'discogs')->value('url');
+
+    $page = visit("/releases/{$scenario['release']->id}")
+        ->assertSee('Already on Discogs?')
+        // A master release is not a release page: the browser keeps the form from being sent.
+        ->type('[data-link-existing="discogs"] input[name="url"]', 'https://www.discogs.com/master/654321')
+        ->click('[data-link-existing="discogs"] button')
+        ->wait(0.5);
+
+    expect($linked())->toBeNull();
+
+    $page->clear('[data-link-existing="discogs"] input[name="url"]')
+        ->type('[data-link-existing="discogs"] input[name="url"]', 'https://www.discogs.com/release/123456-Example-Artist-Example-Release')
+        ->click('[data-link-existing="discogs"] button')
+        ->assertSee('Link added.')
+        ->assertNoJavaScriptErrors();
+
+    expect($linked())->toBe('https://www.discogs.com/release/123456-Example-Artist-Example-Release');
 });

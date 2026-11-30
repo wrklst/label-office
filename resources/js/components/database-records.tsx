@@ -1,9 +1,11 @@
-import { Deferred, router, usePage } from '@inertiajs/react';
+import { Deferred, Form, router, usePage } from '@inertiajs/react';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import PlatformLinkController from '@/actions/App/Http/Controllers/PlatformLinkController';
 import { Panel } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
     Table,
@@ -77,6 +79,100 @@ async function readMusicBrainz(lookup: Lookup): Promise<string | null> {
     }
 
     return read(release);
+}
+
+/** The release pages each database's field takes, checked by the browser before saving. */
+const PAGES = {
+    musicbrainz: {
+        pattern: 'https?://(www\\.|beta\\.)?musicbrainz\\.org/release/.+',
+        placeholder: 'https://musicbrainz.org/release/…',
+        hint: 'Found by its barcode when MusicBrainz has it.',
+    },
+    discogs: {
+        pattern: 'https?://(www\\.)?discogs\\.com/(.+/)?release/(edit/)?\\d+.*',
+        placeholder: 'https://www.discogs.com/release/123456',
+        hint: 'Found through MusicBrainz or the Discogs ID in the release form when they have it.',
+    },
+};
+
+/**
+ * For a release not linked to a database: paste the address of its page
+ * there when it is on it already, or add it.
+ */
+function LinkExisting({
+    database,
+    releaseId,
+}: {
+    database: DatabaseRecord;
+    releaseId: number;
+}) {
+    const page = PAGES[database.platform];
+
+    return (
+        <div className="grid gap-2 text-sm">
+            <p className="text-muted-foreground">
+                {page.hint} Already on {database.name}? Paste the address of its
+                release page.
+            </p>
+            <div className="flex flex-wrap items-start gap-2">
+                <Form
+                    {...PlatformLinkController.store.form()}
+                    options={{ preserveScroll: true }}
+                    resetOnSuccess
+                    data-link-existing={database.platform}
+                    className="flex min-w-64 flex-1 flex-wrap items-start gap-2"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <input
+                                type="hidden"
+                                name="release_id"
+                                value={releaseId}
+                            />
+                            <input
+                                type="hidden"
+                                name="platform"
+                                value={database.platform}
+                            />
+                            <div className="grid min-w-56 flex-1 gap-1">
+                                <Input
+                                    name="url"
+                                    type="url"
+                                    required
+                                    pattern={page.pattern}
+                                    title={`The address of a release page on ${database.name}, like ${page.placeholder}`}
+                                    placeholder={page.placeholder}
+                                    aria-label={`Address on ${database.name}`}
+                                />
+                                {errors.url && (
+                                    <p className="text-sm text-red-600">
+                                        {errors.url}
+                                    </p>
+                                )}
+                            </div>
+                            <Button size="sm" disabled={processing}>
+                                Link
+                            </Button>
+                        </>
+                    )}
+                </Form>
+                <Button variant="outline" size="sm" asChild>
+                    <a
+                        href={
+                            database.platform === 'musicbrainz'
+                                ? musicbrainz.url(releaseId)
+                                : discogs.url(releaseId)
+                        }
+                        {...(database.platform === 'musicbrainz'
+                            ? { target: '_blank', rel: 'noreferrer' }
+                            : {})}
+                    >
+                        Add to {database.name}
+                    </a>
+                </Button>
+            </div>
+        </div>
+    );
 }
 
 function Records({ releaseId }: { releaseId: number }) {
@@ -153,30 +249,10 @@ function Records({ releaseId }: { releaseId: number }) {
                             )}
                         </div>
                         {database.url === null && browser !== 'reading' && (
-                            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                                <span>
-                                    {database.platform === 'musicbrainz'
-                                        ? 'Not found on MusicBrainz by its barcode.'
-                                        : 'Found through its MusicBrainz page or the Discogs ID in the release form, when it is there.'}
-                                </span>
-                                <Button variant="outline" size="sm" asChild>
-                                    <a
-                                        href={
-                                            database.platform === 'musicbrainz'
-                                                ? musicbrainz.url(releaseId)
-                                                : discogs.url(releaseId)
-                                        }
-                                        {...(database.platform === 'musicbrainz'
-                                            ? {
-                                                  target: '_blank',
-                                                  rel: 'noreferrer',
-                                              }
-                                            : {})}
-                                    >
-                                        Add to {database.name}
-                                    </a>
-                                </Button>
-                            </div>
+                            <LinkExisting
+                                database={database}
+                                releaseId={releaseId}
+                            />
                         )}
                         {browser === 'failed' && (
                             <p className="text-sm text-muted-foreground">
