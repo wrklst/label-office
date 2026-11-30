@@ -1,8 +1,7 @@
-import { Form } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { Upload } from 'lucide-react';
 import PlayCountController from '@/actions/App/Http/Controllers/PlayCountController';
 import { DeleteButton } from '@/components/delete-button';
-import { Field } from '@/components/field';
 import { MoversPanel, PlayReport } from '@/components/income-report';
 import type { Movers, Report } from '@/components/income-report';
 import { EmptyState, Page, Panel } from '@/components/page';
@@ -10,7 +9,6 @@ import { Pagination } from '@/components/pagination';
 import { PlatformIcon } from '@/components/platform-icon';
 import { SortableHead } from '@/components/sortable-head';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Table,
     TableBody,
@@ -23,6 +21,7 @@ import { useFilters } from '@/hooks/use-filters';
 import { serverSorter } from '@/hooks/use-table-sort';
 import type { SortDirection } from '@/hooks/use-table-sort';
 import { count, date, quantity } from '@/lib/format';
+import { create as createImport } from '@/routes/data-imports';
 import { index } from '@/routes/play-counts';
 import type { Paginated } from '@/types';
 
@@ -71,71 +70,44 @@ export default function PlayCounts({
         >
             <Panel
                 title="Import a file"
-                description="The file as the portal exported it, CSV or Excel. The platform and the days are read from it; a file without dates counts as the total up to today. A newer file replaces earlier counts of the same track and platform for the days it covers."
+                description="A play count export goes in like any other file, under Import a file, which recognises it by its columns. The platform and the days are read from the file; a file without dates counts as the total up to today. A newer file replaces earlier counts of the same track and platform for the days it covers."
             >
-                <Form
-                    {...PlayCountController.store.form()}
-                    options={{ preserveScroll: true }}
-                    resetOnSuccess
-                    className="grid gap-4"
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <div className="grid gap-4 md:max-w-md">
-                                <Field
-                                    label="File"
-                                    htmlFor="play_count_file"
-                                    error={errors.file}
-                                    required
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <ul className="grid gap-0.5 text-xs text-muted-foreground">
+                        {zebralutionExport && (
+                            <li>
+                                Zebralution:{' '}
+                                <a
+                                    href={zebralutionExport}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="font-medium text-foreground underline underline-offset-4"
                                 >
-                                    <Input
-                                        id="play_count_file"
-                                        name="file"
-                                        type="file"
-                                        accept=".csv,.txt,.tsv,.xlsx"
-                                        required
-                                    />
-                                </Field>
-                            </div>
-                            <div className="flex flex-wrap items-start justify-between gap-4">
-                                <ul className="grid gap-0.5 text-xs text-muted-foreground">
-                                    {zebralutionExport && (
-                                        <li>
-                                            Zebralution:{' '}
-                                            <a
-                                                href={zebralutionExport}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="font-medium text-foreground underline underline-offset-4"
-                                            >
-                                                download the streams since the
-                                                last import
-                                            </a>
-                                            , by track, platform and day. Sign
-                                            in to{' '}
-                                            <a
-                                                href="https://zebralution.tools"
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="underline underline-offset-4"
-                                            >
-                                                Zebralution Tools
-                                            </a>{' '}
-                                            first.
-                                        </li>
-                                    )}
-                                    {SOURCES.map((source) => (
-                                        <li key={source}>{source}</li>
-                                    ))}
-                                </ul>
-                                <Button type="submit" disabled={processing}>
-                                    <Upload />
-                                    Import play counts
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </Form>
+                                    download the streams since the last import
+                                </a>
+                                , by track, platform and day. Sign in to{' '}
+                                <a
+                                    href="https://zebralution.tools"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="underline underline-offset-4"
+                                >
+                                    Zebralution Tools
+                                </a>{' '}
+                                first.
+                            </li>
+                        )}
+                        {SOURCES.map((source) => (
+                            <li key={source}>{source}</li>
+                        ))}
+                    </ul>
+                    <Button asChild>
+                        <Link href={createImport()}>
+                            <Upload />
+                            Import a file
+                        </Link>
+                    </Button>
+                </div>
             </Panel>
 
             <PlayReport report={report} />

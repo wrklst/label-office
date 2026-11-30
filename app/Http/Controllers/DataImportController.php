@@ -7,17 +7,20 @@ use App\Enums\RoyaltyTool;
 use App\Http\Requests\DataImportRequest;
 use App\Models\DataImport;
 use App\Models\Item;
+use App\Models\Label;
 use App\Models\Transaction;
 use App\Services\Imports\DuplicateFinder;
 use App\Services\Imports\ImporterRegistry;
 use App\Services\Imports\Importers\TemplateImporter;
 use App\Services\Imports\ImportException;
 use App\Services\Imports\ImportRunner;
+use App\Services\Imports\PlayCountImport;
 use App\Services\Imports\Readers\ReaderFactory;
 use App\Services\Reports\IncomeReport;
 use App\Services\Royalties\MoneyFlow;
 use App\Support\CurrentLabel;
 use App\Support\Filters;
+use App\Support\IncomingFile;
 use App\Support\PageSize;
 use App\Support\Services;
 use App\Support\Sorting;
@@ -90,16 +93,27 @@ class DataImportController extends Controller
         ]);
     }
 
-    public function store(DataImportRequest $request, ImportRunner $runner, ImporterRegistry $importers, ReaderFactory $readers, CurrentLabel $currentLabel): RedirectResponse
+    public function store(DataImportRequest $request, ImportRunner $runner, ImporterRegistry $importers, ReaderFactory $readers, PlayCountImport $playCounts, CurrentLabel $currentLabel): RedirectResponse
     {
         $label = $currentLabel->get();
         $file = $request->statement($label->id);
         $hash = hash_file('sha256', $file->path());
 
+        $detect = $request->validated('importer') === ImporterRegistry::AUTO;
+
         try {
             $importer = $importers->resolve($request->validated('importer'), $readers->open($file->path()));
         } catch (ImportException $exception) {
+            if ($detect) {
+                return $this->playCounts($label, $file, $exception, $playCounts);
+            }
+
             throw ValidationException::withMessages(['file' => $exception->getMessage()]);
+        }
+
+        // The template takes any table with a "total" anywhere, even a play count export's totals line.
+        if ($detect && $importer instanceof TemplateImporter && $playCounts->recognises($file->path())) {
+            return $this->playCounts($label, $file, null, $playCounts);
         }
 
         if ($importer->requiresPaidDate() && $request->validated('default_paid_timestamp') === null) {
@@ -159,6 +173,35 @@ class DataImportController extends Controller
         Inertia::flash('toast', $this->outcome($runner->run($dataImport, $currentLabel->get())));
 
         return to_route('data-imports.show', $dataImport);
+    }
+
+    /**
+     * A file that is a portal's play counts rather than a statement goes
+     * to Play counts, so one upload takes every kind of file. The layouts
+     * of the sources are tried first, then play counts, then the template.
+     *
+     * ponytail: a sheet in the template layout that also has a "plays" or "streams" column and a track is taken as play counts; ask which it is if such a file turns up.
+     */
+    private function playCounts(Label $label, IncomingFile $file, ?ImportException $notStatement, PlayCountImport $playCounts): RedirectResponse
+    {
+        try {
+            $result = $playCounts->import($label, $file->path(), $file->name);
+        } catch (ImportException $exception) {
+            throw ValidationException::withMessages(['file' => ($notStatement === null ? '' : $notStatement->getMessage().' '.__('Nor is it play counts:').' ').$exception->getMessage()]);
+        } finally {
+            $file->discard();
+        }
+
+        $missing = $result['counts'] - $result['matched'];
+
+        Inertia::flash('toast', [
+            'type' => $missing === 0 ? 'success' : 'warning',
+            'message' => $missing === 0
+                ? __(':count play counts imported.', ['count' => $result['counts']])
+                : __(':count play counts imported, :missing of them for tracks the catalog does not have under that name.', ['count' => $result['counts'], 'missing' => $missing]),
+        ]);
+
+        return to_route('play-counts.index');
     }
 
     /**

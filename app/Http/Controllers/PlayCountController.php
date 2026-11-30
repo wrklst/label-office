@@ -2,11 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\DataImportRequest;
 use App\Models\PlayCount;
 use App\Models\Transaction;
-use App\Services\Imports\ImportException;
-use App\Services\Imports\PlayCountImport;
 use App\Services\Reports\IncomeReport;
 use App\Support\CurrentLabel;
 use App\Support\PageSize;
@@ -18,7 +15,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -92,32 +88,6 @@ class PlayCountController extends Controller
                     ],
                 ]),
         ]);
-    }
-
-    public function store(Request $request, PlayCountImport $import, CurrentLabel $currentLabel): RedirectResponse
-    {
-        $request->validate([
-            'file' => ['required', 'file', 'max:'.DataImportRequest::MAX_KILOBYTES, 'extensions:'.implode(',', DataImportRequest::EXTENSIONS)],
-        ]);
-
-        try {
-            $result = $import->import(
-                $currentLabel->get(), $request->file('file')->getRealPath(), $request->file('file')->getClientOriginalName(),
-            );
-        } catch (ImportException $exception) {
-            throw ValidationException::withMessages(['file' => $exception->getMessage()]);
-        }
-
-        $missing = $result['counts'] - $result['matched'];
-
-        Inertia::flash('toast', [
-            'type' => $missing === 0 ? 'success' : 'warning',
-            'message' => $missing === 0
-                ? __(':count play counts imported.', ['count' => $result['counts']])
-                : __(':count play counts imported, :missing of them for tracks the catalog does not have under that name.', ['count' => $result['counts'], 'missing' => $missing]),
-        ]);
-
-        return to_route('play-counts.index');
     }
 
     public function destroy(string $batch): RedirectResponse

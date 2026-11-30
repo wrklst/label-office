@@ -42,7 +42,7 @@ export default function CreateDataImport({
             key: AUTO,
             name: 'Detect automatically',
             description:
-                'The source and layout are recognised from the columns of the file.',
+                "The source and layout are recognised from the columns of the file. A play count export, such as Spotify's Songs or Subvert's analytics, goes to Play counts; the dates and options below are not needed for it.",
             requires_paid_date: false,
         },
         ...sources.map((source) => ({
@@ -109,14 +109,14 @@ export default function CreateDataImport({
     setLayoutProps({
         breadcrumbs: [
             { title: 'Data imports', href: index() },
-            { title: 'Import a statement', href: '#' },
+            { title: 'Import a file', href: '#' },
         ],
     });
 
     return (
         <Page
-            title="Import a statement"
-            description="The file is checked and imported in one go. If anything stops the import, nothing is saved."
+            title="Import a file"
+            description="Statements and play count exports, recognised by their columns. The file is checked and imported in one go. If anything stops the import, nothing is saved."
         >
             <form onSubmit={submit} className="grid max-w-4xl gap-6">
                 <Panel title="1. Where is the file from?">

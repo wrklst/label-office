@@ -86,9 +86,7 @@ export default function CatalogManager({
                     description="Import a distributor statement to build it automatically."
                     action={
                         <Button asChild>
-                            <Link href={createImport()}>
-                                Import a statement
-                            </Link>
+                            <Link href={createImport()}>Import a file</Link>
                         </Button>
                     }
                 />

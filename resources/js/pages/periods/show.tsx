@@ -260,7 +260,7 @@ export default function ShowPeriod({
                             href={createImport()}
                             className="underline underline-offset-4"
                         >
-                            Import a statement
+                            Import a file
                         </Link>{' '}
                         and set its paid date inside the period.
                     </p>

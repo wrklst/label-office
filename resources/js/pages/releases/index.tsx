@@ -134,9 +134,7 @@ export default function Releases({
                     action={
                         !filtered ? (
                             <Button asChild>
-                                <Link href={createImport()}>
-                                    Import a statement
-                                </Link>
+                                <Link href={createImport()}>Import a file</Link>
                             </Button>
                         ) : undefined
                     }

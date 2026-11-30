@@ -102,7 +102,7 @@ export default function DataImports({
                 <Button asChild>
                     <Link href={create()}>
                         <Upload />
-                        Import a statement
+                        Import a file
                     </Link>
                 </Button>
             }
@@ -149,7 +149,7 @@ export default function DataImports({
                     action={
                         filtered ? undefined : (
                             <Button asChild>
-                                <Link href={create()}>Import a statement</Link>
+                                <Link href={create()}>Import a file</Link>
                             </Button>
                         )
                     }

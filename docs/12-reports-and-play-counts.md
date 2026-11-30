@@ -4,7 +4,7 @@ Every page that has income shows it in the same report: the dashboard for the wh
 
 ## The dashboard
 
-The first page after signing in. Until a first statement is imported it says **Nothing imported yet** and offers **Import a statement**. After that it shows, from top to bottom:
+The first page after signing in. Until a first statement is imported it says **Nothing imported yet** and offers **Import a file**. After that it shows, from top to bottom:
 
 - **Needs attention before the next statements**, only when there is something to do. Each line is a link, and the counts cover the whole label, not the chosen dates:
 
@@ -91,11 +91,13 @@ With **DSP** ticked the export takes only the kind of figure that is active in t
 
 ### Importing a file
 
-1. Open **Importing → Play counts**.
-2. In the panel **Import a file** choose the file: CSV, TSV, TXT or Excel (`.xlsx`), up to 50 MB.
-3. Choose **Import play counts**.
+Play counts go in through the same upload as statements.
 
-Nothing else is asked: no platform, no dates, no paid date. Everything is read from the file. The platform is the one the lines name, otherwise the one in the file name (`spotify-songs.csv`), otherwise the one the columns give away (at present Spotify's **Songs** export and Subvert's analytics export). A line of the type `release`, which Subvert adds up from the release's tracks, is skipped. A file that names none, such as a distributor's export of all platforms together, is listed as **Unknown**. So is a platform the application has no name for. A file without dates counts as the total up to the day it is imported and replaces every earlier count of its tracks on that platform.
+1. Open **Importing → Data imports** and choose **Import a file**, or **Import a file** on **Importing → Play counts**.
+2. Leave **Detect automatically** and choose the file: CSV, TSV, TXT or Excel (`.xlsx`), up to 50 MB.
+3. Choose **Import**. The file is recognised as play counts by its columns, and you land on **Play counts**.
+
+The dates and options of the form are not needed: no platform, no dates, no paid date. Everything is read from the file. A file uploaded with a source picked instead of **Detect automatically** is only read as that source's statement. The platform is the one the lines name, otherwise the one in the file name (`spotify-songs.csv`), otherwise the one the columns give away (at present Spotify's **Songs** export and Subvert's analytics export). A line of the type `release`, which Subvert adds up from the release's tracks, is skipped. A file that names none, such as a distributor's export of all platforms together, is listed as **Unknown**. So is a platform the application has no name for. A file without dates counts as the total up to the day it is imported and replaces every earlier count of its tracks on that platform.
 
 The file is read by what its columns are called, not by where it comes from:
 

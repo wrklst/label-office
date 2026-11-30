@@ -66,11 +66,7 @@ class PlayCountImport
     public function import(Label $label, string $path, string $filename): array
     {
         $reader = $this->readers->open($path);
-        $found = $reader->locateHeader(function (array $headers): bool {
-            $index = self::index($headers);
-
-            return isset($index['plays']) && (isset($index['track']) || isset($index['isrc']));
-        });
+        $found = $reader->locateHeader(self::fits(...));
 
         if (! $found) {
             throw new ImportException('The file needs a column with the play count, called "plays" or "streams", and one naming the track, called "track", "song" or "isrc". Found: '.(implode(', ', array_filter($reader->headers())) ?: 'no header row').'.');
@@ -158,6 +154,24 @@ class PlayCountImport
         $unmatched = array_values(array_unique(array_column(array_filter($counts, fn (array $count): bool => $count['track_id'] === null), 'track_name')));
 
         return ['batch' => $batch, 'counts' => count($counts), 'matched' => count(array_filter($counts, fn (array $count): bool => $count['track_id'] !== null)), 'unmatched' => $unmatched];
+    }
+
+    /**
+     * Whether the file has a column with the play count and one naming the track.
+     */
+    public function recognises(string $path): bool
+    {
+        return $this->readers->open($path)->locateHeader(self::fits(...));
+    }
+
+    /**
+     * @param  list<string|null>  $headers
+     */
+    private static function fits(array $headers): bool
+    {
+        $index = self::index($headers);
+
+        return isset($index['plays']) && (isset($index['track']) || isset($index['isrc']));
     }
 
     /**

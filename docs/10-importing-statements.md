@@ -15,13 +15,15 @@ Most money enters the books through an import: you upload the statement a distri
 
 Files can be CSV or Excel (`.xlsx`), up to 50 MB. The encoding, the separator and title lines above the header are worked out for you.
 
+The same upload takes play count exports, such as Spotify's **Songs** export or Subvert's analytics export. With **Detect automatically** the layouts above are tried first, then play counts, and last the spreadsheet template, which takes any table with a "total" column. A play count file goes to **Importing → Play counts**; see [Reports and play counts](12-reports-and-play-counts.md).
+
 Bandcamp sales can also be fetched automatically, without uploading anything: see [Bandcamp](11-bandcamp.md). A source that is missing can be added with a small class: see [Extending](51-extending.md).
 
 Zebralution, Bandcamp and Rightz Audio are services the label can switch off under **Settings → Connections**; see [Connections](42-connections.md). A switched-off service is no longer offered as a source on the upload form. A file in its layout is still recognised by automatic detection, and what was imported before stays.
 
 ## Importing a file
 
-1. Open **Importing → Data imports** and choose **Import a statement**.
+1. Open **Importing → Data imports** and choose **Import a file**.
 2. In the panel **1. Where is the file from?** leave it on **Detect automatically**, or pick the source. The layout is recognised by the columns of the file, so the two Zebralution layouts are one entry.
 3. In **2. File** drop the file on the field or click **browse**. It is sent when you choose **Import**. The name of the import defaults to the file name.
 4. In **3. Dates** enter the **Paid date**: the day the money reached your bank account. It decides which accounting period the lines count in. For sources that carry no payment date it is required; for the others it is used for lines without one. Tick **Use this paid date for every line** to override dates the file does contain. The **Sale date** works the same way, for lines without a sale date, with **Use this sale date for every line**.

@@ -19,7 +19,7 @@ test('a portal export is read by its columns and matched to tracks by name', fun
     $track = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track']);
     $remix = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track (Example Remix)']);
 
-    $this->actingAs(labelAdmin($label))->post(route('play-counts.store'), [
+    $this->actingAs(labelAdmin($label))->post(route('data-imports.store'), ['importer' => 'auto',
         'file' => playCountFile("song,listeners,streams,saves\nExample Track,40,120,3\nExample Track - Example Remix,5,9,0\nUnknown Song,1,2,0\nTotal,,,\n"),
     ])->assertRedirect(route('play-counts.index'));
 
@@ -46,7 +46,7 @@ test('a Subvert analytics export is counted for Subvert, without the release lin
     $titleTrack = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Release']);
     $track = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track']);
 
-    $this->actingAs(labelAdmin($label))->post(route('play-counts.store'), [
+    $this->actingAs(labelAdmin($label))->post(route('data-imports.store'), ['importer' => 'auto',
         'file' => playCountFile(
             "Type,Name,Release,Plays,Completed Plays,Completion Rate (%),Unique Listeners,Downloads,Sales,Revenue Gross ($),Processing Fees ($),Revenue Net ($)\n"
             ."release,Example Release,,30,12,40,9,1,1,5.00,0.25,4.75\n"
@@ -65,7 +65,7 @@ test('the template names platform, period and ISRC on each line, and a recording
     $single = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track', 'isrc' => 'ZZTST2600001']);
     Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track (Album Version)', 'isrc' => 'ZZTST2600001']);
 
-    $this->actingAs(labelAdmin($label))->post(route('play-counts.store'), [
+    $this->actingAs(labelAdmin($label))->post(route('data-imports.store'), ['importer' => 'auto',
         'file' => playCountFile("platform,isrc,track,artist,from,to,plays,listeners\nTidal,ZZ-TST-26-00001,Some Other Spelling,Example Artist,2026-01-01,2026-03-31,1250,\n"),
     ])->assertSessionHasNoErrors();
 
@@ -84,7 +84,7 @@ test('a newer file replaces counts of the same track and platform for the days i
     $tidal = PlayCount::factory()->create([...$shared, 'platform' => 'tidal', 'plays' => 30, 'period_start' => '2026-01-01', 'period_end' => '2026-01-31']);
     $other = PlayCount::factory()->create(['platform' => 'spotify', 'track_name' => 'Example Track', 'period_start' => '2026-01-01', 'period_end' => '2026-01-31']);
 
-    $this->actingAs(labelAdmin($label))->post(route('play-counts.store'), [
+    $this->actingAs(labelAdmin($label))->post(route('data-imports.store'), ['importer' => 'auto',
         'file' => playCountFile("track,date,dsp,plays\nExample Track,2026-01-15,Spotify,7\nExample Track,2026-01-15,Example Jukebox,3\nExample Track,2026-01-15,qqmusic,4\n"),
     ])->assertSessionHasNoErrors();
 
@@ -98,12 +98,12 @@ test('a file with songs the catalog does not have is a warning, one that matches
     $label = Label::factory()->create();
     Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track']);
 
-    $this->actingAs(labelAdmin($label))->post(route('play-counts.store'), [
+    $this->actingAs(labelAdmin($label))->post(route('data-imports.store'), ['importer' => 'auto',
         'file' => playCountFile("song,listeners,streams,saves\nExample Track,40,120,3\nUnknown Song,1,2,0\n"),
     ])->assertInertiaFlash('toast.type', 'warning')
         ->assertInertiaFlash('toast.message', '2 play counts imported, 1 of them for tracks the catalog does not have under that name.');
 
-    $this->post(route('play-counts.store'), [
+    $this->post(route('data-imports.store'), ['importer' => 'auto',
         'file' => playCountFile("song,listeners,streams,saves\nExample Track,40,120,3\n", 'other-plays.csv'),
     ])->assertInertiaFlash('toast.type', 'success');
 });
@@ -117,7 +117,7 @@ test('a file that names neither platform nor dates is the total up to today and 
     $spotify = PlayCount::factory()->create([...$shared, 'platform' => 'spotify', 'plays' => 20, 'period_start' => '2025-06-01', 'period_end' => '2025-06-30']);
 
     // Two columns share a header, as in a distributor's export: the later one names the track.
-    $this->actingAs(labelAdmin($label))->post(route('play-counts.store'), [
+    $this->actingAs(labelAdmin($label))->post(route('data-imports.store'), ['importer' => 'auto',
         'file' => playCountFile("EAN;Title;ISRC;Title;Country;Streams\n4000000000001;Example Release;ZZTST2600001;Example Track;DE;5\n4000000000001;Example Release;ZZTST2600001;Example Track;GB;2\n"),
     ])->assertSessionHasNoErrors();
 
@@ -132,17 +132,17 @@ test('a file that names neither platform nor dates is the total up to today and 
         ->where('files.data.0.platforms', [['key' => 'unknown', 'name' => 'Unknown']]));
 });
 
-test('a file that cannot be read as play counts is refused and nothing is stored', function (string $content, array $fields, string $message) {
+test('a file that is neither a statement nor readable as play counts is refused and nothing is stored', function (string $content, array $fields, string $message) {
     $label = Label::factory()->create();
     Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track']);
 
-    $this->actingAs(labelAdmin($label))->post(route('play-counts.store'), ['file' => playCountFile($content), ...$fields])
+    $this->actingAs(labelAdmin($label))->post(route('data-imports.store'), ['importer' => 'auto', 'file' => playCountFile($content), ...$fields])
         ->assertSessionHasErrors(['file' => $message]);
 
     expect(PlayCount::query()->withoutGlobalScope('label')->count())->toBe(0);
 })->with([
-    'no play count column' => ["song,revenue\nExample Track,5\n", [], 'The file needs a column with the play count, called "plays" or "streams", and one naming the track, called "track", "song" or "isrc". Found: song, revenue.'],
-    'second line breaks' => ["song,streams,date\nExample Track,5,2026-01-01\nExample Track,5,01/02/2026\n", [], 'Line 3: The date "01/02/2026" in "date" can be read two ways. Use the format 2026-03-31.'],
+    'no play count column' => ["song,revenue\nExample Track,5\n", [], 'The file was not recognised as a statement of any known source. Choose the source it comes from, or bring it into the spreadsheet template layout. Nor is it play counts: The file needs a column with the play count, called "plays" or "streams", and one naming the track, called "track", "song" or "isrc". Found: song, revenue.'],
+    'second line breaks' => ["song,streams,date\nExample Track,5,2026-01-01\nExample Track,5,01/02/2026\n", [], 'The file was not recognised as a statement of any known source. Choose the source it comes from, or bring it into the spreadsheet template layout. Nor is it play counts: Line 3: The date "01/02/2026" in "date" can be read two ways. Use the format 2026-03-31.'],
 ]);
 
 test('deleting a file removes its counts and only those of the own label', function () {
@@ -158,7 +158,6 @@ test('deleting a file removes its counts and only those of the own label', funct
 
 test('play counts are for label admins', function () {
     $this->get(route('play-counts.index'))->assertRedirect(route('login'));
-    $this->post(route('play-counts.store'))->assertRedirect(route('login'));
 });
 
 test('the page links to the Zebralution export from a week before the last counted day until yesterday', function () {

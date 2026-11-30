@@ -71,7 +71,7 @@ export default function Dashboard({
                         <Button asChild>
                             <Link href={createImport()}>
                                 <Upload />
-                                Import a statement
+                                Import a file
                             </Link>
                         </Button>
                     }

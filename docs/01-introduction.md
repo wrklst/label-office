@@ -44,7 +44,7 @@ The arithmetic is explained with numbers in [Periods, statements and payouts](32
 This assumes the software is installed and you can sign in. If not, start with [Installation](02-installation.md).
 
 1. **Create your label.** After the first sign-in the page **Set up your label** asks for the label's name and accounting currency. The currency cannot be changed once transactions exist. Only an account made with `royalties:create-user` that has no label yet, and an admin of a label, may open a label; someone who was invited to a label cannot.
-2. **Import a statement.** Open **Importing → Data imports**, choose **Import a statement** and upload a file from your distributor. The source is detected from the columns. See [Importing statements](10-importing-statements.md).
+2. **Import a statement.** Open **Importing → Data imports**, choose **Import a file** and upload a file from your distributor. The source is detected from the columns. See [Importing statements](10-importing-statements.md).
 3. **Look at what was created.** **Catalog → Releases** now lists the releases named in the file. Open one to see its tracks and its income by track and platform.
 4. **Add a payee and a contract.** Under **Deals → Payees** create the artist, then under **Deals → Contracts** a contract that gives them, say, 50%. See [Contracts, payees and ledgers](30-contracts-payees-and-ledgers.md).
 5. **Assign the contract.** Open **Catalog → Catalog manager** and choose the contract beside the release. It is written on the tracks of that release, and every transaction of them now follows it.
