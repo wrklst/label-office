@@ -30,6 +30,9 @@ class DatabaseComparison
     /** What was read is kept this long, so a page view does not ask again. */
     private const int CACHE_HOURS = 6;
 
+    /** A database that did not answer is asked again after this long, or on request. */
+    private const int RETRY_MINUTES = 10;
+
     /** Lengths closer than this are the same. */
     private const int LENGTH_TOLERANCE = 2;
 
@@ -262,9 +265,7 @@ class DatabaseComparison
 
         $data = $this->json($api);
 
-        if ($data !== []) {
-            Cache::put(self::key($link), $data, now()->addHours(self::CACHE_HOURS));
-        }
+        Cache::put(self::key($link), $data, $data === [] ? now()->addMinutes(self::RETRY_MINUTES) : now()->addHours(self::CACHE_HOURS));
 
         return $data;
     }

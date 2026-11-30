@@ -475,6 +475,21 @@ system that really helps independent labels.
 Royalty data is confidential. If you find a vulnerability, please report it
 privately to the maintainers instead of opening a public issue.
 
+## Credits
+
+Label Office contains no code from these projects, but what they show went
+into it:
+
+- [Discogs Submitter](https://github.com/denis-g/userscript-discogs-submitter)
+  by Denis G. (MIT): the request that creates a Discogs draft with the
+  account you are logged in with, its fields and the cover upload, which the
+  Label Office userscript sends the same way.
+- [MusicBrainz Server](https://github.com/metabrainz/musicbrainz-server) by
+  the MetaBrainz Foundation: the fields its release editor takes when it is
+  opened filled in, and how it returns to the page that opened it.
+- [MagicISRC](https://github.com/kepstin/magicisrc) by Calvin Walton: how ISRCs
+  are handed over for a release on MusicBrainz.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

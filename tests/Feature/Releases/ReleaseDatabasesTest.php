@@ -202,6 +202,25 @@ test('the release page shows what MusicBrainz and Discogs have differently, and 
     ]);
 });
 
+test('a database that does not answer is not asked again on every page view', function () {
+    PlatformLink::factory()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id, 'platform' => 'musicbrainz', 'url' => 'https://musicbrainz.org/release/7f0b2c6e-1d3a-4b5c-9e8f-0a1b2c3d4e5f']);
+    Http::fake(['https://musicbrainz.org/*' => Http::sequence()->push('', 503)->push(['title' => 'Example Release'])]);
+    $musicBrainz = fn (): array => $this->get(route('releases.show', $this->release), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request()),
+        'X-Inertia-Partial-Component' => 'releases/show',
+        'X-Inertia-Partial-Data' => 'databases',
+    ])->json('props.databases.0');
+
+    expect($musicBrainz()['error'])->not->toBeNull()
+        ->and($musicBrainz()['error'])->not->toBeNull();
+    Http::assertSentCount(1);
+
+    $this->post(route('releases.databases-refresh', $this->release))->assertRedirect();
+
+    expect($musicBrainz()['error'])->toBeNull();
+});
+
 test('a release without links offers to add it to both databases', function () {
     $this->get(route('releases.show', $this->release))->assertInertia(fn (Assert $page) => $page
         ->loadDeferredProps(fn (Assert $reload) => $reload
