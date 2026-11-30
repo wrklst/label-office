@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -63,6 +64,23 @@ class ReleaseDatabaseController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Added to MusicBrainz.')]);
 
         return to_route('releases.show', $release);
+    }
+
+    /**
+     * What the release page read on MusicBrainz, from the user's browser:
+     * the linked release, the one its barcode found, or nothing found.
+     */
+    public function musicBrainzRecord(Request $request, Release $release, DatabaseComparison $comparison): RedirectResponse
+    {
+        $request->validate(['record' => ['present', 'nullable', 'string', 'json', 'max:4000000']]);
+        $record = $request->filled('record') ? json_decode($request->string('record')->value(), true) : null;
+        $readable = $record === null || (is_array($record) && Str::isUuid($record['id'] ?? null) && is_string($record['title'] ?? null));
+
+        if (! $readable || ! $comparison->keepMusicBrainz($release, $record)) {
+            throw ValidationException::withMessages(['record' => __('This is not the release on MusicBrainz.')]);
+        }
+
+        return back();
     }
 
     /**

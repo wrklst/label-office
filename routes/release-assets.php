@@ -14,6 +14,7 @@ Route::middleware(['auth', 'verified', 'label', 'label.admin'])->group(function 
     Route::get('releases/{release}/musicbrainz', [ReleaseDatabaseController::class, 'musicBrainz'])->name('releases.musicbrainz');
     Route::get('releases/{release}/musicbrainz/added', [ReleaseDatabaseController::class, 'musicBrainzAdded'])->name('releases.musicbrainz-added');
     Route::get('releases/{release}/discogs', [ReleaseDatabaseController::class, 'discogs'])->name('releases.discogs');
+    Route::post('releases/{release}/musicbrainz/record', [ReleaseDatabaseController::class, 'musicBrainzRecord'])->middleware('throttle:60,1')->name('releases.musicbrainz-record');
     Route::post('releases/{release}/databases/refresh', [ReleaseDatabaseController::class, 'refresh'])->middleware('throttle:20,1')->name('releases.databases-refresh');
 
     Route::post('releases/{release}/files', [ReleaseFileController::class, 'store'])->name('release-files.store');

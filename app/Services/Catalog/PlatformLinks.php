@@ -12,7 +12,6 @@ use App\Services\Releases\ArtistCredits;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -67,7 +66,7 @@ class PlatformLinks
 
     private const int SEARCH_DEPTH = 30;
 
-    /** How Label Office names itself to public services; MusicBrainz and Discogs refuse requests without a name. */
+    /** How Label Office names itself to public services; Discogs refuses requests without a name. */
     public const string USER_AGENT = 'LabelOffice/1.0 ( https://labeloffice.org )';
 
     public function __construct(private readonly WebSearch $search) {}
@@ -131,10 +130,6 @@ class PlatformLinks
         if (filled($release->upc)) {
             $found[] = [$this->json('https://api.deezer.com/album/upc:'.rawurlencode((string) $release->upc))['link'] ?? null, 'lookup'];
             $found[] = [$this->appleAlbum((string) $release->upc)['collectionViewUrl'] ?? null, 'lookup'];
-
-            foreach ($this->musicBrainz((string) $release->upc) as $url) {
-                $found[] = [$url, 'lookup'];
-            }
         }
 
         $found[] = [$this->soldAt(Transaction::query()->withoutGlobalScope('label')->where('release_id', $release->id)->whereNull('track_id')), 'sales'];
@@ -175,7 +170,7 @@ class PlatformLinks
      *
      * @param  list<array{string|null, string}>  $found  Address and how it was found.
      */
-    private function store(Release|Track $record, array $found): int
+    public function store(Release|Track $record, array $found): int
     {
         $column = $record instanceof Release ? 'release_id' : 'track_id';
         $existing = PlatformLink::query()->withoutGlobalScope('label')->where($column, $record->id)->get(['url', 'platform', 'dismissed_at']);
@@ -279,34 +274,6 @@ class PlatformLinks
         }
 
         return $urls;
-    }
-
-    /**
-     * The release on MusicBrainz with this barcode, and its Discogs page
-     * when MusicBrainz knows it.
-     *
-     * @return list<string>
-     */
-    private function musicBrainz(string $upc): array
-    {
-        $releases = $this->json('https://musicbrainz.org/ws/2/release/?fmt=json&query='.rawurlencode("barcode:{$upc}"))['releases'] ?? [];
-        $match = collect(is_array($releases) ? $releases : [])
-            ->first(fn (mixed $release): bool => is_array($release) && is_string($release['id'] ?? null) && ltrim((string) ($release['barcode'] ?? ''), '0') === ltrim($upc, '0'));
-
-        if (! is_array($match)) {
-            return [];
-        }
-
-        // ponytail: MusicBrainz allows one request a second; this runs in the background job, so it waits.
-        Sleep::for(1)->second();
-        $relations = $this->json("https://musicbrainz.org/ws/2/release/{$match['id']}?fmt=json&inc=url-rels")['relations'] ?? [];
-        $discogs = collect(is_array($relations) ? $relations : [])
-            ->first(fn (mixed $relation): bool => is_array($relation) && ($relation['type'] ?? null) === 'discogs');
-
-        return array_filter([
-            "https://musicbrainz.org/release/{$match['id']}",
-            is_array($discogs) && is_string($discogs['url']['resource'] ?? null) ? $discogs['url']['resource'] : null,
-        ]);
     }
 
     /**

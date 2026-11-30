@@ -17,6 +17,11 @@ use Throwable;
  * through their public read APIs, so that differences can be corrected
  * on whichever side is wrong.
  *
+ * Discogs is read by the server. MusicBrainz is read by the browser on
+ * the release page, which hands what it read to keepMusicBrainz():
+ * MusicBrainz blocks many server addresses, and a browser asks from the
+ * user's own address and within the user's own rate limit.
+ *
  * Case, spacing, quotes and dashes are not differences. Discogs credits
  * featured artists on the track, so only the main artists are compared
  * there; MusicBrainz credits them in the artist name.
@@ -36,10 +41,16 @@ class DatabaseComparison
     /** Lengths closer than this are the same. */
     private const int LENGTH_TOLERANCE = 2;
 
+    /** What the release page asks MusicBrainz for: the release with everything compared, and its links. */
+    private const string MUSICBRAINZ_RELEASE = 'https://musicbrainz.org/ws/2/release/{id}?fmt=json&inc=artist-credits+labels+recordings+isrcs+url-rels';
+
+    public function __construct(private readonly PlatformLinks $links) {}
+
     /**
-     * One row per database: its link, or none, and what differs.
+     * One row per database: its link, or none, and what differs. A row
+     * the browser still has to read on MusicBrainz says what to read.
      *
-     * @return list<array{platform: string, name: string, url: string|null, differences: list<array{field: string, ours: string, theirs: string}>|null, error: string|null}>
+     * @return list<array{platform: string, name: string, url: string|null, differences: list<array{field: string, ours: string, theirs: string}>|null, error: string|null, lookup: array{search: string|null, release: string, barcode: string|null}|null}>
      */
     public function compare(Release $release): array
     {
@@ -49,19 +60,65 @@ class DatabaseComparison
         foreach (self::DATABASES as $platform => $name) {
             $link = $release->platformLinks->whereNull('dismissed_at')->where('platform', $platform)->sortBy('id')->first();
             $theirs = $link instanceof PlatformLink ? $this->record($platform, $link->url) : null;
+            $lookup = $platform === 'musicbrainz' && $theirs === null ? $this->musicBrainzLookup($release, $link) : null;
 
             $rows[] = [
                 'platform' => $platform,
                 'name' => $name,
                 'url' => $link?->url,
                 'differences' => $theirs === null ? null : $this->differences($this->ours($release, $platform), $theirs),
-                'error' => $link !== null && $theirs === null
+                'error' => $link !== null && $theirs === null && $lookup === null
                     ? "The page on {$name} could not be read.".($platform === 'discogs' ? ' A Discogs draft can only be read once it is submitted and accepted.' : '')
                     : null,
+                'lookup' => $lookup,
             ];
         }
 
         return $rows;
+    }
+
+    /**
+     * Keep what the browser read on MusicBrainz: the linked release, or
+     * the one its barcode found, which is then linked. Its Discogs page
+     * is linked too. A link that was removed is not added again.
+     *
+     * @param  array<mixed>|null  $record  The release as MusicBrainz' API gives it, or null when the barcode found none.
+     * @return bool Whether the record is this release's.
+     */
+    public function keepMusicBrainz(Release $release, ?array $record): bool
+    {
+        if ($record === null) {
+            Cache::put(self::searchKey($release), true, now()->addHours(self::CACHE_HOURS));
+
+            return true;
+        }
+
+        $mbid = Str::lower((string) ($record['id'] ?? ''));
+        $link = $release->platformLinks()->whereNull('dismissed_at')->where('platform', 'musicbrainz')->orderBy('id')->first();
+
+        if ($link === null) {
+            if (self::digits($release->upc) === '' || self::digits(is_string($record['barcode'] ?? null) ? $record['barcode'] : null) !== self::digits($release->upc)) {
+                return false;
+            }
+
+            if ($this->links->store($release, [["https://musicbrainz.org/release/{$mbid}", 'lookup']]) === 0) {
+                return true;
+            }
+        } elseif (self::mbid($link->url) !== $mbid) {
+            return false;
+        }
+
+        $discogs = collect(is_array($record['relations'] ?? null) ? $record['relations'] : [])
+            ->map(fn (mixed $relation): mixed => is_array($relation) && ($relation['type'] ?? null) === 'discogs' ? ($relation['url']['resource'] ?? null) : null)
+            ->first(fn (mixed $url): bool => is_string($url) && PlatformLinks::platformOf($url) === 'discogs');
+
+        if (is_string($discogs)) {
+            $this->links->store($release, [[$discogs, 'lookup']]);
+        }
+
+        Cache::put(self::key($link->url ?? "https://musicbrainz.org/release/{$mbid}"), $record, now()->addHours(self::CACHE_HOURS));
+
+        return true;
     }
 
     /**
@@ -72,6 +129,35 @@ class DatabaseComparison
         foreach ($release->platformLinks()->whereIn('platform', array_keys(self::DATABASES))->pluck('url') as $url) {
             Cache::forget(self::key($url));
         }
+
+        Cache::forget(self::searchKey($release));
+    }
+
+    /**
+     * What the browser reads on MusicBrainz: the linked release, or, for
+     * a release without a MusicBrainz link, a search for its barcode.
+     * Nothing once the barcode found none, without a barcode, or when
+     * the user removed the MusicBrainz link.
+     *
+     * @return array{search: string|null, release: string, barcode: string|null}|null
+     */
+    private function musicBrainzLookup(Release $release, ?PlatformLink $link): ?array
+    {
+        if ($link !== null) {
+            $mbid = self::mbid($link->url);
+
+            return $mbid === null ? null : ['search' => null, 'release' => str_replace('{id}', $mbid, self::MUSICBRAINZ_RELEASE), 'barcode' => null];
+        }
+
+        if (blank($release->upc) || Cache::has(self::searchKey($release)) || $release->platformLinks->contains('platform', 'musicbrainz')) {
+            return null;
+        }
+
+        return [
+            'search' => 'https://musicbrainz.org/ws/2/release/?fmt=json&query='.rawurlencode("barcode:{$release->upc}"),
+            'release' => self::MUSICBRAINZ_RELEASE,
+            'barcode' => $release->upc,
+        ];
     }
 
     /**
@@ -87,13 +173,9 @@ class DatabaseComparison
      */
     private function musicBrainz(string $url): ?array
     {
-        if (preg_match('~musicbrainz\.org/release/([0-9a-f-]{36})~i', $url, $match) !== 1) {
-            return null;
-        }
+        $data = Cache::get(self::key($url));
 
-        $data = $this->read($url, "https://musicbrainz.org/ws/2/release/{$match[1]}?fmt=json&inc=artist-credits+labels+recordings+isrcs");
-
-        if (! is_string($data['title'] ?? null)) {
+        if (! is_array($data) || ! is_string($data['title'] ?? null)) {
             return null;
         }
 
@@ -289,6 +371,17 @@ class DatabaseComparison
     private static function key(string $url): string
     {
         return 'database-record:'.sha1($url);
+    }
+
+    /** Set once the barcode found no release on MusicBrainz; a changed barcode is searched again. */
+    private static function searchKey(Release $release): string
+    {
+        return "musicbrainz-search:{$release->id}:{$release->upc}";
+    }
+
+    private static function mbid(string $url): ?string
+    {
+        return preg_match('~musicbrainz\.org/release/([0-9a-f-]{36})~i', $url, $match) === 1 ? Str::lower($match[1]) : null;
     }
 
     private static function title(Release|Track $record): string

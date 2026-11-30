@@ -341,9 +341,11 @@ When Discogs refuses the request, the page says why: mostly a missing login. Whe
 
 The release page has a **MusicBrainz and Discogs** panel. For each database it shows whether the release is linked, and, when it is, what the database has differently from Label Office: title, artists, label, catalog number, barcode, release date, the number of tracks, and each track's title and length, on MusicBrainz also its ISRC. Correct whichever side is wrong.
 
-- The links are the release's platform links. **Look for links** finds the MusicBrainz release by barcode and, when MusicBrainz knows it, the Discogs release; a Discogs ID entered on the release form is linked too. Adding a release through Label Office keeps its link.
+- The links are the release's platform links. Adding a release through Label Office keeps its link, and a Discogs ID entered on the release form is linked by **Look for links**.
+- MusicBrainz is read by your browser, not by the server: MusicBrainz blocks many server addresses, and your browser asks from your own. When the release has no MusicBrainz link, the panel looks for its barcode on MusicBrainz as the page opens and links the release it finds, and the Discogs release MusicBrainz knows for it. A link you remove is not added again.
+- Discogs is read by the server.
 - Case, spacing, quotes and dashes are not differences, nor are lengths less than two seconds apart. Discogs credits featured artists on the track, so only the main artists are compared there.
-- What the databases say is kept for six hours. **Check again** reads them anew, after you corrected something there.
+- What the databases say is kept for six hours, and a barcode MusicBrainz does not know is not looked for again in that time. **Check again** reads them anew, after you corrected something there.
 - A Discogs draft can only be read once it is submitted and accepted.
 
 ## Good to know
