@@ -10,6 +10,7 @@ use App\Models\Transaction;
 use App\Services\Catalog\PlatformLinks;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 use Inertia\Testing\AssertableInertia as Assert;
 
 const SEARCH_URL = 'https://api.dataforseo.com/v3/serp/google/organic/live/advanced';
@@ -245,4 +246,35 @@ test('links of another label cannot be changed, removed or looked up', function 
 
     expect($link->refresh()->url)->toBe('https://example.bandcamp.com/album/example-release');
     Queue::assertNothingPushed();
+});
+
+test('a release is found on MusicBrainz by its barcode, and on Discogs through MusicBrainz or its Discogs ID', function () {
+    Sleep::fake();
+    Http::fake([
+        'https://musicbrainz.org/ws/2/release/?*' => Http::response(['releases' => [
+            ['id' => '11111111-2222-3333-4444-555555555555', 'barcode' => '4000000000009'],
+            ['id' => '7f0b2c6e-1d3a-4b5c-9e8f-0a1b2c3d4e5f', 'barcode' => '4000000000001'],
+        ]]),
+        'https://musicbrainz.org/ws/2/release/7f0b2c6e-1d3a-4b5c-9e8f-0a1b2c3d4e5f?*' => Http::response(['relations' => [
+            ['type' => 'purchase for download', 'url' => ['resource' => 'https://example.bandcamp.com/album/example-release']],
+            ['type' => 'discogs', 'url' => ['resource' => 'https://www.discogs.com/release/123456']],
+        ]]),
+        '*' => Http::response([], 404),
+    ]);
+    config(['services.dataforseo.login' => null]);
+    ['release' => $release] = linkedRelease();
+
+    app(PlatformLinks::class)->detectRelease($release);
+
+    expect(PlatformLink::query()->withoutGlobalScope('label')->where('release_id', $release->id)->whereIn('platform', ['musicbrainz', 'discogs'])->pluck('url', 'platform')->all())->toBe([
+        'musicbrainz' => 'https://musicbrainz.org/release/7f0b2c6e-1d3a-4b5c-9e8f-0a1b2c3d4e5f',
+        'discogs' => 'https://www.discogs.com/release/123456',
+    ]);
+    Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://musicbrainz.org/') && $request->hasHeader('User-Agent', PlatformLinks::USER_AGENT));
+
+    ['release' => $entered] = linkedRelease(release: ['upc' => null, 'discogs_id' => '654321']);
+    app(PlatformLinks::class)->detectRelease($entered);
+
+    expect(PlatformLink::query()->withoutGlobalScope('label')->where('release_id', $entered->id)->where('platform', 'discogs')->value('url'))
+        ->toBe('https://www.discogs.com/release/654321');
 });

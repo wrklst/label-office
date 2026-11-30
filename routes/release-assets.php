@@ -14,6 +14,7 @@ Route::middleware(['auth', 'verified', 'label', 'label.admin'])->group(function 
     Route::get('releases/{release}/musicbrainz', [ReleaseDatabaseController::class, 'musicBrainz'])->name('releases.musicbrainz');
     Route::get('releases/{release}/musicbrainz/added', [ReleaseDatabaseController::class, 'musicBrainzAdded'])->name('releases.musicbrainz-added');
     Route::get('releases/{release}/discogs', [ReleaseDatabaseController::class, 'discogs'])->name('releases.discogs');
+    Route::post('releases/{release}/databases/refresh', [ReleaseDatabaseController::class, 'refresh'])->middleware('throttle:20,1')->name('releases.databases-refresh');
 
     Route::post('releases/{release}/files', [ReleaseFileController::class, 'store'])->name('release-files.store');
     Route::get('release-files/{release_file}', [ReleaseFileController::class, 'show'])->name('release-files.show');
@@ -22,3 +23,5 @@ Route::middleware(['auth', 'verified', 'label', 'label.admin'])->group(function 
     Route::post('release-files/{release_file}/preview', [ReleaseFileController::class, 'preview'])->name('release-files.preview');
     Route::get('releases/{release}/file-previews', [ReleaseFileController::class, 'previews'])->name('release-files.previews');
 });
+
+Route::get('label-office-discogs.user.js', [ReleaseDatabaseController::class, 'userscript'])->name('discogs-userscript');

@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Artist;
 use App\Models\Label;
 use App\Models\PlatformLink;
 use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Models\Track;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -111,4 +113,98 @@ test('the Discogs sheet writes the release as the submission form asks for it', 
         ->where('sheet.tracks.0', ['position' => '1', 'artist' => null, 'title' => 'First Track', 'credits' => ['Composed By – Example Composer'], 'duration' => '5:42'])
         ->where('sheet.tracks.1.title', 'Second Track (Guest Artist Remix)')
         ->where('sheet.tracks.1.credits', ['Featuring – Guest Artist']));
+});
+
+test('the Discogs draft carries the release as the internal request takes it, with the cover', function () {
+    $cover = ReleaseFile::factory()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id, 'kind' => 'cover', 'original_name' => 'cover.jpg']);
+
+    $this->get(route('releases.discogs', $this->release))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('draft.cover_url', route('release-files.show', $cover))
+        ->where('draft.sub_notes', "Digital release, submitted by the label. Available at:\nhttps://example.bandcamp.com/album/example-release")
+        ->where('draft.full_data', fn (string $json) => json_decode($json, true) === [
+            'title' => 'Example Release',
+            'artists' => [['name' => 'Example Artist', 'join' => ',']],
+            'extraartists' => [],
+            'country' => 'Worldwide',
+            'released' => '2026-05-01',
+            'labels' => [['name' => 'Example Records', 'catno' => 'EX001']],
+            'format' => [['name' => 'File', 'qty' => '2', 'desc' => ['EP'], 'text' => '']],
+            'tracks' => [
+                ['pos' => '1', 'artists' => [], 'extraartists' => [['name' => 'Example Composer', 'role' => 'Composed By']], 'title' => 'First Track', 'duration' => '5:42'],
+                ['pos' => '2', 'artists' => [], 'extraartists' => [['name' => 'Guest Artist', 'role' => 'Featuring']], 'title' => 'Second Track (Guest Artist Remix)', 'duration' => '1:05'],
+            ],
+            'notes' => '',
+        ])
+        ->where('script.url', route('discogs-userscript'))
+        ->where('sheet.fields', fn ($fields) => collect($fields)->where('in_draft', false)->pluck('name')->all() === ['Genre', 'Style', 'Barcode']));
+});
+
+test('the userscript is public and only runs on this installation', function () {
+    auth()->logout();
+
+    $this->get(route('discogs-userscript'))->assertOk()
+        ->assertHeader('Content-Type', 'text/javascript; charset=utf-8')
+        ->assertSee('// @match        '.url('/').'/*', false)
+        ->assertSee('https://www.discogs.com/submission/release/create', false);
+});
+
+test('the release page shows what MusicBrainz and Discogs have differently, and reads them again on request', function () {
+    PlatformLink::factory()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id, 'platform' => 'musicbrainz', 'url' => 'https://musicbrainz.org/release/7f0b2c6e-1d3a-4b5c-9e8f-0a1b2c3d4e5f']);
+    PlatformLink::factory()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id, 'platform' => 'discogs', 'url' => 'https://www.discogs.com/release/123456-Example-Artist-Example-Release']);
+    $musicBrainz = [
+        'title' => 'example release', 'barcode' => '4012345678901', 'date' => '2026-05',
+        'artist-credit' => [['name' => 'Example Artist', 'joinphrase' => '']],
+        'label-info' => [['catalog-number' => 'EX 001', 'label' => ['name' => 'Example Records']]],
+        'media' => [['tracks' => [
+            ['title' => 'First Track', 'length' => 343000, 'recording' => ['isrcs' => []]],
+            ['title' => 'Second Track (Guest Artist Remix)', 'length' => 65000, 'recording' => ['isrcs' => []]],
+        ]]],
+    ];
+    Http::fake([
+        'https://musicbrainz.org/ws/2/release/7f0b2c6e-1d3a-4b5c-9e8f-0a1b2c3d4e5f?*' => Http::sequence()->push($musicBrainz)->push([...$musicBrainz, 'date' => '2026-05-01']),
+        'https://api.discogs.com/releases/123456' => Http::response([
+            'title' => 'Example Release', 'released' => '2026-05-00',
+            'artists' => [['name' => 'Example Artist (2)', 'anv' => '', 'join' => ',']],
+            'labels' => [['name' => 'Example Records', 'catno' => 'EX001']],
+            'identifiers' => [['type' => 'Barcode', 'value' => '4 012345 678901']],
+            'tracklist' => [
+                ['type_' => 'track', 'position' => '1', 'title' => 'First Track', 'duration' => '5:42'],
+                ['type_' => 'track', 'position' => '2', 'title' => 'Second Track', 'duration' => '1:05'],
+            ],
+        ]),
+    ]);
+
+    // The request the page sends for the deferred comparison.
+    $databases = fn (): array => collect($this->get(route('releases.show', $this->release), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request()),
+        'X-Inertia-Partial-Component' => 'releases/show',
+        'X-Inertia-Partial-Data' => 'databases',
+    ])->json('props.databases'))->keyBy('platform')->all();
+
+    $first = $databases();
+
+    expect($first['musicbrainz']['differences'])->toBe([
+        ['field' => 'Release date', 'ours' => '2026-05-01', 'theirs' => '2026-05'],
+        ['field' => 'Track 1 ISRC', 'ours' => 'DEX012600001', 'theirs' => ''],
+    ])->and($first['discogs']['differences'])->toBe([
+        ['field' => 'Release date', 'ours' => '2026-05-01', 'theirs' => '2026-05'],
+        ['field' => 'Track 2', 'ours' => 'Second Track (Guest Artist Remix)', 'theirs' => 'Second Track'],
+    ]);
+
+    // Kept until asked to read again.
+    expect($databases()['musicbrainz']['differences'])->toHaveCount(2);
+
+    $this->post(route('releases.databases-refresh', $this->release))->assertRedirect();
+
+    expect($databases()['musicbrainz']['differences'])->toBe([
+        ['field' => 'Track 1 ISRC', 'ours' => 'DEX012600001', 'theirs' => ''],
+    ]);
+});
+
+test('a release without links offers to add it to both databases', function () {
+    $this->get(route('releases.show', $this->release))->assertInertia(fn (Assert $page) => $page
+        ->loadDeferredProps(fn (Assert $reload) => $reload
+            ->where('databases.0', ['platform' => 'musicbrainz', 'name' => 'MusicBrainz', 'url' => null, 'differences' => null, 'error' => null])
+            ->where('databases.1.url', null)));
 });

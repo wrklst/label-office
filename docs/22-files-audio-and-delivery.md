@@ -1,6 +1,6 @@
 # Files, audio and delivery
 
-This page covers the files kept with a release, covers and their thumbnails, audio masters and their MP3 playback copies, the audio player, and the downloads for delivering a release: the metadata CSV, the full package, the ZIPs for Subvert, Bandcamp and Zebralution, and adding a release to MusicBrainz and Discogs.
+This page covers the files kept with a release, covers and their thumbnails, audio masters and their MP3 playback copies, the audio player, and the downloads for delivering a release: the metadata CSV, the full package, the ZIPs for Subvert, Bandcamp and Zebralution, adding a release to MusicBrainz and Discogs, and comparing it with them.
 
 ## Who can see files
 
@@ -301,16 +301,50 @@ Example Release - Bandcamp.zip
 - A digital release without blocked territories is entered as released worldwide.
 - Links to download shops are entered as "purchase for download", Spotify, Deezer, SoundCloud and YouTube as "stream for free". Other links are typed in the editor.
 - Nothing is sent to MusicBrainz without you: the edit is yours and is only made when you save it there.
+- When the release has a MusicBrainz link already, it is on MusicBrainz; see [Comparing with MusicBrainz and Discogs](#comparing-with-musicbrainz-and-discogs) before adding it again.
 
 ## Discogs
 
-Discogs takes new releases only through its own submission form; its API cannot add one. **Delivery → Discogs** shows everything the form asks for, written the way Discogs wants it, with a button to copy each value, and a button that opens the form.
+Discogs takes new releases only through its own website; its API cannot add one. **Delivery → Discogs** offers two ways, and you choose one each time.
 
-- The artist is the release's main artist. Featured artists and remixers are credits on the track, as Discogs asks.
+### Create a draft with your Discogs account
+
+Label Office fills in a draft on Discogs for you, through a small userscript in your browser.
+
+> **The risk.** Discogs offers no way for other software to add a release. The draft is made through an internal request of Discogs' own website, the same one the open-source [Discogs Submitter](https://github.com/denis-g/userscript-discogs-submitter) script uses, sent with the Discogs account you are logged in with. Discogs' API terms forbid using functions it does not document, and Discogs can restrict or close accounts that break its terms. Discogs can also change the request at any time; then creating drafts stops working until the script is updated, and copy and paste still works. Nothing is published: the result is a draft only you see until you submit it. Use this only if you accept the risk for your Discogs account.
+
+1. Once per browser, install a userscript manager: [Tampermonkey](https://www.tampermonkey.net) or [Violentmonkey](https://violentmonkey.github.io).
+2. Once per browser, click **Install script** and confirm in the userscript manager, then reload the page. The page says whether the script is installed and when a newer version is there. The script only runs on your Label Office and only talks to Discogs when you create a draft.
+3. Log in to Discogs in the same browser. A private window or strict tracking protection keeps the login from being sent.
+4. Click **Create draft on Discogs** once; every click makes a new draft. The draft gets the title, artists, label and catalog number, format, country, release date, the tracklist with credits and lengths, the submission notes and the cover.
+5. Click **Open the draft** and add what the draft cannot take, listed on the page with copy buttons: genre, style, barcode and the companies for ℗ and ©.
+6. Check every field against Discogs' guidelines and submit the draft. Label Office keeps the link to it under the release's platform links as soon as the draft is made.
+
+When Discogs refuses the request, the page says why: mostly a missing login. When Discogs cannot be reached, look under your drafts on Discogs before trying again, in case one was made.
+
+### Copy and paste
+
+1. Click **Open Discogs' form** and log in if it asks.
+2. Copy each value into the form, then each track of the tracklist with its credits.
+3. Add the cover; the page links to it.
+4. Submit. Then add the link of the new Discogs page under the release's platform links, so Label Office keeps it.
+
+### What both ways write
+
+- The artist is the release's main artist; a compilation without one is Various. Featured artists and remixers are credits on the track, as Discogs asks.
 - The format is File, with the number of tracks as quantity and the file type of the masters (WAV, FLAC, AIFF or MP3) and the release type as descriptions. For an MP3, Discogs also asks for the bitrate; check the 320 kbps that is suggested.
 - Genre and style are your own; pick the nearest from Discogs' lists.
 - The submission notes give the release's download shops, because Discogs needs a link to where the files are sold.
-- Add the cover in Discogs after submitting. When Discogs has the release, enter its number under **Edit → Discogs ID**.
+- When the release already has a Discogs link, the page says so, because adding it again makes a duplicate.
+
+## Comparing with MusicBrainz and Discogs
+
+The release page has a **MusicBrainz and Discogs** panel. For each database it shows whether the release is linked, and, when it is, what the database has differently from Label Office: title, artists, label, catalog number, barcode, release date, the number of tracks, and each track's title and length, on MusicBrainz also its ISRC. Correct whichever side is wrong.
+
+- The links are the release's platform links. **Look for links** finds the MusicBrainz release by barcode and, when MusicBrainz knows it, the Discogs release; a Discogs ID entered on the release form is linked too. Adding a release through Label Office keeps its link.
+- Case, spacing, quotes and dashes are not differences, nor are lengths less than two seconds apart. Discogs credits featured artists on the track, so only the main artists are compared there.
+- What the databases say is kept for six hours. **Check again** reads them anew, after you corrected something there.
+- A Discogs draft can only be read once it is submitted and accepted.
 
 ## Good to know
 

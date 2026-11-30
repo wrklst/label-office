@@ -16,6 +16,7 @@ use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Models\Track;
 use App\Models\Transaction;
+use App\Services\Catalog\DatabaseComparison;
 use App\Services\Imports\Identifiers;
 use App\Services\Releases\ArtistCredits;
 use App\Services\Releases\PlayableAudio;
@@ -121,7 +122,7 @@ class ReleaseController extends Controller
         return redirect(ReturnTo::from($request, route('releases.show', $release)));
     }
 
-    public function show(Request $request, Release $release): Response
+    public function show(Request $request, Release $release, DatabaseComparison $databases): Response
     {
         $itemSorting = Sorting::for($request, [
             'name' => 'name',
@@ -201,6 +202,7 @@ class ReleaseController extends Controller
             'report' => IncomeReport::of(Transaction::query()->where('release_id', $release->id), PlayCount::query()->whereIn('track_id', $release->tracks->modelKeys())),
             'movers' => IncomeReport::movers(Transaction::query()->where('release_id', $release->id), 'track_id', 30),
             'platformLinks' => PlatformLinkController::props($release),
+            'databases' => Inertia::defer(fn (): array => $databases->compare($release), rescue: true),
             'genreOptions' => Options::genres(),
             'fileKinds' => array_map(fn (ReleaseFileKind $kind): array => ['value' => $kind->value, 'label' => $kind->label()], ReleaseFileKind::cases()),
             'maxUploadMegabytes' => (int) floor(config('royalties.uploads.max_kilobytes') / 1024),

@@ -8,6 +8,7 @@ import { Pencil, Plus } from 'lucide-react';
 import { Amount } from '@/components/amount';
 import { IncomeReport, MoversPanel } from '@/components/income-report';
 import type { Movers, Report } from '@/components/income-report';
+import { DatabaseRecords } from '@/components/database-records';
 import { DeliveryMenu } from '@/components/delivery-menu';
 import { EmptyState, Page, Panel, Stat } from '@/components/page';
 import type { PlayerTrack } from '@/components/player/player-store';
@@ -604,6 +605,8 @@ export default function ShowRelease({
                 platformLinks={platformLinks}
                 includesTracks
             />
+
+            <DatabaseRecords releaseId={release.id} />
 
             <IncomeReport report={report} />
 

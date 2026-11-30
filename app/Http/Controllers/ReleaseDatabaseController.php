@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ReleaseFileKind;
 use App\Models\PlatformLink;
 use App\Models\Release;
+use App\Services\Catalog\DatabaseComparison;
 use App\Services\Releases\DiscogsSheet;
 use App\Services\Releases\MusicBrainzSeed;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -18,6 +21,9 @@ use Inertia\Response;
  */
 class ReleaseDatabaseController extends Controller
 {
+    /** Raised whenever the userscript changes, so the page can ask for the new one. */
+    public const string USERSCRIPT_VERSION = '1.0';
+
     /**
      * A page that sends the release to MusicBrainz's release editor at
      * once. The user checks the edit and saves it there; MusicBrainz then
@@ -60,15 +66,49 @@ class ReleaseDatabaseController extends Controller
     }
 
     /**
-     * The release as Discogs' submission form asks for it, to copy from.
+     * Read MusicBrainz and Discogs again, after something was corrected there.
+     */
+    public function refresh(Release $release, DatabaseComparison $comparison): RedirectResponse
+    {
+        $comparison->forget($release);
+
+        return back();
+    }
+
+    /**
+     * The release for Discogs, in the two ways it can get there: a draft
+     * the userscript creates with the user's Discogs account, or a sheet
+     * to copy into Discogs' form.
      */
     public function discogs(Release $release, DiscogsSheet $sheet): Response
     {
+        $this->load($release);
+        $cover = $release->files->where('kind', ReleaseFileKind::Cover)->sortByDesc('id')->first();
+
         return Inertia::render('releases/discogs', [
-            'release' => ['id' => $release->id, 'name' => $release->name, 'discogs_id' => $release->discogs_id],
-            'sheet' => $sheet->sheet($this->load($release)),
+            'release' => ['id' => $release->id, 'name' => $release->name],
+            'discogsUrl' => $release->platformLinks->whereNull('dismissed_at')->firstWhere('platform', 'discogs')?->url,
+            'sheet' => $sheet->sheet($release),
+            'draft' => [
+                ...$sheet->draft($release),
+                'cover_url' => $cover === null ? null : route('release-files.show', $cover),
+                'cover_name' => $cover?->original_name,
+            ],
             'form' => DiscogsSheet::FORM,
+            'script' => ['url' => route('discogs-userscript'), 'version' => self::USERSCRIPT_VERSION],
         ]);
+    }
+
+    /**
+     * The userscript that creates Discogs drafts from this installation's
+     * release pages. It is public: it holds no data, only the address of
+     * the installation it works on.
+     */
+    public function userscript(): HttpResponse
+    {
+        return response()
+            ->view('discogs-userscript', ['site' => url('/'), 'script' => route('discogs-userscript'), 'version' => self::USERSCRIPT_VERSION])
+            ->header('Content-Type', 'text/javascript; charset=utf-8');
     }
 
     private function load(Release $release): Release

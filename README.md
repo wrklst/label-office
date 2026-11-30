@@ -148,8 +148,10 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   ZIP for Zebralution, a ZIP for [Subvert](https://subvert.fm)'s uploader and
   one with everything to put a release on Bandcamp.
 - A release opened in MusicBrainz's release editor already filled in, with its
-  ISRCs handed on to MagicISRC, and a sheet with everything Discogs' submission
-  form asks for.
+  ISRCs handed on to MagicISRC; for Discogs, a draft filled in with your Discogs
+  account by a userscript (at a risk the page states), or a sheet to copy into
+  its form. The links to both are kept, and the release page shows what the two
+  databases have differently.
 
 **Airplay**
 
