@@ -55,7 +55,7 @@ When the label is connected the card also shows the weekly sync and the last syn
 
 ## Web search
 
-Searches Google through [DataForSEO](https://dataforseo.com) for two things: the airplay research looks tracks up, and **Look for links** on a release searches once for its pages on music platforms. Without a login, the airplay research cannot run, and Look for links uses only the lookups that need no login.
+Searches Google through [DataForSEO](https://dataforseo.com) for two things: the airplay research looks tracks up, and **Find links** on a release searches once for its pages on music platforms. Without a login, the airplay research cannot run, and Find links uses only the lookups that need no login.
 
 1. Create an account at DataForSEO and add credit.
 2. In their dashboard open **API Access**. It shows an **API login** and an **API password**. The API password is not the one you sign in to their website with.

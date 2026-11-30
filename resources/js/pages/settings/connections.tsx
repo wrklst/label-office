@@ -163,7 +163,7 @@ function WebSearch({ search }: { search: Props['search'] }) {
         <ServiceCard
             title="Web search"
             kind="Login"
-            description="Searches Google through DataForSEO for two things: the airplay research looks tracks up, and Look for links searches once per release for its pages on music platforms. Every search is billed to your DataForSEO account."
+            description="Searches Google through DataForSEO for two things: the airplay research looks tracks up, and Find links searches once per release for its pages on music platforms. Every search is billed to your DataForSEO account."
             status={
                 search.connected
                     ? CONNECTED

@@ -341,7 +341,8 @@ When Discogs refuses the request, the page says why: mostly a missing login. Whe
 
 The release page has a **MusicBrainz and Discogs** panel. For each database it shows whether the release is linked, and, when it is, what the database has differently from Label Office: title, artists, label, catalog number, barcode, release date, the number of tracks, and each track's title and length, on MusicBrainz also its ISRC. Correct whichever side is wrong.
 
-- The links are the release's platform links. Adding a release through Label Office keeps its link, and a Discogs ID entered on the release form is linked by **Look for links**.
+- The links are the release's platform links. Adding a release through Label Office keeps its link.
+- To connect a release that is on Discogs already, open its page on Discogs and copy the address, then choose **Add link** under the release's platform links and save it; the platform is recognised from the address. Or enter the number from that address as the **Discogs ID** in the release form and choose **Find links**. Link the release page (`discogs.com/release/…`), not the master release (`discogs.com/master/…`), which cannot be compared.
 - MusicBrainz is read by your browser, not by the server: MusicBrainz blocks many server addresses, and your browser asks from your own. When the release has no MusicBrainz link, the panel looks for its barcode on MusicBrainz as the page opens and links the release it finds, and the Discogs release MusicBrainz knows for it. A link you remove is not added again.
 - Discogs is read by the server.
 - Case, spacing, quotes and dashes are not differences, nor are lengths less than two seconds apart. Discogs credits featured artists on the track, so only the main artists are compared there.
