@@ -12,7 +12,6 @@ use App\Services\Receipts\AiConnection;
 use App\Services\Receipts\ModelCatalogue;
 use App\Services\Receipts\SampleReceipt;
 use App\Services\Releases\ZebralutionSheet;
-use App\Services\Stripe\StripeClient;
 use App\Support\CurrentLabel;
 use App\Support\DirectUploads;
 use App\Support\InstallationSettings;
@@ -31,7 +30,7 @@ use Throwable;
 
 /**
  * Everything a label connects or switches on: its services, the web
- * search, Stripe, the AI service, and for the installation's own admins the
+ * search, the AI service, and for the installation's own admins the
  * file storage. Secrets are stored encrypted and never
  * sent back to the page; an empty secret field keeps the stored one.
  */
@@ -79,10 +78,6 @@ class ConnectionsController extends Controller
                 'services' => collect(AiConnection::SERVICES)->map(fn (array $service, string $key): array => ['value' => $key, ...$service])->values(),
                 // Models that take pictures, with prices, for the services the public catalogue knows.
                 'catalogue' => ModelCatalogue::all(),
-            ],
-            'stripe' => [
-                'connected' => filled($label->stripe_key),
-                'key_hint' => filled($label->stripe_key) ? '••••'.mb_substr((string) $label->stripe_key, -4) : null,
             ],
             'bandcamp' => [
                 'connected' => $bandcamp !== null,
@@ -280,29 +275,6 @@ class ConnectionsController extends Controller
     }
 
     /**
-     * Connect the Stripe account Subvert and Bandcamp pay out to. Only a
-     * restricted key is stored, and only once Stripe let it read the balance.
-     */
-    public function stripe(Request $request, CurrentLabel $currentLabel, StripeClient $stripe): RedirectResponse
-    {
-        $key = $request->validate([
-            'key' => ['required', 'string', 'max:255', 'starts_with:rk_live_,rk_test_'],
-        ], [
-            'key.starts_with' => __('Enter a restricted key, which starts with rk_live_. A secret key (sk_) can move money and is not stored.'),
-        ])['key'];
-
-        try {
-            $stripe->prove($key);
-        } catch (RuntimeException $exception) {
-            throw ValidationException::withMessages(['key' => $exception->getMessage()]);
-        }
-
-        $this->label($currentLabel)->update(['stripe_key' => $key]);
-
-        return $this->saved(__('Stripe connected. Stripe let the key read the balance.'));
-    }
-
-    /**
      * Where the files of every label are stored. A bucket is proven to
      * take and return a file before it is used.
      */
@@ -385,16 +357,6 @@ class ConnectionsController extends Controller
         $this->label($currentLabel)->update(['ai_provider' => null, 'ai_key' => null, 'ai_endpoint' => null, 'ai_model' => null, 'ai_trial' => null]);
 
         return $this->saved(__('Receipt reading disconnected.'));
-    }
-
-    /**
-     * Disconnect Stripe. The key is deleted.
-     */
-    public function destroyStripe(CurrentLabel $currentLabel): RedirectResponse
-    {
-        $this->label($currentLabel)->update(['stripe_key' => null]);
-
-        return $this->saved(__('Stripe disconnected.'));
     }
 
     /**

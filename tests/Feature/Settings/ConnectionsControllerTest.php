@@ -71,7 +71,6 @@ test('the connections page shows stored connections as hints, never the secrets'
         'dataforseo_login' => 'example-login@example.com', 'dataforseo_password' => 'example-password',
         'ai_provider' => 'infomaniak', 'ai_key' => 'example-key-9f3a', 'ai_endpoint' => '12345', 'ai_model' => 'example/small-vision',
         'ai_trial' => ['seconds' => 3.2, 'missed' => [], 'at' => '2026-11-19T12:00:00+00:00'],
-        'stripe_key' => 'rk_live_example-stripe-key-7c1d',
     ]);
 
     $this->actingAs(labelAdmin($label))->get(route('connections.edit'))->assertOk()
@@ -82,10 +81,8 @@ test('the connections page shows stored connections as hints, never the secrets'
             ->where('ai.endpoint_label', 'Product ID')->where('ai.endpoint', '12345')->where('ai.model', 'example/small-vision')
             ->where('ai.trial.seconds', 3.2)
             ->where('ai.catalogue.infomaniak.0.id', 'example/small-vision')
-            ->where('stripe', ['connected' => true, 'key_hint' => '••••7c1d'])
             ->where('bandcamp.connected', false)
             ->where('storage', null))
-        ->assertDontSee('example-stripe-key')
         ->assertDontSee('example-password')
         ->assertDontSee('example-key-9f3a')
         ->assertDontSee('example-login@example.com');
@@ -117,45 +114,6 @@ test('a DataForSEO login that is refused or incomplete is not stored', function 
     'no password' => [['login' => 'example-login', 'password' => ''], 'password'],
     'no login' => [['login' => '', 'password' => 'example-password'], 'login'],
 ]);
-
-test('a restricted Stripe key is always proven against Stripe and stored encrypted', function () {
-    Http::fake(['api.stripe.com/*' => Http::response(['object' => 'list', 'data' => []])]);
-    $label = Label::factory()->create();
-
-    $this->actingAs(labelAdmin($label))
-        ->put(route('connections.stripe'), ['key' => 'rk_live_example-key'])
-        ->assertSessionHasNoErrors()
-        ->assertInertiaFlash('toast.message', 'Stripe connected. Stripe let the key read the balance.');
-
-    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.stripe.com/v1/balance_transactions?limit=1' && $request->hasHeader('Authorization', 'Bearer rk_live_example-key'));
-    expect($label->refresh()->stripe_key)->toBe('rk_live_example-key')
-        ->and(DB::table('labels')->where('id', $label->id)->value('stripe_key'))->not->toContain('rk_live_example-key');
-});
-
-test('a Stripe key that is refused, lacks the permission or can move money is not stored', function (string $key, ?int $status, string $error) {
-    Http::fake(['api.stripe.com/*' => Http::response(['error' => ['message' => 'The provided key does not have the required permissions for this endpoint.']], $status ?? 200)]);
-    $label = Label::factory()->create();
-
-    $this->actingAs(labelAdmin($label))->put(route('connections.stripe'), ['key' => $key])->assertSessionHasErrors(['key' => $error]);
-
-    expect($label->refresh()->stripe_key)->toBeNull();
-
-    if ($status === null) {
-        Http::assertNothingSent();
-    }
-})->with([
-    'refused by Stripe' => ['rk_live_example-key', 401, 'Stripe does not accept this key.'],
-    'without the permission' => ['rk_live_example-key', 403, 'Stripe refused the key: The provided key does not have the required permissions for this endpoint.'],
-    'a secret key' => ['sk_live_example-key', null, 'Enter a restricted key, which starts with rk_live_. A secret key (sk_) can move money and is not stored.'],
-]);
-
-test('disconnecting Stripe deletes the stored key', function () {
-    $label = Label::factory()->create(['stripe_key' => 'rk_live_example-key']);
-
-    $this->actingAs(labelAdmin($label))->delete(route('connections.stripe.destroy'))->assertSessionHasNoErrors();
-
-    expect($label->refresh()->stripe_key)->toBeNull();
-});
 
 test('disconnecting the web search deletes the stored login', function () {
     $label = Label::factory()->create(['dataforseo_login' => 'example-login', 'dataforseo_password' => 'example-password']);
