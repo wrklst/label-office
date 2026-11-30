@@ -143,6 +143,10 @@ class DatabaseComparison
      */
     private function musicBrainzLookup(Release $release, ?PlatformLink $link): ?array
     {
+        if (! config('services.musicbrainz.read_in_browser')) {
+            return null;
+        }
+
         if ($link !== null) {
             $mbid = self::mbid($link->url);
 

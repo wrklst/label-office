@@ -35,8 +35,12 @@ pest()->extend(TestCase::class)
     ->in('Feature', 'Browser');
 
 // Browser tests always run against the built assets, never a dev server
-// that happens to be running, so they behave the same locally and in CI.
-pest()->beforeEach(fn () => Vite::useHotFile(storage_path('framework/testing/no-vite-dev-server')))->in('Browser');
+// that happens to be running, so they behave the same locally and in CI,
+// and their browser never asks MusicBrainz about a release.
+pest()->beforeEach(function (): void {
+    Vite::useHotFile(storage_path('framework/testing/no-vite-dev-server'));
+    config(['services.musicbrainz.read_in_browser' => false]);
+})->in('Browser');
 
 /*
 |--------------------------------------------------------------------------

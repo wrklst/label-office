@@ -192,7 +192,7 @@ test('the release page compares MusicBrainz as the browser read it and Discogs a
         ['field' => 'Track 2', 'ours' => 'Second Track (Guest Artist Remix)', 'theirs' => 'Second Track'],
     ]);
 
-    $this->post(route('releases.musicbrainz-record', $this->release), ['record' => json_encode($musicBrainz)])->assertRedirect()->assertSessionHasNoErrors();
+    $this->postJson(route('releases.musicbrainz-record', $this->release), ['record' => json_encode($musicBrainz)])->assertNoContent();
 
     expect(($this->databases)()['musicbrainz'])->toMatchArray(['lookup' => null, 'differences' => [
         ['field' => 'Release date', 'ours' => '2026-05-01', 'theirs' => '2026-05'],
@@ -202,7 +202,7 @@ test('the release page compares MusicBrainz as the browser read it and Discogs a
     // Check again: the browser reads MusicBrainz anew.
     $this->post(route('releases.databases-refresh', $this->release))->assertRedirect();
     expect(($this->databases)()['musicbrainz']['lookup'])->not->toBeNull();
-    $this->post(route('releases.musicbrainz-record', $this->release), ['record' => json_encode([...$musicBrainz, 'date' => '2026-05-01'])]);
+    $this->postJson(route('releases.musicbrainz-record', $this->release), ['record' => json_encode([...$musicBrainz, 'date' => '2026-05-01'])])->assertNoContent();
 
     expect(($this->databases)()['musicbrainz']['differences'])->toBe([
         ['field' => 'Track 1 ISRC', 'ours' => 'DEX012600001', 'theirs' => ''],
@@ -219,18 +219,18 @@ test('the browser finds the release on MusicBrainz by its barcode, which links i
         'barcode' => '4012345678901',
     ]);
 
-    $this->post(route('releases.musicbrainz-record', $this->release), ['record' => json_encode(['id' => '11111111-2222-3333-4444-555555555555', 'title' => 'Another Release', 'barcode' => '4000000000009'])])
-        ->assertSessionHasErrors('record');
-    $this->post(route('releases.musicbrainz-record', $this->release), ['record' => '{"title": "Without an id"}'])
-        ->assertSessionHasErrors('record');
+    $this->postJson(route('releases.musicbrainz-record', $this->release), ['record' => json_encode(['id' => '11111111-2222-3333-4444-555555555555', 'title' => 'Another Release', 'barcode' => '4000000000009'])])
+        ->assertJsonValidationErrors('record');
+    $this->postJson(route('releases.musicbrainz-record', $this->release), ['record' => '{"title": "Without an id"}'])
+        ->assertJsonValidationErrors('record');
 
-    $this->post(route('releases.musicbrainz-record', $this->release), ['record' => json_encode([
+    $this->postJson(route('releases.musicbrainz-record', $this->release), ['record' => json_encode([
         'id' => '7f0b2c6e-1d3a-4b5c-9e8f-0a1b2c3d4e5f', 'title' => 'Example Release', 'barcode' => '04012345678901',
         'relations' => [
             ['type' => 'discogs', 'url' => ['resource' => 'https://example.com/not-discogs']],
             ['type' => 'discogs', 'url' => ['resource' => 'https://www.discogs.com/release/123456']],
         ],
-    ])])->assertRedirect()->assertSessionHasNoErrors();
+    ])])->assertNoContent();
 
     $links = PlatformLink::query()->where('release_id', $this->release->id)->whereIn('platform', ['musicbrainz', 'discogs'])->get();
     expect($links->pluck('url', 'platform')->all())->toBe([
@@ -247,7 +247,7 @@ test('the browser finds the release on MusicBrainz by its barcode, which links i
 test('a barcode MusicBrainz does not know is searched again only on request', function () {
     expect(($this->databases)()['musicbrainz']['lookup'])->not->toBeNull();
 
-    $this->post(route('releases.musicbrainz-record', $this->release), ['record' => null])->assertRedirect()->assertSessionHasNoErrors();
+    $this->postJson(route('releases.musicbrainz-record', $this->release), ['record' => null])->assertNoContent();
 
     expect(($this->databases)()['musicbrainz']['lookup'])->toBeNull();
 

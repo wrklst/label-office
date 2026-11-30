@@ -69,8 +69,9 @@ class ReleaseDatabaseController extends Controller
     /**
      * What the release page read on MusicBrainz, from the user's browser:
      * the linked release, the one its barcode found, or nothing found.
+     * Answered without a page, so the user's own visits go on undisturbed.
      */
-    public function musicBrainzRecord(Request $request, Release $release, DatabaseComparison $comparison): RedirectResponse
+    public function musicBrainzRecord(Request $request, Release $release, DatabaseComparison $comparison): HttpResponse
     {
         $request->validate(['record' => ['present', 'nullable', 'string', 'json', 'max:4000000']]);
         $record = $request->filled('record') ? json_decode($request->string('record')->value(), true) : null;
@@ -80,7 +81,7 @@ class ReleaseDatabaseController extends Controller
             throw ValidationException::withMessages(['record' => __('This is not the release on MusicBrainz.')]);
         }
 
-        return back();
+        return response()->noContent();
     }
 
     /**

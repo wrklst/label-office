@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { xsrfToken } from '@/lib/direct-upload';
 import {
     Table,
     TableBody,
@@ -79,6 +80,26 @@ async function readMusicBrainz(lookup: Lookup): Promise<string | null> {
     }
 
     return read(release);
+}
+
+/**
+ * Hands what was read to the server with a plain request, not a page
+ * visit, which would cancel a visit the user has started meanwhile.
+ */
+async function keep(releaseId: number, record: string | null): Promise<void> {
+    const response = await fetch(musicbrainzRecord.url(releaseId), {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-XSRF-TOKEN': xsrfToken(),
+        },
+        body: JSON.stringify({ record }),
+    });
+
+    if (!response.ok) {
+        throw new Error(String(response.status));
+    }
 }
 
 /** The release pages each database's field takes, checked by the browser before saving. */
@@ -190,18 +211,15 @@ function Records({ releaseId }: { releaseId: number }) {
         let cancelled = false;
         setReading('reading');
         readMusicBrainz(lookup)
-            .then((record) => {
+            .then((record) => keep(releaseId, record))
+            .then(() => {
+                // Only the panel is reloaded, and without cancelling or waiting for the user's own visits.
                 if (!cancelled) {
-                    router.post(
-                        musicbrainzRecord.url(releaseId),
-                        { record },
-                        {
-                            preserveScroll: true,
-                            preserveState: true,
-                            onSuccess: () => setReading(null),
-                            onError: () => setReading('failed'),
-                        },
-                    );
+                    router.reload({
+                        only: ['databases'],
+                        async: true,
+                        onFinish: () => setReading(null),
+                    });
                 }
             })
             .catch(() => !cancelled && setReading('failed'));

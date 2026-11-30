@@ -40,4 +40,9 @@ return [
         'password' => env('DATAFORSEO_PASSWORD'),
     ],
 
+    'musicbrainz' => [
+        // The release page reads MusicBrainz from the browser. Browser tests switch it off, so they never reach MusicBrainz.
+        'read_in_browser' => true,
+    ],
+
 ];
