@@ -346,7 +346,7 @@ The release page has a **MusicBrainz and Discogs** panel. For each database it s
 - MusicBrainz is read by your browser, not by the server: MusicBrainz blocks many server addresses, and your browser asks from your own. When the release has no MusicBrainz link, the panel looks for its barcode on MusicBrainz as the page opens and links the release it finds, and the Discogs release MusicBrainz knows for it. A link you remove is not added again.
 - Discogs is read by the server.
 - Case, spacing, quotes and dashes are not differences, nor are lengths less than two seconds apart. Discogs credits featured artists on the track, so only the main artists are compared there.
-- What the databases say is kept for six hours, and a barcode MusicBrainz does not know is not looked for again in that time. **Check again** reads them anew, after you corrected something there.
+- What the databases say is kept for a week, so the panel opens at once, and a barcode MusicBrainz does not know is not looked for again in that time. **Check again** reads them anew, after you corrected something there.
 - A Discogs draft can only be read once it is submitted and accepted.
 
 ## Good to know

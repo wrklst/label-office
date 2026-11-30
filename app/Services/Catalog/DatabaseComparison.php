@@ -33,7 +33,7 @@ class DatabaseComparison
     public const array DATABASES = ['musicbrainz' => 'MusicBrainz', 'discogs' => 'Discogs'];
 
     /** What was read is kept this long, so a page view does not ask again. */
-    private const int CACHE_HOURS = 6;
+    private const int CACHE_DAYS = 7;
 
     /** A database that did not answer is asked again after this long, or on request. */
     private const int RETRY_MINUTES = 10;
@@ -88,7 +88,7 @@ class DatabaseComparison
     public function keepMusicBrainz(Release $release, ?array $record): bool
     {
         if ($record === null) {
-            Cache::put(self::searchKey($release), true, now()->addHours(self::CACHE_HOURS));
+            Cache::put(self::searchKey($release), true, now()->addDays(self::CACHE_DAYS));
 
             return true;
         }
@@ -116,7 +116,7 @@ class DatabaseComparison
             $this->links->store($release, [[$discogs, 'lookup']]);
         }
 
-        Cache::put(self::key($link->url ?? "https://musicbrainz.org/release/{$mbid}"), $record, now()->addHours(self::CACHE_HOURS));
+        Cache::put(self::key($link->url ?? "https://musicbrainz.org/release/{$mbid}"), $record, now()->addDays(self::CACHE_DAYS));
 
         return true;
     }
@@ -351,7 +351,7 @@ class DatabaseComparison
 
         $data = $this->json($api);
 
-        Cache::put(self::key($link), $data, $data === [] ? now()->addMinutes(self::RETRY_MINUTES) : now()->addHours(self::CACHE_HOURS));
+        Cache::put(self::key($link), $data, $data === [] ? now()->addMinutes(self::RETRY_MINUTES) : now()->addDays(self::CACHE_DAYS));
 
         return $data;
     }
