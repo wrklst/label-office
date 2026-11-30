@@ -147,6 +147,9 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
 - Export of all metadata as a CSV sheet, a delivery package per release, a
   ZIP for Zebralution, a ZIP for [Subvert](https://subvert.fm)'s uploader and
   one with everything to put a release on Bandcamp.
+- A release opened in MusicBrainz's release editor already filled in, with its
+  ISRCs handed on to MagicISRC, and a sheet with everything Discogs' submission
+  form asks for.
 
 **Airplay**
 

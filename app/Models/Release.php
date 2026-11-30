@@ -145,6 +145,16 @@ class Release extends Model
     }
 
     /**
+     * The release's pages on platforms, including the ones dismissed.
+     *
+     * @return HasMany<PlatformLink, $this>
+     */
+    public function platformLinks(): HasMany
+    {
+        return $this->hasMany(PlatformLink::class);
+    }
+
+    /**
      * The newest file marked as cover.
      *
      * @return HasOne<ReleaseFile, $this>

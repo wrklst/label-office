@@ -1,6 +1,6 @@
 # Files, audio and delivery
 
-This page covers the files kept with a release, covers and their thumbnails, audio masters and their MP3 playback copies, the audio player, and the downloads for delivering a release: the metadata CSV, the full package, and the ZIPs for Subvert, Bandcamp and Zebralution.
+This page covers the files kept with a release, covers and their thumbnails, audio masters and their MP3 playback copies, the audio player, and the downloads for delivering a release: the metadata CSV, the full package, the ZIPs for Subvert, Bandcamp and Zebralution, and adding a release to MusicBrainz and Discogs.
 
 ## Who can see files
 
@@ -289,6 +289,28 @@ Example Release - Bandcamp.zip
 - `release.txt` is the same sheet as in the full package: title, artist, catalog number, UPC / EAN, release date, genre, the track list with ISRCs, the press release and the key facts.
 - Sizes are not checked. Bandcamp's limit per track depends on your account there.
 - Prices, tags and lyrics are entered on Bandcamp.
+
+## MusicBrainz
+
+**Delivery → MusicBrainz** opens MusicBrainz's release editor in a new tab with the release filled in: title, artist credit, type, barcode, label and catalog number, release date, the track list with titles, artists and lengths, and the release's links to shops and streaming services. You need to be logged in to MusicBrainz.
+
+1. MusicBrainz first asks you to confirm that you want to open the data sent from Label Office, and to log in if you are not. Then check every tab of the editor. Where MusicBrainz asks which artist or label is meant, pick the existing one or add it.
+2. Save the edit in MusicBrainz. It sends you back to Label Office, which adds the new MusicBrainz page to the release's platform links.
+3. When the tracks have ISRCs, you go straight on to [MagicISRC](https://magicisrc.kepstin.ca) with the ISRCs filled in, by disc and position, because MusicBrainz's release editor cannot take them. Log in there with your MusicBrainz account and submit them.
+
+- A digital release without blocked territories is entered as released worldwide.
+- Links to download shops are entered as "purchase for download", Spotify, Deezer, SoundCloud and YouTube as "stream for free". Other links are typed in the editor.
+- Nothing is sent to MusicBrainz without you: the edit is yours and is only made when you save it there.
+
+## Discogs
+
+Discogs takes new releases only through its own submission form; its API cannot add one. **Delivery → Discogs** shows everything the form asks for, written the way Discogs wants it, with a button to copy each value, and a button that opens the form.
+
+- The artist is the release's main artist. Featured artists and remixers are credits on the track, as Discogs asks.
+- The format is File, with the number of tracks as quantity and the file type of the masters (WAV, FLAC, AIFF or MP3) and the release type as descriptions. For an MP3, Discogs also asks for the bitrate; check the 320 kbps that is suggested.
+- Genre and style are your own; pick the nearest from Discogs' lists.
+- The submission notes give the release's download shops, because Discogs needs a link to where the files are sold.
+- Add the cover in Discogs after submitting. When Discogs has the release, enter its number under **Edit → Discogs ID**.
 
 ## Good to know
 

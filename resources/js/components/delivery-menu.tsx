@@ -15,11 +15,14 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
     bandcampPackage,
+    discogs,
     metadata,
+    musicbrainz,
     packageMethod,
     subvertPackage,
     zebralutionPackage,
@@ -90,6 +93,22 @@ export function DeliveryMenu({ releaseId }: { releaseId: number }) {
             href: metadata.url({ query: { release: releaseId } }),
         },
     ];
+    const databases = [
+        {
+            label: 'MusicBrainz',
+            description:
+                "Opens MusicBrainz's release editor filled in, then adds the ISRCs.",
+            href: musicbrainz.url(releaseId),
+            newTab: true,
+        },
+        {
+            label: 'Discogs',
+            description:
+                "Everything Discogs' submission form asks for, to copy.",
+            href: discogs.url(releaseId),
+            newTab: false,
+        },
+    ];
 
     return (
         <>
@@ -107,6 +126,26 @@ export function DeliveryMenu({ releaseId }: { releaseId: number }) {
                         <DropdownMenuItem key={option.label} asChild>
                             <a
                                 href={option.href}
+                                className="flex flex-col items-start gap-0.5"
+                            >
+                                <span className="font-medium">
+                                    {option.label}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                    {option.description}
+                                </span>
+                            </a>
+                        </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Add to a database</DropdownMenuLabel>
+                    {databases.map((option) => (
+                        <DropdownMenuItem key={option.label} asChild>
+                            <a
+                                href={option.href}
+                                {...(option.newTab
+                                    ? { target: '_blank', rel: 'noreferrer' }
+                                    : {})}
                                 className="flex flex-col items-start gap-0.5"
                             >
                                 <span className="font-medium">

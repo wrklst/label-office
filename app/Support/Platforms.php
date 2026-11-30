@@ -71,7 +71,7 @@ class Platforms
     public static function names(): array
     {
         return [
-            ...array_map(fn (array $platform): string => $platform['name'], array_diff_key(PlatformLinks::PLATFORMS, ['songlink' => true, 'discogs' => true])),
+            ...array_map(fn (array $platform): string => $platform['name'], array_diff_key(PlatformLinks::PLATFORMS, ['songlink' => true, 'discogs' => true, 'musicbrainz' => true])),
             ...self::FURTHER,
         ];
     }

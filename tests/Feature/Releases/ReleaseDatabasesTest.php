@@ -1,0 +1,114 @@
+<?php
+
+use App\Models\Artist;
+use App\Models\Label;
+use App\Models\PlatformLink;
+use App\Models\Release;
+use App\Models\ReleaseFile;
+use App\Models\Track;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    $this->label = Label::factory()->create(['name' => 'Example Records']);
+    $this->artist = Artist::factory()->create(['label_id' => $this->label->id, 'name' => 'Example Artist']);
+    $this->release = Release::factory()->create([
+        'label_id' => $this->label->id, 'artist_id' => $this->artist->id, 'name' => 'Example Release', 'version' => null,
+        'release_type' => 'ep', 'upc' => '4012345678901', 'catalog_number' => 'EX001', 'language' => 'en',
+        'released_on' => '2026-05-01', 'blocked_territories' => null, 'genre' => 'Electronic', 'subgenre' => 'Techno',
+    ]);
+    $this->guest = Artist::factory()->create(['label_id' => $this->label->id, 'name' => 'Guest Artist']);
+    $this->first = Track::factory()->create([
+        'label_id' => $this->label->id, 'release_id' => $this->release->id, 'artist_id' => $this->artist->id,
+        'name' => 'First Track', 'version' => null, 'track_number' => 1, 'disc_number' => 1, 'duration' => 342, 'isrc' => 'DEX012600001', 'credits' => ['composers' => ['Example Composer']],
+    ]);
+    $this->second = Track::factory()->create([
+        'label_id' => $this->label->id, 'release_id' => $this->release->id, 'artist_id' => $this->artist->id,
+        'name' => 'Second Track', 'version' => 'Guest Artist Remix', 'track_number' => 2, 'disc_number' => 1, 'duration' => 65, 'isrc' => null, 'credits' => null,
+    ]);
+    $this->second->artists()->attach($this->guest->id, ['role' => 'featuring', 'position' => 0]);
+    PlatformLink::factory()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id, 'platform' => 'bandcamp', 'url' => 'https://example.bandcamp.com/album/example-release']);
+    PlatformLink::factory()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id, 'platform' => 'tidal', 'url' => 'https://tidal.com/album/1']);
+    $this->actingAs(labelAdmin($this->label));
+});
+
+test('the release opens in MusicBrainz release editor filled in', function () {
+    $response = $this->get(route('releases.musicbrainz', $this->release))->assertOk()
+        ->assertSee('action="https://musicbrainz.org/release/add"', false);
+
+    $fields = $response->viewData('fields');
+
+    expect($fields)->toMatchArray([
+        'name' => 'Example Release',
+        'artist_credit.names.0.name' => 'Example Artist',
+        'type' => 'EP',
+        'status' => 'Official',
+        'barcode' => '4012345678901',
+        'language' => 'en',
+        'labels.0.name' => 'Example Records',
+        'labels.0.catalog_number' => 'EX001',
+        'events.0.date.year' => '2026',
+        'events.0.date.month' => '5',
+        'events.0.date.day' => '1',
+        'events.0.country' => 'XW',
+        'mediums.0.format' => 'Digital Media',
+        'mediums.0.track.0.name' => 'First Track',
+        'mediums.0.track.0.length' => '5:42',
+        'mediums.0.track.1.name' => 'Second Track (Guest Artist Remix)',
+        'mediums.0.track.1.length' => '1:05',
+        'mediums.0.track.1.artist_credit.names.0.name' => 'Example Artist',
+        'mediums.0.track.1.artist_credit.names.0.join_phrase' => ' feat. ',
+        'mediums.0.track.1.artist_credit.names.1.name' => 'Guest Artist',
+        'urls.0.url' => 'https://example.bandcamp.com/album/example-release',
+        'urls.0.link_type' => '74',
+        'urls.1.url' => 'https://tidal.com/album/1',
+        'redirect_uri' => route('releases.musicbrainz-added', $this->release),
+    ])
+        // A track by the release's artist alone takes the release's credit; an unknown platform gets no type.
+        ->not->toHaveKey('mediums.0.track.0.artist_credit.names.0.name')
+        ->not->toHaveKey('urls.1.link_type');
+});
+
+test('the release MusicBrainz made is linked and its ISRCs go on to MagicISRC', function () {
+    $mbid = '7f0b2c6e-1d3a-4b5c-9e8f-0a1b2c3d4e5f';
+
+    $response = $this->get(route('releases.musicbrainz-added', ['release' => $this->release, 'release_mbid' => $mbid]));
+
+    expect(PlatformLink::query()->where('release_id', $this->release->id)->where('platform', 'musicbrainz')->value('url'))
+        ->toBe("https://musicbrainz.org/release/{$mbid}");
+
+    $location = $response->assertRedirect()->headers->get('Location');
+    parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+
+    expect($location)->toStartWith('https://magicisrc.kepstin.ca/?')
+        ->and($query)->toMatchArray(['musicbrainzid' => $mbid, 'isrc1-1' => 'DEX012600001'])
+        ->and($query)->not->toHaveKey('isrc1-2');
+});
+
+test('without ISRCs MusicBrainz comes back to the release, and only with a release id', function () {
+    $this->first->update(['isrc' => null]);
+
+    $this->get(route('releases.musicbrainz-added', ['release' => $this->release, 'release_mbid' => '7f0b2c6e-1d3a-4b5c-9e8f-0a1b2c3d4e5f']))
+        ->assertRedirect(route('releases.show', $this->release));
+
+    $this->get(route('releases.musicbrainz-added', ['release' => $this->release, 'release_mbid' => 'not-an-id']))->assertNotFound();
+});
+
+test('the Discogs sheet writes the release as the submission form asks for it', function () {
+    ReleaseFile::factory()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id, 'track_id' => $this->first->id, 'kind' => 'audio', 'original_name' => 'first.flac']);
+
+    $this->get(route('releases.discogs', $this->release))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('releases/discogs')
+        ->where('sheet.fields', fn ($fields) => collect($fields)->pluck('value', 'name')->only(['Artist', 'Catalog number', 'Quantity', 'Format descriptions', 'Country', 'Released', 'Barcode', 'Submission notes'])->all() === [
+            'Artist' => 'Example Artist',
+            'Catalog number' => 'EX001',
+            'Quantity' => '2',
+            'Format descriptions' => 'FLAC, EP',
+            'Country' => 'Worldwide',
+            'Released' => '2026-05-01',
+            'Barcode' => '4012345678901',
+            'Submission notes' => "Digital release, submitted by the label. Available at:\nhttps://example.bandcamp.com/album/example-release",
+        ])
+        ->where('sheet.tracks.0', ['position' => '1', 'artist' => null, 'title' => 'First Track', 'credits' => ['Composed By – Example Composer'], 'duration' => '5:42'])
+        ->where('sheet.tracks.1.title', 'Second Track (Guest Artist Remix)')
+        ->where('sheet.tracks.1.credits', ['Featuring – Guest Artist']));
+});

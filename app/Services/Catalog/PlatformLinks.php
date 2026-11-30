@@ -52,6 +52,7 @@ class PlatformLinks
         'bleep' => ['name' => 'Bleep', 'hosts' => ['bleep.com']],
         'traxsource' => ['name' => 'Traxsource', 'hosts' => ['traxsource.com']],
         'discogs' => ['name' => 'Discogs', 'hosts' => ['discogs.com']],
+        'musicbrainz' => ['name' => 'MusicBrainz', 'hosts' => ['musicbrainz.org']],
         'pandora' => ['name' => 'Pandora', 'hosts' => ['pandora.com']],
         'napster' => ['name' => 'Napster', 'hosts' => ['napster.com']],
         'anghami' => ['name' => 'Anghami', 'hosts' => ['anghami.com']],
@@ -59,6 +60,9 @@ class PlatformLinks
     ];
 
     public const string OTHER = 'other';
+
+    /** Platforms where a release is bought as a download. */
+    public const array SHOPS = ['bandcamp', 'subvert', 'beatport', 'qobuz', 'juno', 'boomkat', 'bleep', 'traxsource'];
 
     private const int SEARCH_DEPTH = 30;
 
