@@ -162,10 +162,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::put('settings/connections/search/markets', [ConnectionsController::class, 'markets'])->name('connections.search.markets');
             Route::put('settings/connections/ai', [ConnectionsController::class, 'ai'])->middleware('throttle:10,1')->name('connections.ai');
             Route::put('settings/connections/ai/model', [ConnectionsController::class, 'aiModel'])->middleware('throttle:10,1')->name('connections.ai.model');
+            Route::put('settings/connections/stripe', [ConnectionsController::class, 'stripe'])->middleware('throttle:10,1')->name('connections.stripe');
             Route::put('settings/connections/storage', [ConnectionsController::class, 'storage'])->name('connections.storage');
             Route::post('settings/connections/storage/direct-uploads', [ConnectionsController::class, 'directUploads'])->name('connections.storage.direct-uploads');
             Route::delete('settings/connections/search', [ConnectionsController::class, 'destroySearch'])->name('connections.search.destroy');
             Route::delete('settings/connections/ai', [ConnectionsController::class, 'destroyAi'])->name('connections.ai.destroy');
+            Route::delete('settings/connections/stripe', [ConnectionsController::class, 'destroyStripe'])->name('connections.stripe.destroy');
             Route::delete('settings/connections/storage', [ConnectionsController::class, 'destroyStorage'])->name('connections.storage.destroy');
 
             Route::get('settings/updates', [UpdatesController::class, 'edit'])->name('updates.edit');

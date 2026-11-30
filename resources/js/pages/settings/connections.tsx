@@ -72,6 +72,10 @@ type Props = {
         services: Service[];
         catalogue: Record<string, Model[]>;
     };
+    stripe: {
+        connected: boolean;
+        key_hint: string | null;
+    };
     bandcamp: {
         connected: boolean;
         enabled: boolean;
@@ -92,6 +96,64 @@ type Props = {
 };
 
 const dollars = (amount: number) => money(amount, 'USD');
+
+function Stripe({ stripe }: { stripe: Props['stripe'] }) {
+    return (
+        <ServiceCard
+            title="Stripe"
+            kind="Login"
+            description="Subvert and Bandcamp pay out to your Stripe account. Label Office reads those payments from there to import Subvert's sales with the day the money came in, since Subvert's own export has no dates. The key can only read."
+            status={stripe.connected ? CONNECTED : NOT_CONNECTED}
+            facts={
+                stripe.connected ? [['Restricted key', stripe.key_hint]] : []
+            }
+            note="The import of the payments is the next step; until it is built, the key is only tested and stored."
+            disconnect={
+                stripe.connected
+                    ? ConnectionsController.destroyStripe.url()
+                    : undefined
+            }
+            disconnectLabel="Disconnect Stripe"
+            confirm="The stored key is deleted. To connect again you enter it anew."
+        >
+            {!stripe.connected && (
+                <Form
+                    {...ConnectionsController.stripe.form()}
+                    options={{ preserveScroll: true }}
+                    className="grid gap-6"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <Field
+                                label="Restricted key"
+                                htmlFor="stripe_key"
+                                error={errors.key}
+                                hint="In Stripe under Developers → API keys → Create restricted key: Read on Balance, None on everything else. It starts with rk_live_."
+                                required
+                            >
+                                <Input
+                                    id="stripe_key"
+                                    name="key"
+                                    type="password"
+                                    autoComplete="off"
+                                    className="font-mono"
+                                    required
+                                />
+                            </Field>
+                            <div>
+                                <Button disabled={processing}>
+                                    {processing
+                                        ? 'Testing the key…'
+                                        : 'Test and connect'}
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            )}
+        </ServiceCard>
+    );
+}
 
 function WebSearch({ search }: { search: Props['search'] }) {
     // A login from the environment is in use until an own one is asked for.
@@ -1016,6 +1078,7 @@ export default function Connections({
     zebralution,
     search,
     ai,
+    stripe,
     bandcamp,
     storage,
 }: Props) {
@@ -1031,6 +1094,7 @@ export default function Connections({
                 bandcamp={bandcamp}
             />
             <WebSearch search={search} />
+            <Stripe stripe={stripe} />
             <ReceiptReading ai={ai} />
             {storage && <Storage storage={storage} />}
         </Page>

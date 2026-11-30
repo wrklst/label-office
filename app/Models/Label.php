@@ -41,12 +41,13 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property string|null $ai_endpoint
  * @property string|null $ai_model
  * @property array{at: string, seconds: float, missed: list<string>}|null $ai_trial
+ * @property string|null $stripe_key A restricted Stripe key that reads the payouts of Subvert and Bandcamp.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Pivot&object{role: string, payee_id: int|null} $pivot Membership of the user when loaded through User::labels().
  */
-#[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial'])]
-#[Hidden(['dataforseo_login', 'dataforseo_password', 'ai_key'])]
+#[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial', 'stripe_key'])]
+#[Hidden(['dataforseo_login', 'dataforseo_password', 'ai_key', 'stripe_key'])]
 class Label extends Model
 {
     /** @use HasFactory<LabelFactory> */
@@ -79,6 +80,7 @@ class Label extends Model
             'dataforseo_password' => 'encrypted',
             'ai_key' => 'encrypted',
             'ai_trial' => 'array',
+            'stripe_key' => 'encrypted',
         ];
     }
 

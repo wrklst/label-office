@@ -9,7 +9,7 @@ The services a label works with and the logins of the outside services it uses a
 There are two kinds of card:
 
 - A **service** the label can work with: Zebralution, Bandcamp, Subvert and Rightz Audio. Each has a switch, **The label works with …**, and a **Save** button.
-- A **login** to an outside service: the web search, receipt reading and, for the installation's admin, the file storage.
+- A **login** to an outside service: the web search, Stripe, receipt reading and, for the installation's admin, the file storage.
 
 Each card carries a badge. A service shows **Switched off** when its switch is off; the Bandcamp card otherwise shows **Connected** or **Not connected**, and the other service cards show no badge. A login card shows **Connected**, **Not connected** or, for the web search that the server's environment file already provides, **Set on the server**. The file storage card always says **Connected**.
 
@@ -64,6 +64,16 @@ The airplay research looks tracks up on Google through [DataForSEO](https://data
 The login is checked with DataForSEO; one it refuses is not stored.
 
 While the server's environment file provides the login, the card says so, with **Set on the server**, and **Connect a different login** opens the form for the label's own. The same card holds the **Airplay research countries**: one to ten two-letter country codes separated by spaces or commas, for example `DE GB US`. Every track is searched once per country, and each search is billed. **Save countries** stores them, and only them. What the research does and costs is described in [Airplay](23-airplay.md).
+
+## Stripe
+
+Subvert and Bandcamp pay out to the label's Stripe account. Label Office reads those payments from there to import Subvert's sales with the day the money came in, since Subvert's own export, the analytics export of each artist, has no dates (see [Play counts](12-reports-and-play-counts.md)). The import of the payments is the next step; until it is built, the key is only tested and stored.
+
+1. In Stripe open **Developers → API keys** and choose **Create restricted key**.
+2. Give it **Read** on **Balance** and **None** on everything else, and create it. The key starts with `rk_live_`.
+3. Enter it under **Stripe** and choose **Test and connect**.
+
+Only a restricted key is taken: a secret key, starting with `sk_`, can move money and is refused. The key is tested by reading the balance with it. When Stripe refuses it, the card shows Stripe's reason, which names the permission that is missing.
 
 ## Receipt reading
 
