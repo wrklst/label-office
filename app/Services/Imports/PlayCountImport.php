@@ -20,12 +20,13 @@ class PlayCountImport
     /**
      * Columns that give a portal away when its file names it nowhere:
      * platform => headers only its export has together, in lower case.
-     * ponytail: Spotify only, from its Songs export; add a portal when one of its files comes in as "Unknown".
+     * ponytail: Spotify's Songs export and Subvert's analytics export only; add a portal when one of its files comes in as "Unknown".
      *
      * @var array<string, list<string>>
      */
     private const array SIGNATURES = [
         'spotify' => ['song', 'listeners', 'streams', 'saves'],
+        'subvert' => ['completed plays', 'completion rate (%)'],
     ];
 
     /**
@@ -43,6 +44,7 @@ class PlayCountImport
         'date' => ['date', 'day'],
         'from' => ['from', 'start', 'start date', 'period start'],
         'to' => ['to', 'end', 'end date', 'period end'],
+        'type' => ['type'],
     ];
 
     public function __construct(private readonly ReaderFactory $readers) {}
@@ -87,8 +89,8 @@ class PlayCountImport
             $name = $row->string('track');
             $isrc = $row->isrc('isrc');
 
-            // Totals and empty lines name no track or no count.
-            if ($plays === null || ($name === null && $isrc === null)) {
+            // Totals and empty lines name no track or no count. Subvert's release lines add up the plays of its tracks.
+            if ($plays === null || ($name === null && $isrc === null) || Str::lower((string) $row->string('type')) === 'release') {
                 continue;
             }
 

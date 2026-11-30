@@ -64,12 +64,13 @@ A platform pays for streams months after they happened, and only for those it co
 
 No platform offers these figures to a label's own software. They have to be downloaded by hand:
 
-| Platform                 | Where the figures are                                                                                    |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Spotify for Artists      | **Music → Songs**, then the download arrow above the table.                                              |
-| Apple Music for Artists  | **Music → See All**; set the date range, then download the CSV.                                          |
-| Amazon Music for Artists | Set the date range on a report page and export it.                                                       |
-| Zebralution              | **Analytics → Datenexport**, set as described below. Only offered when the label works with Zebralution. |
+| Platform                 | Where the figures are                                                                                          |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Spotify for Artists      | **Music → Songs**, then the download arrow above the table.                                                    |
+| Apple Music for Artists  | **Music → See All**; set the date range, then download the CSV.                                                |
+| Amazon Music for Artists | Set the date range on a report page and export it.                                                             |
+| Subvert                  | The analytics export, one file per artist. Its sales and revenue columns are not imported: they have no dates. |
+| Zebralution              | **Analytics → Datenexport**, set as described below. Only offered when the label works with Zebralution.       |
 
 ### The Zebralution export
 
@@ -94,7 +95,7 @@ With **DSP** ticked the export takes only the kind of figure that is active in t
 2. In the panel **Import a file** choose the file: CSV, TSV, TXT or Excel (`.xlsx`), up to 50 MB.
 3. Choose **Import play counts**.
 
-Nothing else is asked: no platform, no dates, no paid date. Everything is read from the file. The platform is the one the lines name, otherwise the one in the file name (`spotify-songs.csv`), otherwise the one the columns give away (at present Spotify's **Songs** export). A file that names none, such as a distributor's export of all platforms together, is listed as **Unknown**. So is a platform the application has no name for. A file without dates counts as the total up to the day it is imported and replaces every earlier count of its tracks on that platform.
+Nothing else is asked: no platform, no dates, no paid date. Everything is read from the file. The platform is the one the lines name, otherwise the one in the file name (`spotify-songs.csv`), otherwise the one the columns give away (at present Spotify's **Songs** export and Subvert's analytics export). A line of the type `release`, which Subvert adds up from the release's tracks, is skipped. A file that names none, such as a distributor's export of all platforms together, is listed as **Unknown**. So is a platform the application has no name for. A file without dates counts as the total up to the day it is imported and replaces every earlier count of its tracks on that platform.
 
 The file is read by what its columns are called, not by where it comes from:
 

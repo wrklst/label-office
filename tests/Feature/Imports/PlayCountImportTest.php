@@ -41,6 +41,25 @@ test('a portal export is read by its columns and matched to tracks by name', fun
         ->where('files.data.0.unmatched', ['names' => ['Unknown Song'], 'total' => 1]));
 });
 
+test('a Subvert analytics export is counted for Subvert, without the release lines that add up its tracks', function () {
+    $label = Label::factory()->create();
+    $titleTrack = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Release']);
+    $track = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track']);
+
+    $this->actingAs(labelAdmin($label))->post(route('play-counts.store'), [
+        'file' => playCountFile(
+            "Type,Name,Release,Plays,Completed Plays,Completion Rate (%),Unique Listeners,Downloads,Sales,Revenue Gross ($),Processing Fees ($),Revenue Net ($)\n"
+            ."release,Example Release,,30,12,40,9,1,1,5.00,0.25,4.75\n"
+            ."track,Example Release,Example Release,20,8,40,7,0,0,0.00,0.00,0.00\n"
+            ."track,Example Track,Example Release,10,4,40,5,0,0,0.00,0.00,0.00\n",
+            'example-artist-analytics-2026-11-30.csv',
+        ),
+    ])->assertSessionHasNoErrors();
+
+    expect(PlayCount::query()->withoutGlobalScope('label')->where('label_id', $label->id)->orderBy('id')->get()->map(fn (PlayCount $count): array => [$count->track_id, $count->platform, $count->plays, $count->listeners])->all())
+        ->toBe([[$titleTrack->id, 'subvert', 20, 7], [$track->id, 'subvert', 10, 5]]);
+});
+
 test('the template names platform, period and ISRC on each line, and a recording on two releases is one', function () {
     $label = Label::factory()->create();
     $single = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track', 'isrc' => 'ZZTST2600001']);
