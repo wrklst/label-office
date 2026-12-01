@@ -82,6 +82,8 @@ new SimpleStation('Example Radio', 'DE', ['exampleradio.de'], ['Example FM']),
 
 The arguments are the name, the country, the domains of its website and other spellings of the name as they appear on statements.
 
+A source that is not in one country, such as a database of DJ sets, needs a class of its own whose `region()` returns `null`; it is then searched from the label's first country. `MixId` is the example.
+
 ### A station whose pages are worth reading
 
 Write a class that extends `StationDriver` when the station publishes playlists in a recognisable form:
@@ -121,9 +123,10 @@ Optional methods:
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `aliases()`            | Other spellings of the station's name                                                                                                                    |
 | `searchesEveryTrack()` | Return `true` to search this station for every track in its country, not only for tracks known to have run there. Each one is a billed search per track. |
-| `queries()`            | The search words to use for this station                                                                                                                 |
+| `queries()`            | The search words to use for this station. A search with `site:` is billed as five.                                                                       |
+| `coversTrack()`        | Return `false` for the paths of the station's overview pages and of pages about other tracks: results there are not kept as findings.                    |
 
-Then add `new ExampleRadio` to the registry. `Bbc` and `Bayern2` are the existing examples.
+Then add `new ExampleRadio` to the registry. `Bbc`, `Bayern2` and `MixId` are the existing examples.
 
 ## Adding an AI service
 

@@ -158,8 +158,9 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
 - Radio plays from neighbouring rights statements listed per track, with the
   station when the collecting society names it.
 - A web research (through [DataForSEO](https://dataforseo.com)) that looks
-  for playlists and show pages, reads the pages it finds and proposes them
-  for review. Every search is logged.
+  for playlists and show pages, and for DJ sets and radio shows on
+  [MixID](https://www.mixid.fm), reads the pages it finds and proposes those
+  that name artist and track for review. Every search is logged.
 
 **A handbook inside the application**
 

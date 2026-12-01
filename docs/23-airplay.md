@@ -68,10 +68,12 @@ For a track by "Example Artist" called "Opening", with the countries `DE GB`:
 
 1. Google is asked for `"Example Artist" "Opening" radio playlist` in Germany and in the United Kingdom, 30 results each.
 2. Stations that are searched for every track in those countries are asked for by name, for example the BBC.
-3. For each station the track is already known to have been played on, one more search names that station. At most two stations are searched this way.
-4. Plays at an unknown station in countries outside your list get a search in their country, again at most two.
-5. Results from shops, streaming services, lyric sites and social networks are dropped. A result is only kept as a finding when its title, text or address names the artist or the title.
-6. The first 15 new findings of a run have their page opened and read. The rest are kept without that check and show **Page not checked**.
+3. [MixID](https://www.mixid.fm) is searched for the track. It lists DJ sets and radio shows with the tracks recognised in them, mostly electronic music, and Google only shows its pages when asked for that site. It is asked once, from the first of your countries.
+4. For each station the track is already known to have been played on, one more search names that station. At most two stations are searched this way. The same words in the same country are searched once.
+5. Plays at an unknown station in countries outside your list get a search in their country, again at most two.
+6. Results from shops, streaming services, lyric sites and social networks are dropped. So are overview pages, which list many tracks and no broadcast: a site's front page, a search, and the page of an artist, a label, a DJ, a genre or a tag. On MixID only a set and the page of the track itself count.
+7. A result is kept as a finding when it names the artist and the title, whatever the case and punctuation; of several credited artists one is enough. A result that names only one of the two is kept when its page names both.
+8. The first 15 pages of a run are opened and read. A finding after that is kept without the check and shows **Page not checked**; a result that needed its page to decide is left for the next research.
 
 A run stops starting new searches after seven minutes, and a search that fails does not stop the others.
 
@@ -84,7 +86,7 @@ Results appear in the panel **Findings to review (N)**, which is only there whil
 | **Artist and title are on the page**    | The page was opened and names both                                                                    |
 | **Only artist or title is on the page** | It names one of them                                                                                  |
 | **Page does not name the track**        | The page was read and names neither. It is listed only when the search result itself named the track. |
-| **Page could not be opened**            | The site did not answer or blocks automatic visits                                                    |
+| **Page could not be opened**            | The site did not answer or blocks automatic visits. MixID always does: open the link yourself.        |
 | **Page not checked**                    | The page was not opened: only the first 15 findings of a run are.                                     |
 
 Beside that, a badge says what the finding looks like: the station when one is recognised, **Looks like radio** when the text mentions radio, a playlist or similar, otherwise **Mention**. Where a station's page says which show it was, the show is quoted too.
@@ -112,7 +114,7 @@ Every search is recorded under **Research log**, which is only there once a sear
 
 ## What it costs
 
-DataForSEO bills every search: ten results are one billed search, so the general search with 30 results counts as three. A track with two countries costs about 7 billed searches; at DataForSEO's live rate that is around one or two cents. Failed searches are not billed.
+DataForSEO bills every search: ten results are one billed search, so the general search with 30 results counts as three. A search limited to one site counts five times, so the one on MixID is five billed searches. A track with two countries costs about 12 billed searches; at DataForSEO's live rate that is around two to three cents. Failed searches are not billed.
 
 A research never starts on its own for a label without a login, and the daily automatic run is limited to ten tracks.
 
@@ -123,6 +125,7 @@ A research never starts on its own for a label without a login, and the daily au
 ## Good to know
 
 - "Internal SE Server Error" in the research log is DataForSEO's own search failing. It is tried up to three times and not billed.
+- A set found on MixID becomes a play with **MixID** as its station and the set as its link. MixID's own pages for a label or an artist list those sets too; they cannot be read by a program, so the research finds the sets through Google.
 - Station websites rarely keep playlists for long. A play from two years ago is often not findable any more; the statement is then the only record.
 - Which stations are known by name, and how to add one, is described in [Extending](51-extending.md).
 - A research needs the queue worker: see [Configuration](03-configuration.md). When it does not run, tracks stay "waiting". A research that has been "running" for more than 15 minutes is treated as dead and disappears from the progress panel.

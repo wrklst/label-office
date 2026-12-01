@@ -16,6 +16,7 @@ class StationRegistry
         return [
             new Bbc,
             new Bayern2,
+            new MixId,
             new SimpleStation('FluxFM', 'DE', ['fluxfm.de'], ['Flux FM']),
             new SimpleStation('hr4', 'DE', ['hr4.de']),
             new SimpleStation('radioeins', 'DE', ['radioeins.de'], ['Radio Eins']),

@@ -63,10 +63,7 @@ class PageCheck
 
         $pageTitle = preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $match) === 1 ? $this->clean($match[1]) : null;
         $text = $this->clean((string) preg_replace('/<(script|style|noscript|title)\b.*?<\/\1>/is', ' ', $html));
-        $lower = Str::lower($text);
-
-        $hasTitle = str_contains($lower, Str::lower($title));
-        $hasArtist = $artist !== null && str_contains($lower, Str::lower($artist));
+        ['artist' => $hasArtist, 'title' => $hasTitle] = self::names($text, $artist, $title);
         $position = mb_stripos($text, $hasTitle ? $title : (string) $artist);
 
         return [
@@ -78,6 +75,26 @@ class PageCheck
             'page_title' => $pageTitle === null ? null : mb_substr($pageTitle, 0, 500),
             'text' => $text,
             'excerpt' => ($hasTitle || $hasArtist) && $position !== false ? trim(mb_substr($text, max(0, $position - 160), 400)) : null,
+        ];
+    }
+
+    /**
+     * Which of artist and title a text names, whatever the case and the
+     * punctuation: "Title (Remix)" is "Title - Remix" elsewhere. Of
+     * several credited artists one is enough, pages rarely list them all.
+     *
+     * @return array{artist: bool, title: bool}
+     */
+    public static function names(string $text, ?string $artist, string $title): array
+    {
+        $plain = fn (string $words): string => trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', Str::lower($words)));
+        $text = $plain($text);
+        // No word boundaries: search results run the entries of a tracklist together, "Example ArtistNext Title".
+        $has = fn (string $name): bool => $plain($name) !== '' && str_contains($text, $plain($name));
+
+        return [
+            'artist' => $artist !== null && array_any([$artist, ...(preg_split('/\s+(?:&|feat\.)\s+/u', $artist) ?: [])], $has),
+            'title' => $has($title),
         ];
     }
 

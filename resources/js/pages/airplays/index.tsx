@@ -523,7 +523,7 @@ function ResearchDialog({
     return (
         <FormDialog
             title="Research airplay"
-            description="Each track is searched on the web: once in general and once for every station a statement named. Pages that may show a play are listed as findings for you to keep or dismiss. Every search is billed by DataForSEO and takes about half a minute, so a large group runs in the background for a while."
+            description="Each track is searched on the web: once in general, once among the DJ sets and radio shows on MixID and once for every station a statement named. Pages that name artist and track and may show a play are listed as findings for you to keep or dismiss; overview pages of an artist or a label are left out. Every search is billed by DataForSEO and takes about half a minute, so a large group runs in the background for a while."
             form={AirplayResearchController.store.form()}
             submitLabel="Start research"
             trigger={

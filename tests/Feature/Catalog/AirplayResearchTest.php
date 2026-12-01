@@ -49,14 +49,18 @@ function researchTrack(Label $label, array $attributes = []): Track
     ]);
 }
 
-test('a research keeps pages that name the track and may show a play, and leaves out shops and streaming services', function () {
+test('a research keeps pages that name artist and track, and leaves out overview pages, shops and streaming services', function () {
     $label = Label::factory()->create(['airplay_markets' => ['DE']]);
     $track = researchTrack($label);
     fakeSearchResults([
         ['url' => 'https://radio.example.com/playlist', 'title' => 'Playlist of the morning show', 'description' => 'Example Artist with Example Track', 'domain' => 'radio.example.com'],
-        ['url' => 'https://blog.example.org/review', 'title' => 'A review of Example Track', 'domain' => 'blog.example.org'],
+        ['url' => 'https://blog.example.org/review', 'title' => 'A review of Example Track by Example Artist', 'domain' => 'blog.example.org'],
         ['url' => 'https://radio.example.com/other', 'title' => 'A playlist with other music', 'domain' => 'radio.example.com'],
-        ['url' => 'https://open.spotify.com/track/1', 'title' => 'Example Track', 'domain' => 'open.spotify.com'],
+        ['url' => 'https://radio.example.com/artists/example-artist', 'domain' => 'radio.example.com'],
+        ['url' => 'https://radio.example.com/de/label/example-label/', 'domain' => 'radio.example.com'],
+        ['url' => 'https://radio.example.com/search?q=example', 'domain' => 'radio.example.com'],
+        ['url' => 'https://example-artist.example.org/', 'domain' => 'example-artist.example.org'],
+        ['url' => 'https://open.spotify.com/track/1', 'domain' => 'open.spotify.com'],
     ]);
 
     $found = app(AirplayResearch::class)->research($track);
@@ -76,7 +80,7 @@ test('a research also searches for each station a statement named and ties the f
     Http::preventStrayRequests();
     Http::fake([RESEARCH_SERP_URL => fn (Request $request) => Http::response(['status_code' => 20000, 'tasks' => [['status_code' => 20000, 'result' => [[
         'items' => str_ends_with($request[0]['keyword'], 'Example Radio')
-            ? [['type' => 'organic', 'title' => 'Programme with Example Track', 'url' => 'https://example.com/programme', 'domain' => 'example.com']]
+            ? [['type' => 'organic', 'title' => 'Programme with Example Track by Example Artist', 'url' => 'https://example.com/programme', 'domain' => 'example.com']]
             : [],
     ]]]]])]);
 
@@ -85,11 +89,11 @@ test('a research also searches for each station a statement named and ties the f
     expect(AirplayFinding::query()->sole()->only(['airplay_id', 'station', 'is_radio', 'query']))->toBe([
         'airplay_id' => $airplay->id, 'station' => 'Example Radio', 'is_radio' => true, 'query' => '"Example Artist" "Example Track" Example Radio',
     ]);
-    Http::assertSentCount(2);
+    Http::assertSentCount(3);
     Http::assertSent(fn (Request $request): bool => $request[0]['keyword'] === '"Example Artist" "Example Track" radio playlist' && $request[0]['depth'] === 30);
 });
 
-test('a research looks in every configured country, asks for the national broadcaster and follows unidentified plays abroad', function () {
+test('a research looks in every configured country, asks for the national broadcaster, asks MixID from the first country and follows unidentified plays abroad', function () {
     $label = Label::factory()->create(['airplay_markets' => ['DE', 'GB']]);
     $track = researchTrack($label);
     Airplay::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'station' => null, 'region' => 'FI']);
@@ -103,6 +107,7 @@ test('a research looks in every configured country, asks for the national broadc
         ['"Example Artist" "Example Track" radio playlist', 'Germany', 'de'],
         ['"Example Artist" "Example Track" radio playlist', 'United Kingdom', 'en'],
         ['"Example Artist" "Example Track" BBC', 'United Kingdom', 'en'],
+        ['site:mixid.fm "Example Artist" "Example Track"', 'Germany', 'de'],
         ['"Example Artist" "Example Track" radio playlist', 'Finland', 'fi'],
     ]);
 });
@@ -113,7 +118,7 @@ test('every search is logged with what it returned, and a failed one does not lo
     $failing = ['status_code' => 20000, 'tasks' => [['status_code' => 40101, 'status_message' => 'Internal SE Server Error.']]];
     Http::preventStrayRequests();
     Http::fake([RESEARCH_SERP_URL => fn (Request $request) => Http::response($request[0]['location_name'] === 'Germany' ? $failing : ['status_code' => 20000, 'tasks' => [['status_code' => 20000, 'result' => [[
-        'items' => [['type' => 'organic', 'title' => 'Playlist with Example Track', 'url' => 'https://radio.example.com/playlist', 'domain' => 'radio.example.com']],
+        'items' => [['type' => 'organic', 'title' => 'Playlist with Example Track by Example Artist', 'url' => 'https://radio.example.com/playlist', 'domain' => 'radio.example.com']],
     ]]]]])]);
 
     app(AirplayResearch::class)->research($track);
@@ -122,6 +127,7 @@ test('every search is logged with what it returned, and a failed one does not lo
         ['track_id' => $track->id, 'region' => 'DE', 'succeeded' => false, 'new_findings' => 0, 'error' => 'The search failed: Internal SE Server Error.'],
         ['track_id' => $track->id, 'region' => 'GB', 'succeeded' => true, 'new_findings' => 1, 'error' => null],
         ['track_id' => $track->id, 'region' => 'GB', 'succeeded' => true, 'new_findings' => 0, 'error' => null],
+        ['track_id' => $track->id, 'region' => 'DE', 'succeeded' => false, 'new_findings' => 0, 'error' => 'The search failed: Internal SE Server Error.'],
     ])
         ->and(AirplaySearch::query()->withoutGlobalScope('label')->where('succeeded', true)->first()->results[0]['url'])->toBe('https://radio.example.com/playlist')
         ->and($track->refresh()->researched_at)->not->toBeNull();
@@ -130,7 +136,7 @@ test('every search is logged with what it returned, and a failed one does not lo
 test('a closer look at one play searches for it at its station and ties the findings to it', function () {
     $label = Label::factory()->create(['airplay_markets' => ['DE']]);
     $airplay = Airplay::factory()->create(['label_id' => $label->id, 'track_name' => 'Example Track', 'artist_name' => 'Example Artist', 'station' => 'Example Radio', 'region' => 'GB']);
-    fakeSearchResults([['url' => 'https://example.com/show', 'title' => 'The evening show played Example Track', 'domain' => 'example.com']]);
+    fakeSearchResults([['url' => 'https://example.com/show', 'title' => 'The evening show played Example Track by Example Artist', 'domain' => 'example.com']]);
 
     $found = app(AirplayResearch::class)->researchAirplay($airplay);
 
@@ -208,8 +214,8 @@ test('a found page is opened: it confirms the track and the station driver reads
     Http::fake([
         RESEARCH_SERP_URL => Http::response(['status_code' => 20000, 'tasks' => [['status_code' => 20000, 'result' => [['items' => [
             ['type' => 'organic', 'title' => 'Playlist with Example Track', 'url' => 'https://www.br.de/radio/bayern2/playlist-1.html', 'domain' => 'www.br.de'],
-            ['type' => 'organic', 'title' => 'Example Artist on air', 'url' => 'https://www.bbc.co.uk/programmes/example', 'domain' => 'www.bbc.co.uk'],
-            ['type' => 'organic', 'title' => 'Example Track mentioned', 'url' => 'https://blog.example.org/gone', 'domain' => 'blog.example.org'],
+            ['type' => 'organic', 'title' => 'Example Artist with Example Track on air', 'url' => 'https://www.bbc.co.uk/programmes/example', 'domain' => 'www.bbc.co.uk'],
+            ['type' => 'organic', 'title' => 'Example Artist: Example Track mentioned', 'url' => 'https://blog.example.org/gone', 'domain' => 'blog.example.org'],
         ]]]]]]),
         'https://www.br.de/*' => Http::response('<html><head><title>Playlist: Example Host | Playlisten | Example Show | Bayern 2 | Radio</title><script>var a = "Example Track";</script></head><body><p>Other Artist Other Song.</p><p>Example Artist Example Track Album: Example Album.</p></body></html>'),
         'https://www.bbc.co.uk/*' => Http::response('<html><head><title>BBC Radio 6 Music - Example Programme, Example Episode</title></head><body>Music played: Example Artist with another song.</body></html>'),
@@ -230,6 +236,82 @@ test('a found page is opened: it confirms the track and the station driver reads
             'excerpt' => 'Music played: Example Artist with another song.',
         ],
         ['station' => null, 'verification' => 'unreachable', 'show' => null, 'page_title' => null, 'excerpt' => null],
+    ]);
+});
+
+test('a result that names only the artist or only the title is a finding when its page names both', function () {
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    $track = researchTrack($label);
+    Http::preventStrayRequests();
+    Http::fake([
+        RESEARCH_SERP_URL => Http::response(['status_code' => 20000, 'tasks' => [['status_code' => 20000, 'result' => [['items' => [
+            ['type' => 'organic', 'title' => 'Playlist with Example Track', 'url' => 'https://radio.example.com/both', 'domain' => 'radio.example.com'],
+            ['type' => 'organic', 'title' => 'Example Artist on air', 'url' => 'https://radio.example.com/artist-only', 'domain' => 'radio.example.com'],
+            ['type' => 'organic', 'title' => 'Example Track mentioned', 'url' => 'https://radio.example.com/gone', 'domain' => 'radio.example.com'],
+        ]]]]]]),
+        'https://radio.example.com/both' => Http::response('<html><body>Played: Example Artist, Example Track.</body></html>'),
+        'https://radio.example.com/artist-only' => Http::response('<html><body>Played: Example Artist with another song.</body></html>'),
+        'https://radio.example.com/gone' => Http::response('', 404),
+    ]);
+
+    app(AirplayResearch::class)->research($track);
+
+    expect(AirplayFinding::query()->withoutGlobalScope('label')->get()->map->only(['url', 'verification'])->all())->toBe([
+        ['url' => 'https://radio.example.com/both', 'verification' => 'confirmed'],
+    ]);
+});
+
+test('a result names the track whatever its punctuation, with one of its artists, and in a tracklist run together', function (string $description, int $found) {
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    $track = researchTrack($label, ['name' => 'Example Track - Example Remix']);
+    $track->artists()->attach(Artist::factory()->create(['label_id' => $label->id, 'name' => 'Second Artist']), ['role' => 'primary', 'position' => 0]);
+    fakeSearchResults([['url' => 'https://radio.example.com/playlist', 'title' => 'Playlist of the morning show', 'description' => $description, 'domain' => 'radio.example.com']]);
+
+    expect(app(AirplayResearch::class)->research($track))->toBe($found);
+})->with([
+    'other punctuation' => ['EXAMPLE ARTIST: Example Track (Example Remix)', 1],
+    'one of two artists' => ['Example Track [Example Remix] by Second Artist', 1],
+    'entries run together' => ['Other ArtistOther LabelOther Track. Example ArtistExample LabelExample Track (Example Remix)Open in', 1],
+    'another artist' => ['Other Artist: Example Track (Example Remix)', 0],
+    'another version' => ['Example Artist: Example Track (Other Remix)', 0],
+]);
+
+test('on MixID a set and the page of the track itself are findings, not its pages of artists, DJs, labels, festivals and other tracks', function () {
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    $track = researchTrack($label);
+    $paths = [
+        '/tracks/example-artist-example-track', '/mixes/2026-11-01-example-dj-example-radio', '/tracks/example-artist-another-track', '/tracks',
+        '/artists/example-artist', '/djs/example-dj', '/labels/example-label', '/festivals/example-festival/2026', '/mixes/latest', '/',
+    ];
+    Http::preventStrayRequests();
+    Http::fake([
+        RESEARCH_SERP_URL => fn (Request $request) => Http::response(['status_code' => 20000, 'tasks' => [['status_code' => 20000, 'result' => [[
+            'items' => str_starts_with($request[0]['keyword'], 'site:mixid.fm')
+                ? array_map(fn (string $path): array => ['type' => 'organic', 'title' => 'Example page — MixID', 'description' => 'Example ArtistExample LabelExample Track', 'url' => "https://www.mixid.fm{$path}", 'domain' => 'www.mixid.fm'], $paths)
+                : [],
+        ]]]]]),
+        'https://www.mixid.fm/*' => Http::response('Just a moment...', 403),
+    ]);
+
+    app(AirplayResearch::class)->research($track);
+
+    expect(AirplayFinding::query()->withoutGlobalScope('label')->orderBy('id')->get()->map->only(['url', 'station', 'verification'])->all())->toBe([
+        ['url' => 'https://www.mixid.fm/tracks/example-artist-example-track', 'station' => 'MixID', 'verification' => 'unreachable'],
+        ['url' => 'https://www.mixid.fm/mixes/2026-11-01-example-dj-example-radio', 'station' => 'MixID', 'verification' => 'unreachable'],
+    ]);
+});
+
+test('a play at a station that is searched for every track is searched once, tied to that play', function () {
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    $track = researchTrack($label);
+    $airplay = Airplay::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'station' => 'MixID', 'region' => null]);
+    fakeSearchResults([]);
+
+    app(AirplayResearch::class)->research($track);
+
+    expect(AirplaySearch::query()->withoutGlobalScope('label')->orderBy('id')->get()->map->only(['query', 'airplay_id'])->all())->toBe([
+        ['query' => '"Example Artist" "Example Track" radio playlist', 'airplay_id' => null],
+        ['query' => 'site:mixid.fm "Example Artist" "Example Track"', 'airplay_id' => $airplay->id],
     ]);
 });
 

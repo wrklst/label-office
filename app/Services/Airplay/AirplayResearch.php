@@ -48,6 +48,12 @@ class AirplayResearch
         'rateyourmusic.com',
     ];
 
+    /**
+     * A site's front page, a search, and the page of an artist, a label, a DJ, a genre or a tag list many tracks and no broadcast.
+     */
+    // ponytail: read from the address, not from the page; a site that files its playlists under /artist/ loses them.
+    private const string OVERVIEW_PATH = '#^/?$|/(?:artists?|labels?|djs?|genres?|tags?|categor(?:y|ies)|search)(?:/[^/]+)?/?$#i';
+
     /** Opening a page takes seconds; the first findings of a run are checked, the rest are left unchecked. */
     private const int MAX_PAGE_CHECKS = 15;
 
@@ -92,7 +98,7 @@ class AirplayResearch
      * Search for the track and store what is new: in every configured
      * country, at the stations whose driver asks for it, for each
      * station a statement named, and in the country of each play whose
-     * station is unknown.
+     * station is unknown. The same words in the same country are asked once.
      *
      * @param  (Closure(int, int, string, string): void)|null  $progress
      * @return int The number of new findings.
@@ -116,8 +122,8 @@ class AirplayResearch
         $searches = collect($markets)
             ->map(fn (string $region): array => ['query' => "{$subject} radio playlist", 'region' => $region, 'depth' => self::GENERAL_DEPTH, 'airplay' => null])
             ->concat(collect($this->drivers->all())
-                ->filter(fn (StationDriver $driver): bool => $driver->searchesEveryTrack() && in_array($driver->region(), $markets, true))
-                ->map(fn (StationDriver $driver): array => ['query' => $driver->queries($artist, $track->name)[0], 'region' => $driver->region(), 'depth' => 10, 'airplay' => null])->values())
+                ->filter(fn (StationDriver $driver): bool => $driver->searchesEveryTrack() && in_array($driver->region() ?? $markets[0], $markets, true))
+                ->map(fn (StationDriver $driver): array => ['query' => $driver->queries($artist, $track->name)[0], 'region' => $driver->region() ?? $markets[0], 'depth' => 10, 'airplay' => null])->values())
             ->concat($own->whereNotNull('station')->unique(fn (Airplay $airplay): string => Str::lower($airplay->station))->take(self::MAX_AIRPLAY_SEARCHES)
                 ->map(fn (Airplay $airplay): array => [
                     'query' => $this->drivers->forName($airplay->station)?->queries($artist, $track->name)[0] ?? "{$subject} {$airplay->station}",
@@ -126,7 +132,9 @@ class AirplayResearch
                     'airplay' => $airplay,
                 ]))
             ->concat($own->whereNull('station')->whereNotNull('region')->whereNotIn('region', $markets)->unique('region')->take(self::MAX_AIRPLAY_SEARCHES)
-                ->map(fn (Airplay $airplay): array => ['query' => "{$subject} radio playlist", 'region' => $airplay->region ?? $markets[0], 'depth' => self::GENERAL_DEPTH, 'airplay' => $airplay]));
+                ->map(fn (Airplay $airplay): array => ['query' => "{$subject} radio playlist", 'region' => $airplay->region ?? $markets[0], 'depth' => self::GENERAL_DEPTH, 'airplay' => $airplay]))
+            // A play at a station that is searched for every track asks the same again; the search tied to the play is the one run.
+            ->reverse()->unique(fn (array $search): string => "{$search['query']}|{$search['region']}")->reverse()->values();
 
         $found = $this->run($searches, $track->label_id, $track->id, $stations, [$artist, $track->name], $progress);
 
@@ -225,9 +233,13 @@ class AirplayResearch
     }
 
     /**
+     * Keep a result as a finding when it is a page about a broadcast and
+     * names artist and title: in the search result, or on the page when
+     * the result names only one of them.
+     *
      * @param  array{title: string, url: string, description: string|null, domain: string|null}  $result
      * @param  Collection<int, string>  $stations  Stations the label already knows.
-     * @param  list<string|null>  $names  Artist and title; a page has to mention one of them.
+     * @param  list<string|null>  $names  Artist and title.
      */
     private function store(int $labelId, ?int $trackId, array $result, string $query, ?Airplay $airplay, Collection $stations, array $names): bool
     {
@@ -237,27 +249,41 @@ class AirplayResearch
             return false;
         }
 
-        $text = Str::lower("{$result['title']} {$result['description']} {$domain}");
+        [$artist, $title] = [$names[0] ?? null, (string) ($names[1] ?? '')];
+        $driver = $this->drivers->forDomain($domain);
+        $path = (string) parse_url($result['url'], PHP_URL_PATH);
 
-        // Google also returns pages that only share a word with the title; they say nothing about this track.
-        if (! array_any(array_filter($names), fn (string $name): bool => str_contains($text, Str::lower($name)))) {
+        if (preg_match(self::OVERVIEW_PATH, $path) === 1 || $driver?->coversTrack($path, $title) === false) {
             return false;
         }
+
+        $text = Str::lower("{$result['title']} {$result['description']} {$domain}");
+        $named = PageCheck::names($text, $artist, $title);
+
+        // Google also returns pages that only share a word with the title; they say nothing about this track.
+        if (! $named['artist'] && ! $named['title']) {
+            return false;
+        }
+
+        $namedInResult = $named['title'] && ($named['artist'] || $artist === null);
         $key = ['label_id' => $labelId, 'track_id' => $trackId, 'url_hash' => sha1($result['url'])];
 
         if (AirplayFinding::query()->withoutGlobalScope('label')->where($key)->exists()) {
             return false;
         }
 
-        $driver = $this->drivers->forDomain($domain);
         $page = null;
         $described = [];
 
         if ($this->pagesChecked < self::MAX_PAGE_CHECKS) {
             $this->pagesChecked++;
-            [$artist, $title] = [$names[0] ?? null, (string) ($names[1] ?? '')];
             $page = $this->pages->check($result['url'], $artist, $title);
             $described = $driver?->describe((string) $page['page_title'], $page['text']) ?? [];
+        }
+
+        // A result that names only the artist or only the title counts when its page names both.
+        if (! $namedInResult && ($page['verification'] ?? null) !== PageCheck::CONFIRMED) {
+            return false;
         }
 
         $station = $described['station'] ?? $airplay->station ?? $driver?->name()

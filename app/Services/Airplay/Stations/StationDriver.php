@@ -20,9 +20,10 @@ abstract class StationDriver
     abstract public function name(): string;
 
     /**
-     * ISO code of the country to search from.
+     * ISO code of the country to search from, or null for a source that
+     * is not in one country: it is searched from the label's first country.
      */
-    abstract public function region(): string;
+    abstract public function region(): ?string;
 
     /**
      * Websites of the station, without "www.": a finding on one of them belongs to it.
@@ -70,6 +71,16 @@ abstract class StationDriver
     public function describe(string $pageTitle, string $pageText): array
     {
         return [];
+    }
+
+    /**
+     * Whether a page of the station at this path can show a broadcast of
+     * the track. Return false for its overview pages (an artist, a
+     * programme list) and for pages about other tracks: they are no findings.
+     */
+    public function coversTrack(string $path, string $title): bool
+    {
+        return true;
     }
 
     public function owns(string $domain): bool
