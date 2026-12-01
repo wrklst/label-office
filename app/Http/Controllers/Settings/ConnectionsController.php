@@ -8,6 +8,8 @@ use App\Http\Requests\ServiceSettingsRequest;
 use App\Models\BandcampConnection;
 use App\Models\Label;
 use App\Services\Airplay\WebSearch;
+use App\Services\Invoicing\Lexware;
+use App\Services\Invoicing\LexwareException;
 use App\Services\Receipts\AiConnection;
 use App\Services\Receipts\ModelCatalogue;
 use App\Services\Receipts\SampleReceipt;
@@ -78,6 +80,12 @@ class ConnectionsController extends Controller
                 'services' => collect(AiConnection::SERVICES)->map(fn (array $service, string $key): array => ['value' => $key, ...$service])->values(),
                 // Models that take pictures, with prices, for the services the public catalogue knows.
                 'catalogue' => ModelCatalogue::all(),
+            ],
+            'lexware' => [
+                'connected' => filled($label->lexware_key),
+                'company' => $label->lexware_account['company_name'] ?? null,
+                'small_business' => (bool) ($label->lexware_account['small_business'] ?? false),
+                'key_hint' => filled($label->lexware_key) ? '••••'.mb_substr((string) $label->lexware_key, -4) : null,
             ],
             'bandcamp' => [
                 'connected' => $bandcamp !== null,
@@ -170,6 +178,26 @@ class ConnectionsController extends Controller
         $this->label($currentLabel)->update(['dataforseo_login' => $validated['login'], 'dataforseo_password' => $validated['password']]);
 
         return $this->saved(__('Web search connected. DataForSEO accepted the login.'));
+    }
+
+    /**
+     * Connect Lexware Office, for invoicing the statements a distributor
+     * pays only against an invoice. The key is proven by reading the
+     * account it belongs to before it is stored.
+     */
+    public function lexware(Request $request, CurrentLabel $currentLabel, Lexware $lexware): RedirectResponse
+    {
+        $key = trim($request->validate(['key' => ['required', 'string', 'max:500']])['key']);
+
+        try {
+            $account = $lexware->account($key);
+        } catch (LexwareException $exception) {
+            throw ValidationException::withMessages(['key' => $exception->getMessage()]);
+        }
+
+        $this->label($currentLabel)->update(['lexware_key' => $key, 'lexware_account' => $account]);
+
+        return $this->saved(__('Lexware Office connected to :company.', ['company' => $account['company_name'] ?: __('your account')]));
     }
 
     /**
@@ -347,6 +375,16 @@ class ConnectionsController extends Controller
         $this->label($currentLabel)->update(['dataforseo_login' => null, 'dataforseo_password' => null]);
 
         return $this->saved(__('Web search disconnected.'));
+    }
+
+    /**
+     * Disconnect Lexware Office. Invoices recorded here stay, with their links to Lexware.
+     */
+    public function destroyLexware(CurrentLabel $currentLabel): RedirectResponse
+    {
+        $this->label($currentLabel)->update(['lexware_key' => null, 'lexware_account' => null]);
+
+        return $this->saved(__('Lexware Office disconnected.'));
     }
 
     /**

@@ -1,6 +1,7 @@
 import { MoneyFlow } from '@/components/money-flow';
 import type { Flow } from '@/components/money-flow';
 import { Form, Link, setLayoutProps } from '@inertiajs/react';
+import { ExternalLink } from 'lucide-react';
 import DataImportController from '@/actions/App/Http/Controllers/DataImportController';
 import { Amount } from '@/components/amount';
 import { IncomeReport } from '@/components/income-report';
@@ -8,7 +9,9 @@ import type { Report } from '@/components/income-report';
 import { DeleteButton } from '@/components/delete-button';
 import { SelectInput } from '@/components/field';
 import InputError from '@/components/input-error';
-import { Notice, Page, Panel, Stat } from '@/components/page';
+import { EmptyState, Notice, Page, Panel, Stat } from '@/components/page';
+import { InvoiceStatusBadge, StatementInvoicing } from '@/components/invoicing';
+import type { InvoiceStatus, StatementState } from '@/components/invoicing';
 import { SortableHead } from '@/components/sortable-head';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,6 +25,7 @@ import { useTableSort } from '@/hooks/use-table-sort';
 import { count, date, plural } from '@/lib/format';
 import { index as catalog } from '@/routes/catalog';
 import { create, index } from '@/routes/data-imports';
+import { index as invoices } from '@/routes/invoices';
 import { index as items } from '@/routes/items';
 import { index as transactions } from '@/routes/transactions';
 import { ImportStatusBadge } from './index';
@@ -55,6 +59,21 @@ type Props = {
     };
     unassignedItems: number;
     flow: Flow;
+    invoicing: {
+        state: StatementState;
+        invoiced: string;
+        remaining: string;
+        invoices: {
+            id: number;
+            number: string | null;
+            recipient: string | null;
+            status: InvoiceStatus;
+            issued_on: string | null;
+            paid_on: string | null;
+            amount: string;
+            lexware_url: string | null;
+        }[];
+    } | null;
     report: Report;
 };
 
@@ -192,6 +211,7 @@ export default function ShowDataImport({
     import: dataImport,
     unassignedItems,
     flow,
+    invoicing,
     report,
 }: Props) {
     // At most 200 lines are kept, so all of them are here and sort in the browser.
@@ -332,6 +352,90 @@ export default function ShowDataImport({
                             hint="new releases / tracks"
                         />
                     </div>
+
+                    {invoicing && (
+                        <Panel
+                            title="Invoice"
+                            description="The distributor pays this statement only once you have invoiced it."
+                            actions={
+                                <div className="flex items-center gap-2">
+                                    <StatementInvoicing
+                                        state={invoicing.state}
+                                    />
+                                    <Button variant="outline" size="sm" asChild>
+                                        <Link href={invoices()}>
+                                            {invoicing.state ===
+                                                'not_invoiced' ||
+                                            invoicing.state === 'partly'
+                                                ? 'Invoice it'
+                                                : 'All invoices'}
+                                        </Link>
+                                    </Button>
+                                </div>
+                            }
+                            flush
+                        >
+                            {invoicing.invoices.length === 0 ? (
+                                <EmptyState
+                                    compact
+                                    title="No invoice bills this statement yet."
+                                />
+                            ) : (
+                                <ul className="divide-y text-sm">
+                                    {invoicing.invoices.map((invoice) => (
+                                        <li
+                                            key={invoice.id}
+                                            className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+                                        >
+                                            <span className="font-medium">
+                                                {invoice.number ?? 'Draft'}
+                                            </span>
+                                            {invoice.recipient && (
+                                                <span className="text-muted-foreground">
+                                                    {invoice.recipient}
+                                                </span>
+                                            )}
+                                            <span className="text-muted-foreground">
+                                                {date(invoice.issued_on)}
+                                            </span>
+                                            <InvoiceStatusBadge
+                                                status={invoice.status}
+                                            />
+                                            {invoice.paid_on && (
+                                                <span className="text-muted-foreground">
+                                                    paid {date(invoice.paid_on)}
+                                                </span>
+                                            )}
+                                            <span className="ml-auto tabular-nums">
+                                                <Amount
+                                                    value={invoice.amount}
+                                                />
+                                            </span>
+                                            {invoice.lexware_url && (
+                                                <a
+                                                    href={invoice.lexware_url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-4"
+                                                >
+                                                    Lexware{' '}
+                                                    <ExternalLink className="size-3" />
+                                                </a>
+                                            )}
+                                        </li>
+                                    ))}
+                                    {invoicing.state === 'partly' && (
+                                        <li className="px-4 py-2 text-muted-foreground">
+                                            <Amount
+                                                value={invoicing.remaining}
+                                            />{' '}
+                                            still to invoice.
+                                        </li>
+                                    )}
+                                </ul>
+                            )}
+                        </Panel>
+                    )}
 
                     <MoneyFlow flow={flow} />
 

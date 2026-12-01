@@ -51,6 +51,8 @@ class DashboardController extends Controller
                 'releases_without_contract' => Release::query()->withoutContract()->count(),
                 'unconverted' => Transaction::query()->whereNull('converted_total')->count(),
                 'imports' => DataImport::query()->where('needs_cleanup', true)->count(),
+                'uninvoiced' => DataImport::query()->paidOnInvoice()->withInvoicing()->get()
+                    ->filter(fn (DataImport $import): bool => (float) $import->total >= 0.005 && in_array($import->invoicing()['state'], ['not_invoiced', 'partly'], true))->count(),
             ],
             'hasData' => Transaction::query()->exists(),
         ]);

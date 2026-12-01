@@ -23,6 +23,8 @@ import type { SortDirection } from '@/hooks/use-table-sort';
 import { count, date } from '@/lib/format';
 import { create, index, show } from '@/routes/data-imports';
 import type { Paginated } from '@/types';
+import { StatementInvoicing } from '@/components/invoicing';
+import type { StatementState } from '@/components/invoicing';
 
 type DataImport = {
     id: number;
@@ -40,6 +42,8 @@ type DataImport = {
     default_paid_timestamp: string | null;
     created_at: string;
     user: string | null;
+    /** For a statement the distributor pays only against an invoice. */
+    invoicing: StatementState | null;
 };
 
 export function ImportStatusBadge({
@@ -251,12 +255,19 @@ export default function DataImports({
                                         {dataImport.importer_name}
                                     </TableCell>
                                     <TableCell>
-                                        <ImportStatusBadge
-                                            status={dataImport.status}
-                                            needsCleanup={
-                                                dataImport.needs_cleanup
-                                            }
-                                        />
+                                        <div className="flex flex-wrap gap-1">
+                                            <ImportStatusBadge
+                                                status={dataImport.status}
+                                                needsCleanup={
+                                                    dataImport.needs_cleanup
+                                                }
+                                            />
+                                            {dataImport.invoicing && (
+                                                <StatementInvoicing
+                                                    state={dataImport.invoicing}
+                                                />
+                                            )}
+                                        </div>
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
                                         {dataImport.default_paid_timestamp

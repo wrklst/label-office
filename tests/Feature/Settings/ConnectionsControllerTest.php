@@ -123,6 +123,33 @@ test('disconnecting the web search deletes the stored login', function () {
     expect($label->refresh()->only(['dataforseo_login', 'dataforseo_password']))->toBe(['dataforseo_login' => null, 'dataforseo_password' => null]);
 });
 
+test('a Lexware Office key is proven by reading its account and stored encrypted, and disconnecting deletes it', function () {
+    Http::fake(['https://api.lexware.io/v1/profile' => Http::response(['companyName' => 'Example Records GmbH', 'smallBusiness' => false])]);
+    $label = Label::factory()->create();
+
+    $this->actingAs(labelAdmin($label))->put(route('connections.lexware'), ['key' => 'example-key'])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.message', 'Lexware Office connected to Example Records GmbH.');
+
+    Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer example-key'));
+    expect($label->refresh()->lexware_account)->toBe(['company_name' => 'Example Records GmbH', 'small_business' => false])
+        ->and(DB::table('labels')->where('id', $label->id)->value('lexware_key'))->not->toContain('example-key');
+    $this->get(route('connections.edit'))->assertInertia(fn (Assert $page) => $page->where('lexware.key_hint', '••••-key'))->assertDontSee('example-key');
+
+    $this->delete(route('connections.lexware.destroy'))->assertSessionHasNoErrors();
+    expect($label->refresh()->only(['lexware_key', 'lexware_account']))->toBe(['lexware_key' => null, 'lexware_account' => null]);
+});
+
+test('a Lexware Office key the account refuses is not stored', function () {
+    Http::fake(['https://api.lexware.io/v1/profile' => Http::response(['message' => 'Unauthorized'], 401)]);
+    $label = Label::factory()->create();
+
+    $this->actingAs(labelAdmin($label))->put(route('connections.lexware'), ['key' => 'wrong-key'])
+        ->assertSessionHasErrors(['key' => 'Lexware Office refused the API key (401): it is wrong, expired or deactivated. Create a new one at app.lexware.de/addons/public-api and connect it under Settings → Connections.']);
+
+    expect($label->refresh()->lexware_key)->toBeNull();
+});
+
 test('a research uses the login of its label', function () {
     Http::fake(['https://api.dataforseo.com/v3/serp/*' => Http::response(['status_code' => 20000, 'tasks' => [['status_code' => 20000, 'result' => [['items' => []]]]]])]);
     $label = Label::factory()->create(['dataforseo_login' => 'label-login', 'dataforseo_password' => 'label-password']);

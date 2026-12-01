@@ -72,6 +72,12 @@ type Props = {
         services: Service[];
         catalogue: Record<string, Model[]>;
     };
+    lexware: {
+        connected: boolean;
+        company: string | null;
+        small_business: boolean;
+        key_hint: string | null;
+    };
     bandcamp: {
         connected: boolean;
         enabled: boolean;
@@ -235,6 +241,87 @@ function WebSearch({ search }: { search: Props['search'] }) {
                     </>
                 )}
             </Form>
+        </ServiceCard>
+    );
+}
+
+function LexwareOffice({ lexware }: { lexware: Props['lexware'] }) {
+    return (
+        <ServiceCard
+            title="Lexware Office"
+            kind="API key"
+            description="Used under Invoices, for the statements Zebralution pays only once you have invoiced them: creates invoice drafts there, links the invoices you wrote there to their statements, and reads whether and when they were paid. Nothing is finalized or sent from here; without it you record invoices by hand."
+            status={lexware.connected ? CONNECTED : NOT_CONNECTED}
+            facts={
+                lexware.connected
+                    ? [
+                          ['Account', lexware.company],
+                          [
+                              'VAT',
+                              lexware.small_business
+                                  ? 'none, small business'
+                                  : '7 % on royalties',
+                          ],
+                          ['API key', lexware.key_hint],
+                      ]
+                    : []
+            }
+            disconnect={
+                lexware.connected
+                    ? ConnectionsController.destroyLexware.url()
+                    : undefined
+            }
+            disconnectLabel="Disconnect Lexware Office"
+            confirm="The stored key is deleted. Invoices recorded here stay, with their links to Lexware Office."
+        >
+            {!lexware.connected && (
+                <Form
+                    {...ConnectionsController.lexware.form()}
+                    options={{ preserveScroll: true }}
+                    className="grid gap-6"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <Field
+                                label="Lexware Office API key"
+                                htmlFor="lexware_key"
+                                error={errors.key}
+                                hint={
+                                    <>
+                                        Create one at{' '}
+                                        <a
+                                            href="https://app.lexware.de/addons/public-api"
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="underline underline-offset-4"
+                                        >
+                                            app.lexware.de/addons/public-api
+                                        </a>{' '}
+                                        with access to the profile, contacts,
+                                        invoices, vouchers and payments.
+                                    </>
+                                }
+                                required
+                            >
+                                <Input
+                                    id="lexware_key"
+                                    name="key"
+                                    type="password"
+                                    autoComplete="off"
+                                    required
+                                />
+                            </Field>
+                            <div>
+                                <Button disabled={processing}>
+                                    {processing
+                                        ? 'Testing the key…'
+                                        : 'Test and connect'}
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            )}
         </ServiceCard>
     );
 }
@@ -1016,6 +1103,7 @@ export default function Connections({
     zebralution,
     search,
     ai,
+    lexware,
     bandcamp,
     storage,
 }: Props) {
@@ -1032,6 +1120,7 @@ export default function Connections({
             />
             <WebSearch search={search} />
             <ReceiptReading ai={ai} />
+            <LexwareOffice lexware={lexware} />
             {storage && <Storage storage={storage} />}
         </Page>
     );

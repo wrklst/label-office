@@ -1,6 +1,6 @@
 # Connections
 
-The services a label works with and the logins of the outside services it uses are set up under **Settings → Connections**, by an admin of the label: Zebralution, Bandcamp, Subvert and Rightz Audio, the web search for the airplay research and for finding a release's pages, and the AI service that reads receipts. The installation's own admin also chooses the file storage there. Nothing on this page needs access to the server.
+The services a label works with and the logins of the outside services it uses are set up under **Settings → Connections**, by an admin of the label: Zebralution, Bandcamp, Subvert and Rightz Audio, the web search for the airplay research and for finding a release's pages, the AI service that reads receipts, and Lexware Office for invoicing distributors. The installation's own admin also chooses the file storage there. Nothing on this page needs access to the server.
 
 ## How the page works
 
@@ -9,7 +9,7 @@ The services a label works with and the logins of the outside services it uses a
 There are two kinds of card:
 
 - A **service** the label can work with: Zebralution, Bandcamp, Subvert and Rightz Audio. Each has a switch, **The label works with …**, and a **Save** button.
-- A **login** to an outside service: the web search, receipt reading and, for the installation's admin, the file storage.
+- A **login** to an outside service: the web search, receipt reading, Lexware Office and, for the installation's admin, the file storage.
 
 Each card carries a badge. A service shows **Switched off** when its switch is off; the Bandcamp card otherwise shows **Connected** or **Not connected**, and the other service cards show no badge. A login card shows **Connected**, **Not connected** or, for the web search that the server's environment file already provides, **Set on the server**. The file storage card always says **Connected**.
 
@@ -64,6 +64,15 @@ Searches Google through [DataForSEO](https://dataforseo.com) for two things: the
 The login is checked with DataForSEO; one it refuses is not stored.
 
 While the server's environment file provides the login, the card says so, with **Set on the server**, and **Connect a different login** opens the form for the label's own. The same card holds the **Airplay research countries**: one to ten two-letter country codes separated by spaces or commas, for example `DE GB US`. Every track is searched once per country, and each search is billed. **Save countries** stores them, and only them. What the research does and costs is described in [Airplay](23-airplay.md).
+
+## Lexware Office
+
+Used under **Importing → Invoices**, for the statements Zebralution pays only once you have invoiced them: it creates invoice drafts in [Lexware Office](https://www.lexware.de/office/), links the invoices you wrote there to their statements, and reads whether and when they were paid; see [Invoicing distributors](13-invoicing-distributors.md). Nothing is finalized or sent from here. Without it you record invoices by hand.
+
+1. In Lexware Office open [app.lexware.de/addons/public-api](https://app.lexware.de/addons/public-api) and create an API key with access to the profile, contacts, invoices, vouchers and payments. The public API needs a Lexware Office plan that includes it.
+2. Enter the key under **Lexware Office** and choose **Test and connect**.
+
+The key is checked by reading the account it belongs to; one Lexware refuses is not stored. The card then shows the account's name, whether its invoices carry VAT, and the end of the key. **Disconnect Lexware Office** deletes the key; invoices recorded here stay, with their links to Lexware Office.
 
 ## Receipt reading
 

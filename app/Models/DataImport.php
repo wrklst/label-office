@@ -4,13 +4,21 @@ namespace App\Models;
 
 use App\Enums\ImportStatus;
 use App\Models\Concerns\BelongsToLabel;
+use App\Services\Imports\ImporterRegistry;
+use App\Services\Imports\Importers\Importer;
+use App\Support\Decimal;
+use App\Support\Services;
 use Carbon\CarbonImmutable;
 use Database\Factories\DataImportFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -81,5 +89,122 @@ class DataImport extends Model
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);
+    }
+
+    /**
+     * The invoices that bill this statement, each with the part billed there.
+     *
+     * @return BelongsToMany<Invoice, $this, Pivot, 'pivot'>
+     */
+    public function invoices(): BelongsToMany
+    {
+        return $this->belongsToMany(Invoice::class)->withPivot('amount');
+    }
+
+    /**
+     * Statements of a service that pays only against the label's invoice:
+     * those imported with its layouts, and those migrated from Infinite
+     * Catalog under its name.
+     *
+     * @param  Builder<DataImport>  $query
+     */
+    public function scopePaidOnInvoice(Builder $query): void
+    {
+        $importers = collect(app(ImporterRegistry::class)->all())
+            ->filter(fn (Importer $importer): bool => in_array($importer->source(), Services::PAID_ON_INVOICE, true))
+            ->map(fn (Importer $importer): string => $importer->key())->values()->all();
+        $names = array_map(fn (string $service): string => Services::ALL[$service]['name'], Services::PAID_ON_INVOICE);
+
+        $query->where(fn (Builder $query) => $query->whereIn('importer', $importers)
+            ->orWhere(fn (Builder $query) => $query->where('importer', 'infinite-catalog')->whereIn('metadata->source', $names)));
+    }
+
+    /**
+     * Add how much of each statement is invoiced, by invoices that are not
+     * voided, and how many of those are not paid yet; see invoicing().
+     *
+     * @param  Builder<DataImport>  $query
+     */
+    public function scopeWithInvoicing(Builder $query): void
+    {
+        $links = fn () => DB::table('data_import_invoice')
+            ->join('invoices', 'invoices.id', '=', 'data_import_invoice.invoice_id')
+            ->whereColumn('data_import_invoice.data_import_id', 'data_imports.id')
+            ->where('invoices.status', '!=', 'voided');
+
+        if ($query->getQuery()->columns === null) {
+            $query->select('data_imports.*');
+        }
+
+        $query->addSelect([
+            'invoiced_amount' => $links()->selectRaw('COALESCE(SUM(data_import_invoice.amount), 0)'),
+            'unpaid_invoices' => $links()->where('invoices.status', '!=', 'paid')->selectRaw('COUNT(*)'),
+        ]);
+    }
+
+    /**
+     * Where the statement stands: not invoiced, partly invoiced, invoiced,
+     * or paid once every invoice that bills it is. Needs withInvoicing().
+     *
+     * @return array{state: 'not_invoiced'|'partly'|'invoiced'|'paid', invoiced: numeric-string, remaining: numeric-string}
+     */
+    public function invoicing(): array
+    {
+        $invoiced = Decimal::round((string) ($this->getAttribute('invoiced_amount') ?? '0'), 2);
+        $remaining = Decimal::round(Decimal::sub(Decimal::round($this->total, 2), $invoiced), 2);
+
+        return [
+            'state' => match (true) {
+                (float) $invoiced < 0.005 => 'not_invoiced',
+                (float) $remaining >= 0.005 => 'partly',
+                (int) $this->getAttribute('unpaid_invoices') > 0 => 'invoiced',
+                default => 'paid',
+            },
+            'invoiced' => $invoiced,
+            'remaining' => (float) $remaining > 0 ? $remaining : '0.00',
+        ];
+    }
+
+    /**
+     * The months a statement accounts for, as its distributor names them
+     * ("Accounting Period" in Zebralution's files), per statement: from,
+     * until and a label such as "2026/Q3". Statements without them are
+     * missing from the result.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, array{from: string, until: string, label: string}>
+     */
+    public static function accountingPeriods(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $months = Transaction::query()->withoutGlobalScopes()->whereIn('data_import_id', $ids)->select('data_import_id', 'raw_data->Accounting Period as month');
+        $rows = DB::query()->fromSub($months, 'months')->groupBy('data_import_id')
+            ->select('data_import_id')->selectRaw('MIN(month) as first_month, MAX(month) as last_month')->get();
+        $periods = [];
+
+        foreach ($rows as $row) {
+            if (! is_string($row->first_month) || preg_match('/^\d{4}-\d{2}$/', $row->first_month) !== 1 || preg_match('/^\d{4}-\d{2}$/', (string) $row->last_month) !== 1) {
+                continue;
+            }
+
+            $from = CarbonImmutable::parse("{$row->first_month}-01");
+            $until = CarbonImmutable::parse("{$row->last_month}-01")->endOfMonth();
+            $quarter = $from->month % 3 === 1 && $from->addMonths(2)->format('Y-m') === $row->last_month;
+
+            $periods[(int) $row->data_import_id] = [
+                'from' => $from->toDateString(),
+                'until' => $until->toDateString(),
+                'label' => match (true) {
+                    $quarter => $from->year.'/Q'.$from->quarter,
+                    $row->first_month === $row->last_month => $row->first_month,
+                    default => "{$row->first_month} – {$row->last_month}",
+                },
+            ];
+        }
+
+        return $periods;
     }
 }

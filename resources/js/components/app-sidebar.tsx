@@ -24,6 +24,7 @@ import {
     Upload,
     UserRound,
     Users,
+    ReceiptText,
 } from 'lucide-react';
 import { LabelSwitcher } from '@/components/label-switcher';
 import { NavMain } from '@/components/nav-main';
@@ -47,6 +48,7 @@ import { index as agreements } from '@/routes/agreements';
 import { index as myAgreements } from '@/routes/my-agreements';
 import { index as contracts } from '@/routes/contracts';
 import { index as dataImports } from '@/routes/data-imports';
+import { index as invoices } from '@/routes/invoices';
 import { index as items } from '@/routes/items';
 import { index as labelCosts } from '@/routes/label-costs';
 import { index as ledgers } from '@/routes/ledgers';
@@ -79,6 +81,7 @@ const adminGroups: NavGroup[] = [
         title: 'Importing',
         items: [
             { title: 'Data imports', href: dataImports(), icon: Upload },
+            { title: 'Invoices', href: invoices(), icon: ReceiptText },
             { title: 'Play counts', href: playCounts(), icon: AudioLines },
         ],
     },

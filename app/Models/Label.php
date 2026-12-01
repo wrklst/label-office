@@ -38,6 +38,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property string|null $dataforseo_password
  * @property string|null $ai_provider The AI service receipts are read with, a key of AiConnection::SERVICES.
  * @property string|null $ai_key
+ * @property string|null $lexware_key The Lexware Office API key, encrypted.
+ * @property array{company_name: string, small_business: bool}|null $lexware_account The account the key was proven against.
  * @property string|null $ai_endpoint
  * @property string|null $ai_model
  * @property array{at: string, seconds: float, missed: list<string>}|null $ai_trial
@@ -45,8 +47,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property CarbonImmutable|null $updated_at
  * @property-read Pivot&object{role: string, payee_id: int|null} $pivot Membership of the user when loaded through User::labels().
  */
-#[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial'])]
-#[Hidden(['dataforseo_login', 'dataforseo_password', 'ai_key'])]
+#[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial', 'lexware_key', 'lexware_account'])]
+#[Hidden(['dataforseo_login', 'dataforseo_password', 'ai_key', 'lexware_key'])]
 class Label extends Model
 {
     /** @use HasFactory<LabelFactory> */
@@ -79,6 +81,8 @@ class Label extends Model
             'dataforseo_password' => 'encrypted',
             'ai_key' => 'encrypted',
             'ai_trial' => 'array',
+            'lexware_key' => 'encrypted',
+            'lexware_account' => 'array',
         ];
     }
 

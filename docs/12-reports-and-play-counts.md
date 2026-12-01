@@ -14,6 +14,7 @@ The first page after signing in. Until a first statement is imported it says **N
     | N releases without a contract            | The catalog manager                                                                   |
     | N transactions without a conversion rate | **Accounting → Transactions**, filtered to those without a rate                       |
     | N imports flagged for cleanup            | **Importing → Data imports**; these are the imports with the status **Needs cleanup** |
+    | N statements not invoiced yet            | **Importing → Invoices**; see [Invoicing distributors](13-invoicing-distributors.md)  |
 
 - Four tiles for the chosen dates: **Income**, **Expenses**, **Net** (income plus expenses) and **Transactions** (how many).
 - **Where the money went**: what was paid before deductions and what was kept on the way; see [Importing statements](10-importing-statements.md).

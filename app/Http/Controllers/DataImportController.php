@@ -6,6 +6,7 @@ use App\Enums\ImportStatus;
 use App\Enums\RoyaltyTool;
 use App\Http\Requests\DataImportRequest;
 use App\Models\DataImport;
+use App\Models\Invoice;
 use App\Models\Item;
 use App\Models\Label;
 use App\Models\Transaction;
@@ -19,6 +20,7 @@ use App\Services\Imports\Readers\ReaderFactory;
 use App\Services\Reports\IncomeReport;
 use App\Services\Royalties\MoneyFlow;
 use App\Support\CurrentLabel;
+use App\Support\Decimal;
 use App\Support\Filters;
 use App\Support\IncomingFile;
 use App\Support\PageSize;
@@ -53,9 +55,11 @@ class DataImportController extends Controller
         ], fn (Builder $query) => $query->latest('id'));
 
         $names = collect($importers->describe())->pluck('name', 'key');
+        $paidOnInvoice = DataImport::query()->paidOnInvoice()->pluck('id')->flip();
 
         return Inertia::render('data-imports/index', [
             'imports' => DataImport::query()
+                ->withInvoicing()
                 ->with('user:id,name')
                 ->when(trim(Filters::text($request, 'search')), fn ($query, string $search) => $query->where(fn ($query) => $query
                     ->where('name', 'like', "%{$search}%")->orWhere('original_filename', 'like', "%{$search}%")->orWhere('tags', 'like', "%{$search}%")))
@@ -71,6 +75,7 @@ class DataImportController extends Controller
                     'default_paid_timestamp' => $import->default_paid_timestamp?->toDateString(),
                     'created_at' => $import->created_at->toIso8601String(),
                     'user' => $import->user?->name,
+                    'invoicing' => $paidOnInvoice->has($import->id) && (float) $import->total >= 0.005 ? $import->invoicing()['state'] : null,
                 ]),
             'filters' => [
                 'search' => Filters::text($request, 'search'),
@@ -219,6 +224,7 @@ class DataImportController extends Controller
     public function show(DataImport $dataImport, ImporterRegistry $importers): Response
     {
         $transactions = Transaction::query()->where('data_import_id', $dataImport->id);
+        $billed = DataImport::query()->paidOnInvoice()->withInvoicing()->with('invoices')->find($dataImport->id);
 
         return Inertia::render('data-imports/show', [
             'import' => [
@@ -229,6 +235,17 @@ class DataImportController extends Controller
                 'default_paid_timestamp' => $dataImport->default_paid_timestamp?->toDateString(),
                 'created_at' => $dataImport->created_at->toIso8601String(),
                 'user' => $dataImport->user?->name,
+            ],
+            // For a statement the distributor pays only against an invoice: how far it is invoiced, and by which.
+            'invoicing' => $billed === null ? null : [
+                ...$billed->invoicing(),
+                'invoices' => $billed->invoices->map(fn (Invoice $invoice): array => [
+                    ...$invoice->only(['id', 'number', 'recipient', 'status']),
+                    'issued_on' => $invoice->issued_on?->toDateString(),
+                    'paid_on' => $invoice->paid_on?->toDateString(),
+                    'amount' => Decimal::round((string) $invoice->getRelationValue('pivot')->getAttribute('amount'), 2),
+                    'lexware_url' => $invoice->lexwareUrl(),
+                ])->values(),
             ],
             'flow' => MoneyFlow::of(clone $transactions),
             'unassignedItems' => Item::query()->where('data_import_id', $dataImport->id)->whereNull('release_id')->count(),

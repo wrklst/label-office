@@ -51,6 +51,14 @@ final class Services
         ],
     ];
 
+    /**
+     * Services that pay a statement only once the label has invoiced it;
+     * their statements are listed under Invoices until they are.
+     *
+     * @var list<string>
+     */
+    public const array PAID_ON_INVOICE = [self::ZEBRALUTION];
+
     public static function has(string $key): bool
     {
         return isset(self::ALL[$key]);

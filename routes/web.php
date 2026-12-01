@@ -11,6 +11,7 @@ use App\Http\Controllers\ContractController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\HandbookController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LedgerController;
@@ -135,6 +136,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('data-imports/{data_import}/resolve', [DataImportController::class, 'resolve'])->name('data-imports.resolve');
             Route::resource('data-imports', DataImportController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
 
+            Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+            Route::post('invoices', [InvoiceController::class, 'store'])->name('invoices.store');
+            Route::post('invoices/draft', [InvoiceController::class, 'draft'])->middleware('throttle:10,1')->name('invoices.draft');
+            Route::post('invoices/link', [InvoiceController::class, 'link'])->middleware('throttle:30,1')->name('invoices.link');
+            Route::post('invoices/refresh', [InvoiceController::class, 'refresh'])->middleware('throttle:10,1')->name('invoices.refresh');
+            Route::put('invoices/{invoice}', [InvoiceController::class, 'update'])->name('invoices.update');
+            Route::delete('invoices/{invoice}', [InvoiceController::class, 'destroy'])->name('invoices.destroy');
+
             Route::get('play-counts', [PlayCountController::class, 'index'])->name('play-counts.index');
             Route::delete('play-counts/{batch}', [PlayCountController::class, 'destroy'])->name('play-counts.destroy');
 
@@ -161,10 +170,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::put('settings/connections/search/markets', [ConnectionsController::class, 'markets'])->name('connections.search.markets');
             Route::put('settings/connections/ai', [ConnectionsController::class, 'ai'])->middleware('throttle:10,1')->name('connections.ai');
             Route::put('settings/connections/ai/model', [ConnectionsController::class, 'aiModel'])->middleware('throttle:10,1')->name('connections.ai.model');
+            Route::put('settings/connections/lexware', [ConnectionsController::class, 'lexware'])->middleware('throttle:10,1')->name('connections.lexware');
             Route::put('settings/connections/storage', [ConnectionsController::class, 'storage'])->name('connections.storage');
             Route::post('settings/connections/storage/direct-uploads', [ConnectionsController::class, 'directUploads'])->name('connections.storage.direct-uploads');
             Route::delete('settings/connections/search', [ConnectionsController::class, 'destroySearch'])->name('connections.search.destroy');
             Route::delete('settings/connections/ai', [ConnectionsController::class, 'destroyAi'])->name('connections.ai.destroy');
+            Route::delete('settings/connections/lexware', [ConnectionsController::class, 'destroyLexware'])->name('connections.lexware.destroy');
             Route::delete('settings/connections/storage', [ConnectionsController::class, 'destroyStorage'])->name('connections.storage.destroy');
 
             Route::get('settings/updates', [UpdatesController::class, 'edit'])->name('updates.edit');
