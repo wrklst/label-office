@@ -124,3 +124,22 @@ test('the release page holds the counted plays of its tracks against its income,
     $this->actingAs(labelAdmin($label))->get(route('releases.show', $release))
         ->assertInertia(fn (Assert $page) => $page->where('report.platforms.0.key', 'spotify')->where('report.platforms.0.plays', 350));
 });
+
+test('the play counts page shows what was played most on the platform chosen, and on all of them when it counted nothing', function () {
+    $label = Label::factory()->create();
+    $streamed = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track']);
+    $watched = Track::factory()->create(['label_id' => $label->id, 'name' => 'Sample Song']);
+    PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $streamed->id, 'platform' => 'spotify', 'plays' => 900]);
+    PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $streamed->id, 'platform' => 'youtube', 'plays' => 10]);
+    PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $watched->id, 'platform' => 'youtube', 'plays' => 400]);
+    $admin = labelAdmin($label);
+
+    $this->actingAs($admin)->get(route('play-counts.index', ['platform' => 'youtube']))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.platform', 'youtube')
+        ->where('tracks.rows.0.label', 'Sample Song')->where('tracks.rows.0.total', 400)
+        ->where('tracks.rows.1.label', 'Example Track')->where('tracks.rows.1.total', 10)
+        ->has('report.platforms', 2));
+    $this->actingAs($admin)->get(route('play-counts.index', ['platform' => 'tidal']))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.platform', null)
+        ->where('tracks.rows.0.label', 'Example Track')->where('tracks.rows.0.total', 910));
+});

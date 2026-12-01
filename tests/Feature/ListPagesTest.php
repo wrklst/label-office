@@ -108,7 +108,7 @@ test('the files of play counts page, sort across pages, and say how many names a
     $this->actingAs($admin)->get(route('play-counts.index', ['page' => 2]))->assertInertia(fn (Assert $page) => $page->has('files.data', 1));
     $this->actingAs($admin)->get(route('play-counts.index', ['sort' => 'plays', 'direction' => 'desc']))->assertInertia(fn (Assert $page) => $page
         ->where('files.data.0.source_file', 'file-51.csv')
-        ->where('filters', ['sort' => 'plays', 'direction' => 'desc']));
+        ->where('filters', ['sort' => 'plays', 'direction' => 'desc', 'platform' => null]));
     $this->actingAs($admin)->get(route('play-counts.index', ['sort' => 'file', 'direction' => 'asc']))->assertInertia(fn (Assert $page) => $page
         ->where('files.data.0.source_file', 'file-1.csv')
         ->where('files.data.0.unmatched.total', 32)

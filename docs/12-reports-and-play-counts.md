@@ -129,6 +129,8 @@ Below the upload, **Importing → Play counts** shows what was counted, drawn li
 - **Platforms**: what each platform counted (**Counted by the platform**), its **Share**, its **Trend**, the streams the statements have for the same months (**On statements**, with their share of the count), and the days the count covers (**Counted from** and **to**).
 - **Releases by plays** and **Tracks by plays**: the twelve that were played most, each with its last twelve months, the **Last three months** held against the three before and the **Counted** total. A track on several releases counts for the release it came out on first.
 
+Click a platform in **Platforms** to see what was played most on it alone: the page moves to **Tracks by plays on {platform}**, and **Releases by plays** is narrowed the same way. The chart and the table of platforms keep showing all of them, so another platform is one click away. **All platforms**, or a second click on the platform, brings back the plays of all of them.
+
 Country and playlist are not kept, so there is no breakdown by them.
 
 ### Reading the comparison

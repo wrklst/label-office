@@ -35,7 +35,7 @@ test('the dashboard draws how income developed by platform and what a stream pai
         ->assertNoJavaScriptErrors();
 });
 
-test('the play counts page draws how the plays developed by platform and what was played most', function () {
+test('the play counts page draws how the plays developed by platform and what was played most, on all of them or on the one chosen', function () {
     $label = Label::factory()->create(['name' => 'Example Records']);
     $release = Release::factory()->create(['label_id' => $label->id, 'name' => 'Example Release']);
     $track = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'name' => 'Example Track']);
@@ -55,5 +55,11 @@ test('the play counts page draws how the plays developed by platform and what wa
         ->assertSee('8,400')
         ->assertPresent('[data-development="streams"] [data-month="2026-03"]')
         ->assertPresent('[data-play-report] [data-platform="youtube"] svg')
+        ->click('[data-play-report] [data-platform="youtube"] button')
+        ->assertSee('Tracks by plays on YouTube')
+        ->assertSee('Releases by plays on YouTube')
+        ->assertQueryStringHas('platform', 'youtube')
+        ->click('button:has-text("All platforms") >> nth=0')
+        ->assertDontSee('Tracks by plays on YouTube')
         ->assertNoJavaScriptErrors();
 });

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Amount } from '@/components/amount';
 import { Panel } from '@/components/page';
 import { PlatformIcon } from '@/components/platform-icon';
-import { RecordLink } from '@/components/record-link';
+import { RecordLink, recordLinkClass } from '@/components/record-link';
 import { GREY, SegmentedBar, colourAt } from '@/components/segmented-bar';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -804,9 +804,20 @@ export function IncomeReport({
 /**
  * What the platforms counted themselves, drawn as the income is: how the
  * plays developed by platform, and each platform's count next to what
- * the statements have for the same months.
+ * the statements have for the same months. With `choose` a platform can
+ * be picked, for the page to show what was played most on it.
  */
-export function PlayReport({ report }: { report: Report }) {
+export function PlayReport({
+    report,
+    chosen = null,
+    choose,
+}: {
+    report: Report;
+    /** The key of the platform picked, if any. */
+    chosen?: string | null;
+    /** Picks a platform, or none when the one picked is chosen again. */
+    choose?: (platform: string | null) => void;
+}) {
     const grown = useGrown();
     const [pointed, point] = useState<string | null>(null);
 
@@ -849,7 +860,7 @@ export function PlayReport({ report }: { report: Report }) {
 
             <Panel
                 title="Platforms"
-                description="What each platform counted, and the streams the statements have for the same months. Statements arrive late, so the last months are often missing there."
+                description={`What each platform counted, and the streams the statements have for the same months. Statements arrive late, so the last months are often missing there.${choose ? ' Choose a platform to see what was played most on it.' : ''}`}
                 flush
             >
                 <Table>
@@ -873,6 +884,20 @@ export function PlayReport({ report }: { report: Report }) {
                             <TableRow
                                 key={platform.key}
                                 data-platform={platform.key}
+                                className={cn(
+                                    choose && 'cursor-pointer',
+                                    chosen === platform.key &&
+                                        'bg-muted hover:bg-muted',
+                                )}
+                                onClick={
+                                    choose &&
+                                    (() =>
+                                        choose(
+                                            chosen === platform.key
+                                                ? null
+                                                : platform.key,
+                                        ))
+                                }
                                 onMouseEnter={() =>
                                     point(
                                         colours.has(platform.key)
@@ -894,7 +919,20 @@ export function PlayReport({ report }: { report: Report }) {
                                             platform={platform.key}
                                             name={platform.name}
                                         />
-                                        {platform.name}
+                                        {choose ? (
+                                            // The click is the row's: the button makes it reachable by keyboard.
+                                            <button
+                                                type="button"
+                                                aria-pressed={
+                                                    chosen === platform.key
+                                                }
+                                                className={recordLinkClass}
+                                            >
+                                                {platform.name}
+                                            </button>
+                                        ) : (
+                                            platform.name
+                                        )}
                                     </span>
                                 </TableCell>
                                 <TableCell className="text-right tabular-nums">
@@ -976,11 +1014,13 @@ export function MoversPanel({
     movers,
     to,
     title,
+    actions,
     plays = false,
 }: {
     movers: Movers;
     to: 'release' | 'track';
     title: string;
+    actions?: ReactNode;
     /** The figures are counted plays, not income. */
     plays?: boolean;
 }) {
@@ -997,6 +1037,7 @@ export function MoversPanel({
         <Panel
             title={title}
             description={`By ${plays ? 'counted plays' : 'income'}, each with its twelve months up to ${month(last)}. The last three months are held against the three before.`}
+            actions={actions}
             flush
         >
             <Table data-movers>

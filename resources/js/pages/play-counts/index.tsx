@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
-import { Upload } from 'lucide-react';
+import { Upload, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import PlayCountController from '@/actions/App/Http/Controllers/PlayCountController';
 import { DeleteButton } from '@/components/delete-button';
 import { MoversPanel, PlayReport } from '@/components/income-report';
@@ -30,7 +31,11 @@ type Props = {
     tracks: Movers;
     releases: Movers;
     zebralutionExport: string | null;
-    filters: { sort: string | null; direction: SortDirection | null };
+    filters: {
+        sort: string | null;
+        direction: SortDirection | null;
+        platform: string | null;
+    };
     files: Paginated<{
         batch: string;
         source_file: string;
@@ -62,6 +67,33 @@ export default function PlayCounts({
 }: Props) {
     const { apply } = useFilters(index.url(), filters);
     const sorter = serverSorter(filters, apply);
+    const chosen = report.platforms.find(
+        (platform) => platform.key === filters.platform,
+    );
+    const on = chosen ? ` on ${chosen.name}` : '';
+    const played = useRef<HTMLDivElement>(null);
+    const chose = useRef(false);
+    const choose = (platform: string | null) => {
+        chose.current = platform !== null;
+        apply({ platform });
+    };
+    const all = chosen && (
+        <Button variant="outline" size="sm" onClick={() => choose(null)}>
+            <X />
+            All platforms
+        </Button>
+    );
+
+    // What was played on the platform just chosen sits below its table, so the page moves there once it arrived.
+    useEffect(() => {
+        if (chose.current) {
+            chose.current = false;
+            played.current?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'start',
+            });
+        }
+    }, [filters.platform]);
 
     return (
         <Page
@@ -110,19 +142,35 @@ export default function PlayCounts({
                 </div>
             </Panel>
 
-            <PlayReport report={report} />
+            <PlayReport
+                report={report}
+                chosen={filters.platform}
+                choose={choose}
+            />
             <MoversPanel
                 movers={releases}
                 to="release"
-                title="Releases by plays"
+                title={`Releases by plays${on}`}
+                actions={all}
                 plays
             />
-            <MoversPanel
-                movers={tracks}
-                to="track"
-                title="Tracks by plays"
-                plays
-            />
+            <div ref={played} className="scroll-mt-4">
+                <MoversPanel
+                    movers={tracks}
+                    to="track"
+                    title={`Tracks by plays${on}`}
+                    actions={all}
+                    plays
+                />
+                {chosen && tracks.rows.length === 0 && (
+                    <Panel title={`Tracks by plays${on}`} actions={all} flush>
+                        <EmptyState
+                            compact
+                            title={`None of the plays ${chosen.name} counted belong to a track of the catalog.`}
+                        />
+                    </Panel>
+                )}
+            </div>
 
             {files.total === 0 ? (
                 <EmptyState

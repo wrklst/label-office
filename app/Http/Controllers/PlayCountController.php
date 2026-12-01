@@ -61,15 +61,25 @@ class PlayCountController extends Controller
         $latest = PlayCount::query()->max('period_end');
         $from = $latest === null ? now()->subYear() : Carbon::parse($latest)->subWeek();
 
+        $report = IncomeReport::plays(PlayCount::query(), Transaction::query());
+        // Only a platform that counted something can be chosen; any other value shows all of them.
+        $platform = $request->query('platform');
+        $platform = is_string($platform) && in_array($platform, array_column($report['platforms'], 'key'), true) ? $platform : null;
+        $played = PlayCount::query();
+
+        if ($platform !== null) {
+            $played->where('play_counts.platform', $platform);
+        }
+
         return Inertia::render('play-counts/index', [
-            'report' => IncomeReport::plays(PlayCount::query(), Transaction::query()),
-            'tracks' => IncomeReport::playMovers(PlayCount::query(), 'track_id'),
-            'releases' => IncomeReport::playMovers(PlayCount::query(), 'release_id'),
+            'report' => $report,
+            'tracks' => IncomeReport::playMovers($played, 'track_id'),
+            'releases' => IncomeReport::playMovers($played, 'release_id'),
             'zebralutionExport' => ! $currentLabel->get()->usesService(Services::ZEBRALUTION) ? null : self::ZEBRALUTION_EXPORT.'?'.http_build_query([
                 'startdate' => $from->toDateString(), 'enddate' => now()->subDay()->toDateString(),
                 'resulttype' => 'streams', 'groupby_export' => 'track,dsp,date', 'fields' => 'streams',
             ]),
-            'filters' => $sorting->toArray(),
+            'filters' => [...$sorting->toArray(), 'platform' => $platform],
             'files' => $files
                 ->through(fn (PlayCount $file): array => [
                     'batch' => $file->batch,
