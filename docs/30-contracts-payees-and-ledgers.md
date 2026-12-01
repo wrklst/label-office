@@ -113,7 +113,9 @@ A ledger is a running balance for one payee:
 balance = previous balance + share earned + transfers − payouts
 ```
 
-Every payee has a primary ledger automatically; it is not listed under **Deals → Ledgers**, and a payee needs no ledger of their own there. A ledger is connected to a payee only through a split: choose it as the **Ledger** of the payee's split on a contract (**Deals → Contracts**, **Edit**, **Splits**). Until then the list says **Not used yet**. Add another under **Deals → Ledgers** with **New ledger** (the list shows each ledger's **Payees** and where it is **Used in contracts**, sortable; the pencil renames a ledger) when a deal's balance must not mix with the payee's other earnings. The usual case is an advance that should be recouped only from the release it was paid for.
+Every payee has a primary ledger automatically: everything they earn goes in, advances and payouts come out. It is not listed under **Deals → Ledgers**, and nothing needs connecting for it. An extra ledger keeps one deal apart, so an advance is paid back only from the release it was paid for. Without such an advance a label needs no ledger there.
+
+A ledger reaches a payee through a split: what the split earns goes to the ledger instead of the payee's primary ledger. **New ledger** asks for a **Name** and the **Splits that book to it**, every split of the label as payee · contract · share, with the ledger a split books to now. **Edit** (the pencil) changes both; a split no longer ticked books to the primary ledger again. The same choice is the **Ledger** column of a split on the contract (**Deals → Contracts**, **Edit**, **Splits**). The list shows each ledger's **Payees** and where it is **Used in contracts**, sortable, and **Not used yet** while no split books to it. **How a ledger works** at the top of the page repeats the steps below with an example.
 
 Three rules apply to every ledger:
 
@@ -123,9 +125,8 @@ Three rules apply to every ledger:
 
 To recoup an advance on its own:
 
-1. Create a ledger, for example "EX001 advance".
-2. In the contract of the release's tracks, pick this ledger in the payee's split.
-3. Book the advance as a transfer for the payee with the release selected and **Ledger** left on **Automatic**. The transfer then lands on the ledger of the payee's split in the contract of the release's tracks. You can also pick the ledger by hand.
+1. Create a ledger, for example "EX001 advance", and tick the payee's split in the contract of the release's tracks.
+2. Book the advance as a transfer for the payee with the release selected and **Ledger** left on **Automatic**. The transfer then lands on the ledger of the payee's split in the contract of the release's tracks. You can also pick the ledger by hand.
 
 Deleting a ledger (**Delete {ledger name}?**) moves its splits and any payouts booked to it to the primary ledger, and a transfer booked to it by hand goes back to **Automatic**, so balances change.
 

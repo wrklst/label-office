@@ -69,7 +69,7 @@ test('every page of a label with data renders without browser errors', function 
         "/contracts/{$scenario['contract']->id}/edit" => 'Save contract',
         '/payees' => 'Example Payee',
         "/payees/{$scenario['payee']->id}" => 'Ledger balances',
-        '/ledgers' => 'Only the primary ledger so far',
+        '/ledgers' => 'Only the primary ledgers so far',
         '/my-statements' => 'My statements',
         '/settings/label' => 'Territories',
         '/settings/connections' => 'Receipt reading',

@@ -15,6 +15,9 @@ class LedgerRequest extends LabelFormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            // The splits that book to the ledger; the form always sends an empty one, so none ticked clears them.
+            'splits' => ['nullable', 'array'],
+            'splits.*' => ['nullable', 'integer'],
         ];
     }
 }

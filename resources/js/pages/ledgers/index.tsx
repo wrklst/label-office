@@ -1,7 +1,8 @@
+import { Link } from '@inertiajs/react';
 import { Pencil, Plus } from 'lucide-react';
 import LedgerController from '@/actions/App/Http/Controllers/LedgerController';
 import { DeleteButton } from '@/components/delete-button';
-import { Field } from '@/components/field';
+import { CheckField, Field } from '@/components/field';
 import { FormDialog } from '@/components/form-dialog';
 import { EmptyState, Page, Panel } from '@/components/page';
 import { SortableHead } from '@/components/sortable-head';
@@ -17,7 +18,8 @@ import {
 } from '@/components/ui/table';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { index } from '@/routes/ledgers';
-import { plural } from '@/lib/format';
+import { percent, plural } from '@/lib/format';
+import { create as createTransaction } from '@/routes/transactions';
 
 type Ledger = {
     id: number;
@@ -25,26 +27,123 @@ type Ledger = {
     splits_count: number;
     payees: string[];
     contracts: string[];
+    split_ids: number[];
 };
 
-function NameField({
+type Split = {
+    id: number;
+    payee: string | null;
+    contract: string | null;
+    share: string;
+    ledger_id: number | null;
+};
+
+/**
+ * Name and the splits that book to the ledger. An empty split is always
+ * sent, so ticking none takes every split back to the primary ledger.
+ */
+function LedgerFields({
     ledger,
+    ledgers,
+    splits,
     errors,
 }: {
     ledger?: Ledger;
+    ledgers: Ledger[];
+    splits: Split[];
     errors: Record<string, string>;
 }) {
+    const names = new Map(ledgers.map(({ id, name }) => [id, name]));
+
     return (
-        <Field label="Name" htmlFor="name" error={errors.name} required>
-            <Input
-                id="name"
-                name="name"
-                defaultValue={ledger?.name}
-                placeholder="Album advance 2026"
-                required
-                autoFocus
-            />
-        </Field>
+        <>
+            <Field label="Name" htmlFor="name" error={errors.name} required>
+                <Input
+                    id="name"
+                    name="name"
+                    defaultValue={ledger?.name}
+                    placeholder="Album A advance"
+                    required
+                    autoFocus
+                />
+            </Field>
+            <Field
+                label="Splits that book to it"
+                hint="What these splits earn goes to this ledger instead of the payee's primary ledger. Usually one: the artist's split in the contract of the release the advance was paid for."
+            >
+                <input type="hidden" name="splits[]" value="" />
+                {splits.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                        No contract has a split yet. Add the contract with its
+                        splits under Deals → Contracts first.
+                    </p>
+                ) : (
+                    <div className="grid max-h-64 gap-2 overflow-y-auto rounded-md border p-3">
+                        {splits.map((split) => (
+                            <CheckField
+                                key={split.id}
+                                name="splits[]"
+                                value={split.id}
+                                defaultChecked={
+                                    ledger !== undefined &&
+                                    split.ledger_id === ledger.id
+                                }
+                                label={`${split.payee ?? 'Unknown payee'} · ${split.contract ?? 'Unknown contract'} · ${percent(split.share, 2)}`}
+                                hint={
+                                    split.ledger_id !== null &&
+                                    split.ledger_id !== ledger?.id
+                                        ? `Books to ${names.get(split.ledger_id) ?? 'another ledger'} now`
+                                        : undefined
+                                }
+                            />
+                        ))}
+                    </div>
+                )}
+            </Field>
+        </>
+    );
+}
+
+/** What a ledger is for and the three steps of using one, with an example. */
+function HowItWorks() {
+    return (
+        <Panel
+            title="How a ledger works"
+            description="Every payee has a balance of their own, the primary ledger: everything they earn goes in, advances and payouts come out. An extra ledger keeps one deal apart, so an advance is paid back only from that deal."
+        >
+            <ol className="grid list-decimal gap-1.5 pl-5 text-sm">
+                <li>
+                    Create a ledger for the deal, for example "Album A advance",
+                    and tick the split whose earnings should pay the advance
+                    back: the artist's split in album A's contract.
+                </li>
+                <li>
+                    Book the advance under{' '}
+                    <Link
+                        href={createTransaction()}
+                        className="underline underline-offset-4"
+                    >
+                        Transactions → New transaction
+                    </Link>{' '}
+                    as a transfer to the artist, with album A as the release and
+                    Ledger on Automatic. It lands on this ledger.
+                </li>
+                <li>
+                    Album A's earnings fill this ledger until the advance is
+                    paid back; only then is any of it payable. What the artist
+                    earns elsewhere stays on their primary ledger and is payable
+                    as usual.
+                </li>
+            </ol>
+            <p className="mt-3 text-sm text-muted-foreground">
+                Example: an artist got 1,000 for album A, and album B earns them
+                300. On one balance the 300 would go towards the advance and
+                they would get nothing. With album A on its own ledger the 300
+                is payable now. Ledgers never offset each other: 800 short on
+                one and 300 up on another means 300 is owed. Without such an
+                advance you need no ledger here.
+            </p>
+        </Panel>
     );
 }
 
@@ -54,13 +153,19 @@ const SORT_COLUMNS = {
     contracts: (row: Ledger) => row.contracts.join(', '),
 };
 
-export default function Ledgers({ ledgers }: { ledgers: Ledger[] }) {
+export default function Ledgers({
+    ledgers,
+    splits,
+}: {
+    ledgers: Ledger[];
+    splits: Split[];
+}) {
     const { rows, sorter } = useTableSort(ledgers, SORT_COLUMNS);
 
     return (
         <Page
             title="Ledgers"
-            description="A ledger is a separate balance for a payee. Every payee has a primary ledger of their own without one here. Use an extra ledger to recoup an advance or album costs on its own, without touching what the payee earns elsewhere: it is connected to a payee by choosing it as the Ledger of their split on a contract, under Deals → Contracts → Edit → Splits."
+            description="Extra balances that keep one deal of a payee apart, so an advance is paid back only from the release it was paid for."
             actions={
                 <FormDialog
                     title="New ledger"
@@ -73,14 +178,21 @@ export default function Ledgers({ ledgers }: { ledgers: Ledger[] }) {
                         </Button>
                     }
                 >
-                    {(errors) => <NameField errors={errors} />}
+                    {(errors) => (
+                        <LedgerFields
+                            ledgers={ledgers}
+                            splits={splits}
+                            errors={errors}
+                        />
+                    )}
                 </FormDialog>
             }
         >
+            <HowItWorks />
             {ledgers.length === 0 ? (
                 <EmptyState
-                    title="Only the primary ledger so far"
-                    description="That is all most labels need. Add a ledger when a payee has a deal whose balance must not mix with their other earnings."
+                    title="Only the primary ledgers so far"
+                    description="That is all a label needs until it pays an advance that should be paid back from one release only."
                 />
             ) : (
                 <Panel flush>
@@ -113,12 +225,12 @@ export default function Ledgers({ ledgers }: { ledgers: Ledger[] }) {
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
                                         {ledger.contracts.join(', ') ||
-                                            'Not used yet: choose it on a split of a contract'}
+                                            'Not used yet: tick a split under Edit'}
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex justify-end">
                                             <FormDialog
-                                                title={`Rename ${ledger.name}`}
+                                                title={`Edit ${ledger.name}`}
                                                 form={LedgerController.update.form(
                                                     ledger.id,
                                                 )}
@@ -126,15 +238,17 @@ export default function Ledgers({ ledgers }: { ledgers: Ledger[] }) {
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        aria-label={`Rename ${ledger.name}`}
+                                                        aria-label={`Edit ${ledger.name}`}
                                                     >
                                                         <Pencil className="text-muted-foreground" />
                                                     </Button>
                                                 }
                                             >
                                                 {(errors) => (
-                                                    <NameField
+                                                    <LedgerFields
                                                         ledger={ledger}
+                                                        ledgers={ledgers}
+                                                        splits={splits}
                                                         errors={errors}
                                                     />
                                                 )}

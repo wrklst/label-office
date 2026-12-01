@@ -119,7 +119,7 @@ test('deleting asks for confirmation and says what is affected', function () {
         ->click('[aria-label="Delete Album advance?"]')
         ->assertSeeIn('[role="dialog"]', 'move to the primary ledger')
         ->click('[role="dialog"] button:has-text("Delete")')
-        ->assertSee('Only the primary ledger so far');
+        ->assertSee('Only the primary ledgers so far');
 
     $this->assertDatabaseCount('ledgers', 0);
 });
