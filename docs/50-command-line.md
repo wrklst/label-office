@@ -211,6 +211,28 @@ php artisan royalties:compare-infinite-catalog /path/to/export --label=example-r
 | `--tolerance=` | `0.000001` | The largest difference still counted as equal          |
 | `--show=`      | `40`       | How many differences to list                           |
 
+### royalties:complete-import
+
+Infinite Catalog keeps only what was paid out for each line of a statement. With the statement file at hand, this command adds the rest to the migrated lines:
+
+- what was paid before deductions and what the distributor kept, for **Where the money went**;
+- the usage type, and a finer format such as ad-supported or subscription stream;
+- the line as the file has it.
+
+Every booking stays as it is: amount, dates, release, track, contract and flags. An upload of the same file afterwards finds its lines imported already.
+
+```sh
+php artisan royalties:complete-import 378 statement_label_track_2024q2.csv
+```
+
+| Option        | Default | Meaning                                                                |
+| ------------- | ------- | ---------------------------------------------------------------------- |
+| `import`      |         | The id of the import, as in the address of its page under Data imports |
+| `file`        |         | The statement file the import's lines came from                        |
+| `--importer=` | `auto`  | The source of the file, as for [royalties:import](#royaltiesimport)    |
+
+The file's lines are paired with the import's in order. If any pair differs in amount, month, country or ISRC, the command lists the first differences and changes nothing.
+
 The export has to be produced from your own account; no export tool is included. This project is not affiliated with Infinite Catalog.
 
 ## For developers
