@@ -163,7 +163,7 @@ npm run build && vendor/bin/pest tests/Browser
 
 ## The handbook
 
-The handbook pages are the Markdown files in `docs`, named `NN-title.md`. The number orders them. Its first digit is the chapter (`0` Setup, `1` Importing, `2` Catalog, `3` Accounting, `4` People and settings, anything else Reference), with two exceptions: 30 is in Deals and 33 in Label (see `App\Services\Handbook\Handbook`). Importing, Accounting, Deals, Catalog and Label are also the groups of the sidebar, and a test checks that they stay the same. The first heading is the title. Link to another page by its file name, for example `[Airplay](23-airplay.md)`; the application turns that into a handbook link, and the same link works on GitHub.
+The handbook pages are the Markdown files in `docs`, named `NN-title.md`. The number orders them. Its first digit is the chapter (`0` Setup, `1` Importing, `2` Catalog, `3` Accounting, `4` People and settings, anything else Reference), with two exceptions: 30 is in Deals and 33 in Label (see `App\Services\Handbook\Handbook`). Catalog, Deals, Importing, Accounting and Label are also the groups of the sidebar, in that order,, and a test checks that they stay the same. The first heading is the title. Link to another page by its file name, for example `[Airplay](23-airplay.md)`; the application turns that into a handbook link, and the same link works on GitHub.
 
 Which page the **?** button opens for a screen is decided by the list `HELP_TOPICS` in `resources/js/components/help/help-store.ts`. The handbook and the **?** button are for admins only. When you name a page in a handbook text, write its sidebar path in bold, such as **Importing → Data imports**; a test checks that the group is the one the page is in.
 

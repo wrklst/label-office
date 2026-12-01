@@ -9,6 +9,7 @@ import {
     Coins,
     Disc3,
     FileSignature,
+    FileStack,
     FileText,
     PenLine,
     LayoutGrid,
@@ -68,13 +69,37 @@ import { index as transactions } from '@/routes/transactions';
 
 /**
  * The groups are the chapters of the handbook of the same name, in its
- * order. Dashboard and Handbook stand above them.
+ * order: the catalog the label works with every day first, then who gets
+ * paid on what terms, the money coming in, the money going out, and what
+ * the label is left with. Dashboard stands above them, the Handbook below.
  */
 const adminGroups: NavGroup[] = [
     {
+        items: [{ title: 'Dashboard', href: dashboard(), icon: LayoutGrid }],
+    },
+    {
+        title: 'Catalog',
         items: [
-            { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
-            { title: 'Handbook', href: handbook(), icon: BookMarked },
+            { title: 'Releases', href: releases(), icon: Disc3 },
+            { title: 'Tracks', href: tracks(), icon: ListMusic },
+            { title: 'Artists', href: artists(), icon: Mic2 },
+            { title: 'Catalog manager', href: catalog(), icon: LibraryBig },
+            { title: 'Items', href: items(), icon: Package },
+            { title: 'Airplay', href: airplays(), icon: Radio },
+        ],
+    },
+    {
+        title: 'Deals',
+        items: [
+            { title: 'Payees', href: payees(), icon: Users },
+            { title: 'Contracts', href: contracts(), icon: FileSignature },
+            { title: 'Agreements', href: agreements(), icon: PenLine },
+            {
+                title: 'Agreement templates',
+                href: agreementTemplates(),
+                icon: FileStack,
+            },
+            { title: 'Ledgers', href: ledgers(), icon: BookOpenText },
         ],
     },
     {
@@ -96,31 +121,6 @@ const adminGroups: NavGroup[] = [
             { title: 'Periods', href: periods(), icon: CalendarRange },
             { title: 'Statements', href: statements(), icon: FileText },
             { title: 'Payouts', href: payouts(), icon: Banknote },
-        ],
-    },
-    {
-        title: 'Deals',
-        items: [
-            { title: 'Contracts', href: contracts(), icon: FileSignature },
-            { title: 'Agreements', href: agreements(), icon: PenLine },
-            { title: 'Payees', href: payees(), icon: Users },
-            { title: 'Ledgers', href: ledgers(), icon: BookOpenText },
-            {
-                title: 'Agreement templates',
-                href: agreementTemplates(),
-                icon: FileSignature,
-            },
-        ],
-    },
-    {
-        title: 'Catalog',
-        items: [
-            { title: 'Catalog manager', href: catalog(), icon: LibraryBig },
-            { title: 'Releases', href: releases(), icon: Disc3 },
-            { title: 'Tracks', href: tracks(), icon: ListMusic },
-            { title: 'Artists', href: artists(), icon: Mic2 },
-            { title: 'Items', href: items(), icon: Package },
-            { title: 'Airplay', href: airplays(), icon: Radio },
         ],
     },
     {
@@ -231,6 +231,15 @@ export function AppSidebar() {
                                                 },
                                             ]
                                           : []),
+                                      {
+                                          items: [
+                                              {
+                                                  title: 'Handbook',
+                                                  href: handbook(),
+                                                  icon: BookMarked,
+                                              },
+                                          ],
+                                      },
                                   ]
                                 : payeeGroups
                         }

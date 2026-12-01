@@ -9,7 +9,7 @@ import {
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import type { NavItem } from '@/types';
 
-/** A group without a title stands above the others. */
+/** A group without a title stands apart from the others, as Dashboard above them and Handbook below. */
 export type NavGroup = { title?: string; items: NavItem[] };
 
 export function NavMain({ groups }: { groups: NavGroup[] }) {
@@ -18,7 +18,10 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
     return (
         <>
             {groups.map((group) => (
-                <SidebarGroup key={group.title ?? 'top'} className="px-2 py-0">
+                <SidebarGroup
+                    key={group.title ?? group.items[0]?.title}
+                    className="px-2 py-0"
+                >
                     {group.title && (
                         <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
                     )}

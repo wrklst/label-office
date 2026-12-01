@@ -56,7 +56,7 @@ This assumes the software is installed and you can sign in. If not, start with [
 ## Where to find help
 
 - The **?** button in the top bar opens the handbook page for the screen you are on, beside your work.
-- **Handbook** at the top of the sidebar shows every chapter with a search field.
+- **Handbook** at the bottom of the sidebar shows every chapter with a search field.
 - The handbook and the **?** button are for label admins. A payee, who only sees **My statements**, has neither.
 - Something not working: see [Troubleshooting](52-troubleshooting.md).
 

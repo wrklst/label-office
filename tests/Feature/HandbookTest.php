@@ -85,7 +85,7 @@ test('the sidebar groups are the handbook chapters of the same name, in its orde
     preg_match_all("/\n        title: '([^']+)',\n        items:/", file_get_contents(resource_path('js/components/app-sidebar.tsx')), $groups);
     $chapters = app(Handbook::class)->articles()->pluck('chapter')->unique()->values()->all();
 
-    expect($groups[1])->toBe(['Importing', 'Accounting', 'Deals', 'Catalog', 'Label'])
+    expect($groups[1])->toBe(['Catalog', 'Deals', 'Importing', 'Accounting', 'Label'])
         ->and(array_values(array_intersect($chapters, $groups[1])))->toBe($groups[1])
         ->and($chapters[0])->toBe('Setup');
 });

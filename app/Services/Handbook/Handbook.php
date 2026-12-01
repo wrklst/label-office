@@ -18,10 +18,10 @@ use Illuminate\Support\Str;
 class Handbook
 {
     /**
-     * The chapters in the order the handbook shows them. Importing,
-     * Accounting, Deals, Catalog and Label are the groups of the sidebar.
+     * The chapters in the order the handbook shows them. Catalog, Deals,
+     * Importing, Accounting and Label are the groups of the sidebar.
      */
-    public const array CHAPTERS = ['Setup', 'Importing', 'Accounting', 'Deals', 'Catalog', 'Label', 'People and settings', 'Reference'];
+    public const array CHAPTERS = ['Setup', 'Catalog', 'Deals', 'Importing', 'Accounting', 'Label', 'People and settings', 'Reference'];
 
     /** The chapter by the first digit of an article's number. */
     private const array CHAPTER_BY_DIGIT = [0 => 'Setup', 1 => 'Importing', 2 => 'Catalog', 3 => 'Accounting', 4 => 'People and settings'];

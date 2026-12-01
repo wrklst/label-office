@@ -88,7 +88,7 @@ test('the sidebar groups are the chapters of the handbook', function () {
 
     $groups = visit('/dashboard')->script("[...document.querySelectorAll('[data-sidebar=\"group-label\"]')].map((el) => el.textContent)");
 
-    expect($groups)->toBe(['Importing', 'Accounting', 'Deals', 'Catalog', 'Label']);
+    expect($groups)->toBe(['Catalog', 'Deals', 'Importing', 'Accounting', 'Label']);
 });
 
 test('a payee only gets the statement portal and can read a published statement', function () {
