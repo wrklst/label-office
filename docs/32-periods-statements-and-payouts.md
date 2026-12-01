@@ -158,6 +158,8 @@ The button **My statements** above the list opens what payees see, see [My state
 
 **Publish … drafts** on the period page, next to **Regenerate all statements**, publishes every draft of the period at once. It appears as soon as the period has a draft. To publish a single one, open the statement and choose **Publish to payee**. From then on the payee sees it under **My statements**, in the section of your label (a payee of several labels reads them all on that page, each label in its own currency, without switching labels), see [Team, roles and sign-in](40-team-roles-and-sign-in.md). **Unpublish** on the statement takes it back, one statement at a time. Publishing a revision, alone or with the others, archives the statement it replaces.
 
+**Several periods at once.** While periods that have ended have no published statement, **Accounting → Periods** says so and offers **Publish … periods**. For each of them, oldest first, it generates the statements anew from the figures as they are now, so a draft made before later imports or invoices is never sent, and publishes them. A period with a statement already published is left out: revise it on its own page. A period still running is left out too. Check the data of each period first, as **1. Check the data** shows it.
+
 Publishing sends no email. Tell your payees yourself.
 
 **Download CSV** saves the statement as a CSV file, the only download format. It opens in any spreadsheet program and contains, in this order:

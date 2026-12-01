@@ -180,6 +180,28 @@ test('all drafts of a period are published at once', function () {
     $this->assertDatabaseHas('statements', ['id' => $elsewhere->id, 'published_at' => null]);
 });
 
+test('every ended period not published yet gets fresh statements published in one go', function () {
+    $label = Label::factory()->create();
+    $payee = payeeEarningHalf($label, 'Example Artist', '100');
+    $q1 = Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31']);
+    // Made before the income came in: publishing it as it is would show nothing earned.
+    $stale = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $q1->id, 'payee_id' => $payee->id, 'payable' => 0]);
+    $q2 = Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q2', 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30']);
+    $sent = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $q2->id, 'payee_id' => $payee->id, 'published_at' => '2026-07-05 10:00:00']);
+    $running = Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q3', 'starts_on' => '2026-07-01', 'ends_on' => '2026-09-30']);
+    $this->travelTo('2026-08-20 09:00:00');
+
+    $this->actingAs(labelAdmin($label))->get(route('periods.index'))->assertInertia(fn (Assert $page) => $page->where('unpublished', ['2026 Q1']));
+
+    $this->post(route('periods.publish-all'))->assertInertiaFlash('toast.message', '1 statement of 2026 Q1 published to its payee.');
+
+    expect(Statement::query()->where('period_id', $q1->id)->where('archived', false)->sole())
+        ->id->not->toBe($stale->id)->payable->toEqual(50)->published_at->not->toBeNull()
+        ->and($sent->refresh()->archived)->toBeFalse()
+        ->and(Statement::query()->where('period_id', $q2->id)->count())->toBe(1)
+        ->and(Statement::query()->where('period_id', $running->id)->exists())->toBeFalse();
+});
+
 test('a period can be created', function () {
     $label = Label::factory()->create();
 

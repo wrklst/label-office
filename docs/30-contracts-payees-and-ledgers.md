@@ -20,7 +20,7 @@ A payee earns nothing by existing. They earn through splits on contracts, and a 
 2. Enter a **Name**. **Email**, **Tags** (separated by commas) and **Notes** are optional and only for your reference. **Legal name**, **Address**, **Country** (the two-letter code of the tax residence) and **VAT ID** say who the payee is as a party to an agreement; they are optional too.
 3. Choose **Create payee**.
 
-The list searches name, email and tags (**Search payees…**) and shows **Name** (with its tags), **Email**, **Splits**, **Statements** and **Payouts**; every one of them sorts, and the list pages 50 at a time. A payee on no contract shows a **no splits** badge. The pencil at the end of a row opens **Edit {payee name}**.
+The list searches name, email and tags (**Search payees…**) and shows **Name** (with its tags), **Email**, **Splits**, **Statements**, **Payouts** and **Balance**; every one of them but **Balance** sorts, and the list pages 50 at a time. **Balance** is where the payee stands across their ledgers at the end of the latest period, after payouts, the same figure as **Balance across ledgers** on their page; it is negative while an advance is not recouped, and **–** for a payee with nothing up to then. A payee on no contract shows a **no splits** badge. The pencil at the end of a row opens **Edit {payee name}**.
 
 The email on a payee does not give anyone access. Access to **My statements** is granted under **Settings → Team**, see [Team, roles and sign-in](40-team-roles-and-sign-in.md).
 

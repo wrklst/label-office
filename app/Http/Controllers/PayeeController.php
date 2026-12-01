@@ -25,7 +25,7 @@ use Inertia\Response;
 
 class PayeeController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, RoyaltyCalculator $calculator): Response
     {
         $sorting = Sorting::for($request, [
             'name' => 'name',
@@ -35,16 +35,27 @@ class PayeeController extends Controller
             'payouts_count' => 'payouts_count',
         ], fn (Builder $query) => $query->orderBy('name'));
 
+        // Where each payee stands across their ledgers at the end of the latest period, as on their own page.
+        $latestPeriod = Period::query()->orderByDesc('ends_on')->first();
+        $balances = $latestPeriod === null ? [] : array_column(array_map(
+            fn (array $payee): array => ['id' => $payee['payee_id'], 'balance' => $payee['totals']['balance']],
+            $calculator->forPeriod($latestPeriod)['payees'],
+        ), 'balance', 'id');
+
         $payees = Payee::query()
             ->withCount(['splits', 'payouts', 'statements'])
             ->when(trim(Filters::text($request, 'search')), fn ($query, string $search) => $query->where('name', 'like', "%{$search}%"))
             ->tap($sorting)
             ->paginate(PageSize::MAIN)
             ->withQueryString()
-            ->through(fn (Payee $payee): array => $payee->only(['id', 'name', 'email', 'tags', 'notes', 'legal_name', 'address', 'country', 'vat_id', 'splits_count', 'payouts_count', 'statements_count']));
+            ->through(fn (Payee $payee): array => [
+                ...$payee->only(['id', 'name', 'email', 'tags', 'notes', 'legal_name', 'address', 'country', 'vat_id', 'splits_count', 'payouts_count', 'statements_count']),
+                'balance' => $balances[$payee->id] ?? null,
+            ]);
 
         return Inertia::render('payees/index', [
             'payees' => $payees,
+            'balanceAt' => $latestPeriod?->name,
             'filters' => ['search' => Filters::text($request, 'search'), ...$sorting->toArray()],
         ]);
     }

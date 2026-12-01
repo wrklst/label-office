@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { Plus, Send } from 'lucide-react';
 import { useState } from 'react';
 import PeriodController from '@/actions/App/Http/Controllers/PeriodController';
 import { Amount } from '@/components/amount';
@@ -149,10 +149,12 @@ export default function Periods({
     periods,
     filters,
     plan,
+    unpublished,
 }: {
     periods: Paginated<Period>;
     filters: { sort: string | null; direction: SortDirection | null };
     plan: Plan;
+    unpublished: string[];
 }) {
     const { apply } = useFilters(index.url(), filters);
     const sorter = serverSorter(filters, apply);
@@ -213,6 +215,41 @@ export default function Periods({
                                 {date(plan.due[plan.due.length - 1].ends_on)},
                                 following your latest period without a gap and
                                 named the same way.
+                            </p>
+                        </Notice>
+                    )}
+                    {unpublished.length > 0 && (
+                        <Notice
+                            title={
+                                unpublished.length === 1
+                                    ? `${unpublished[0]} is not published to your payees yet`
+                                    : `${count(unpublished.length)} periods are not published to your payees yet`
+                            }
+                            action={
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        router.post(
+                                            PeriodController.publishAll.url(),
+                                            {},
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    <Send />
+                                    {unpublished.length === 1
+                                        ? `Publish ${unpublished[0]}`
+                                        : `Publish ${count(unpublished.length)} periods`}
+                                </Button>
+                            }
+                        >
+                            <p>
+                                {unpublished.join(', ')}. Publishing generates
+                                their statements from the figures as they are
+                                now and shows each payee theirs under My
+                                statements. Check the data of each period first:
+                                income without a release or contract stays with
+                                the label.
                             </p>
                         </Notice>
                     )}

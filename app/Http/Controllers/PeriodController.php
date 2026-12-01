@@ -53,6 +53,7 @@ class PeriodController extends Controller
                     'closed' => $period->closed_at !== null,
                 ]),
             'plan' => PeriodSchedule::plan(),
+            'unpublished' => Period::query()->awaitingPublication()->orderBy('starts_on')->pluck('name'),
         ]);
     }
 
@@ -176,6 +177,28 @@ class PeriodController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count statement published to its payee.|:count statements published to their payees.', $drafts->count())]);
+
+        return back();
+    }
+
+    /**
+     * Generate and publish the statements of every ended period none of
+     * whose statements is published yet, oldest first, so each shows the
+     * figures as they are now. A published period is revised on its own page.
+     */
+    public function publishAll(StatementGenerator $generator): RedirectResponse
+    {
+        $periods = Period::query()->awaitingPublication()->orderBy('starts_on')->get();
+        $published = 0;
+
+        foreach ($periods as $period) {
+            foreach ($generator->generate($period) as $statement) {
+                $statement->publish();
+                $published++;
+            }
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count statement of :periods published to its payee.|:count statements of :periods published to their payees.', $published, ['periods' => $periods->pluck('name')->join(', ', ' and ')])]);
 
         return back();
     }

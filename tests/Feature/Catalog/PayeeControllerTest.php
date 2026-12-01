@@ -37,6 +37,27 @@ test('the payee list shows each payee with its tags and usage counts', function 
             ->where('payees.data.0.statements_count', 1));
 });
 
+test('the payee list shows each payee\'s balance at the end of the latest period', function () {
+    $label = Label::factory()->create();
+    $payee = Payee::factory()->create(['label_id' => $label->id, 'name' => 'Example Artist']);
+    Payee::factory()->create(['label_id' => $label->id, 'name' => 'Second Payee']);
+    $contract = Contract::factory()->create(['label_id' => $label->id]);
+    ContractSplit::factory()->create(['contract_id' => $contract->id, 'payee_id' => $payee->id, 'split_amount' => '0.5']);
+    $release = Release::factory()->create(['label_id' => $label->id]);
+    Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'contract_id' => $contract->id]);
+    Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31']);
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'total' => '100']);
+    // Paid after the latest period, so not in its balance yet.
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'total' => '40', 'paid_timestamp' => '2026-04-10']);
+
+    $this->actingAs(labelAdmin($label))
+        ->get(route('payees.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('balanceAt', '2026 Q1')
+            ->where('payees.data.0.balance', fn (string $balance) => (float) $balance === 50.0)
+            ->where('payees.data.1.balance', null));
+});
+
 test('searching the payee list matches part of the name', function () {
     $label = Label::factory()->create();
     Payee::factory()->create(['label_id' => $label->id, 'name' => 'Example Payee']);

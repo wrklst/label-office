@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Pencil, Plus } from 'lucide-react';
 import PayeeController from '@/actions/App/Http/Controllers/PayeeController';
+import { Amount } from '@/components/amount';
 import { FilterBar } from '@/components/filter-bar';
 import { Field } from '@/components/field';
 import { FormDialog } from '@/components/form-dialog';
@@ -39,6 +40,7 @@ export type Payee = {
     splits_count?: number;
     payouts_count?: number;
     statements_count?: number;
+    balance?: string | null;
 };
 
 export function PayeeFields({
@@ -143,8 +145,10 @@ export function PayeeFields({
 export default function Payees({
     payees,
     filters,
+    balanceAt,
 }: {
     payees: Paginated<Payee>;
+    balanceAt: string | null;
     filters: {
         search: string;
         sort: string | null;
@@ -157,7 +161,7 @@ export default function Payees({
     return (
         <Page
             title="Payees"
-            description="Everyone you owe royalties to: artists, remixers, producers, sub-labels. A payee earns through the splits on contracts."
+            description={`Everyone you owe royalties to: artists, remixers, producers, sub-labels. A payee earns through the splits on contracts.${balanceAt ? ` Balance is across their ledgers at the end of ${balanceAt}, after payouts.` : ''}`}
             actions={
                 <FormDialog
                     title="New payee"
@@ -228,6 +232,9 @@ export default function Payees({
                                 >
                                     Payouts
                                 </SortableHead>
+                                <TableHead className="text-right">
+                                    Balance
+                                </TableHead>
                                 <TableHead className="w-12" />
                             </TableRow>
                         </TableHeader>
@@ -268,6 +275,13 @@ export default function Payees({
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
                                         {count(payee.payouts_count)}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {payee.balance == null ? (
+                                            '–'
+                                        ) : (
+                                            <Amount value={payee.balance} />
+                                        )}
                                     </TableCell>
                                     <TableCell>
                                         <FormDialog

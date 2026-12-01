@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToLabel;
 use Carbon\CarbonImmutable;
 use Database\Factories\PeriodFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -52,6 +53,18 @@ class Period extends Model
     public function payouts(): HasMany
     {
         return $this->hasMany(Payout::class);
+    }
+
+    /**
+     * Periods that have ended and none of whose current statements has
+     * been published yet. One still running is left out: its figures are
+     * not complete.
+     *
+     * @param  Builder<Period>  $query
+     */
+    public function scopeAwaitingPublication(Builder $query): void
+    {
+        $query->where('ends_on', '<', today()->toDateString())->whereDoesntHave('statements', fn (Builder $query) => $query->where('archived', false)->whereNotNull('published_at'));
     }
 
     /**

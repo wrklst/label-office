@@ -148,6 +148,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::delete('play-counts/{batch}', [PlayCountController::class, 'destroy'])->name('play-counts.destroy');
 
             Route::post('periods/due', [PeriodController::class, 'due'])->name('periods.due');
+            Route::post('periods/publish', [PeriodController::class, 'publishAll'])->name('periods.publish-all');
             Route::resource('periods', PeriodController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
             Route::get('periods/{period}/payees/{payee}', [PeriodController::class, 'payee'])->name('periods.payee');
             Route::post('periods/{period}/statements', [PeriodController::class, 'statements'])->name('periods.statements');
