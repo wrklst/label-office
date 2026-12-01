@@ -104,7 +104,7 @@ class DataImport extends Model
     /**
      * Statements of a service that pays only against the label's invoice:
      * those imported with its layouts, and those migrated from Infinite
-     * Catalog under its name.
+     * Catalog under a source named after it.
      *
      * @param  Builder<DataImport>  $query
      */
@@ -115,8 +115,10 @@ class DataImport extends Model
             ->map(fn (Importer $importer): string => $importer->key())->values()->all();
         $names = array_map(fn (string $service): string => Services::ALL[$service]['name'], Services::PAID_ON_INVOICE);
 
+        // Infinite Catalog names a service's older layouts after it too, e.g. "Zebralution (Legacy - pre-2024Q1)".
         $query->where(fn (Builder $query) => $query->whereIn('importer', $importers)
-            ->orWhere(fn (Builder $query) => $query->where('importer', 'infinite-catalog')->whereIn('metadata->source', $names)));
+            ->orWhere(fn (Builder $query) => $query->where('importer', 'infinite-catalog')
+                ->where(fn (Builder $query) => collect($names)->each(fn (string $name) => $query->orWhere('metadata->source', 'like', "{$name}%")))));
     }
 
     /**

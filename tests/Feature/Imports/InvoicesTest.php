@@ -30,20 +30,22 @@ beforeEach(function () {
 test('the statements a distributor pays only against an invoice are listed until they are invoiced', function () {
     ($this->statement)(52.6001, ['2024-04', '2024-05', '2024-06']);
     ($this->statement)(30, importer: 'infinite-catalog', metadata: ['source' => 'Zebralution']);
+    ($this->statement)(40, importer: 'infinite-catalog', metadata: ['source' => 'Zebralution (Legacy - pre-2024Q1)']);
     ($this->statement)(10, ['2024-04'], importer: 'bandcamp');
     ($this->statement)(8, importer: 'infinite-catalog', metadata: ['source' => 'bandcamp']);
 
     ($this->page)()->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('invoices/index')
-        ->has('open', 2)
+        ->has('open', 3)
         ->where('open.0.label', '2024/Q2')
         ->where('open.0.from', '2024-04-01')
         ->where('open.0.until', '2024-06-30')
         ->where('open.0.remaining', '52.60')
         ->where('open.0.state', 'not_invoiced')
-        ->where('open.1.total', '30.00'));
+        ->where('open.1.total', '30.00')
+        ->where('open.2.total', '40.00'));
 
-    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('attention.uninvoiced', 2));
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('attention.uninvoiced', 3));
 });
 
 test('one invoice may bill several statements, and one statement may be split over two invoices', function () {
