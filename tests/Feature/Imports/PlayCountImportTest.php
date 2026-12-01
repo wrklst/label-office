@@ -208,3 +208,27 @@ test('the page reports the counted plays by platform and month, against the stat
         ->where('tracks.rows.0.recent', fn ($plays): bool => (int) $plays === 150)
         ->where('tracks.rows.1.label', 'Sample Track'));
 });
+
+test('the page shows what Spotify did not pay since its minimum, valued at what it paid per play', function () {
+    $label = Label::factory()->create(['currency' => 'EUR']);
+    $small = Track::factory()->create(['label_id' => $label->id, 'name' => 'Small Track']);
+    $big = Track::factory()->create(['label_id' => $label->id, 'name' => 'Big Track']);
+    $plays = fn (Track $track, string $day, int $plays) => PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'platform' => 'spotify', 'period_start' => $day, 'period_end' => $day, 'plays' => $plays]);
+    $paid = fn (Track $track, string $day, int $plays, string $total) => Transaction::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'retailer' => 'Spotify', 'timestamp' => $day, 'quantity' => $plays, 'total' => $total, 'converted_total' => $total]);
+    // Before the minimum every play was paid; since, the small track's are not.
+    $plays($small, '2024-03-10', 100);
+    $paid($small, '2024-03-31', 100, '0.30');
+    $plays($small, '2026-01-10', 400);
+    $plays($big, '2026-01-10', 1500);
+    $paid($big, '2026-01-31', 1500, '4.50');
+    // Counted, but no statement has the month yet: left out.
+    $plays($small, '2026-02-10', 50);
+
+    $this->actingAs(labelAdmin($label))->get(route('play-counts.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('spotifyMinimum.before', ['from' => '2024-03', 'until' => '2024-03', 'counted' => 100, 'paid' => 100])
+        ->where('spotifyMinimum.after', ['from' => '2026-01', 'until' => '2026-01', 'counted' => 1900, 'paid' => 1500])
+        ->where('spotifyMinimum.unpaid', 400)
+        ->where('spotifyMinimum.lost', fn ($lost) => (float) $lost === 1.2)
+        ->where('spotifyMinimum.tracks_under', 1)
+        ->where('spotifyMinimum.tracks', [['id' => $small->id, 'name' => 'Small Track', 'plays_last_year' => 450, 'unpaid' => 400, 'lost' => 1.2]]));
+});

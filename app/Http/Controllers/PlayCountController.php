@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PlayCount;
 use App\Models\Transaction;
 use App\Services\Reports\IncomeReport;
+use App\Services\Reports\SpotifyMinimum;
 use App\Support\CurrentLabel;
 use App\Support\PageSize;
 use App\Support\Platforms;
@@ -75,6 +76,7 @@ class PlayCountController extends Controller
             'report' => $report,
             'tracks' => IncomeReport::playMovers($played, 'track_id'),
             'releases' => IncomeReport::playMovers($played, 'release_id'),
+            'spotifyMinimum' => SpotifyMinimum::of(),
             'zebralutionExport' => ! $currentLabel->get()->usesService(Services::ZEBRALUTION) ? null : self::ZEBRALUTION_EXPORT.'?'.http_build_query([
                 'startdate' => $from->toDateString(), 'enddate' => now()->subDay()->toDateString(),
                 'resulttype' => 'streams', 'groupby_export' => 'track,dsp,date', 'fields' => 'streams',

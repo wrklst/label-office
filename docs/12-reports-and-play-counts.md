@@ -143,3 +143,17 @@ The count and the statements rarely match:
 - The comparison is by month. A count that starts or ends inside a month is held against the whole month.
 
 A share far below 100% for months that are fully reported is worth a question to your distributor.
+
+### What Spotify's minimum costs you
+
+Since April 2024 Spotify pays nothing for a track with fewer than 1,000 plays in the past twelve months. The money for those plays is not kept for later: it goes to the tracks above the line, in proportion to their plays. Once Spotify's own count and its statements share a month since then, **Importing → Play counts** shows what that costs the label:
+
+| Part                                      | What it shows                                                                                                                                                |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Plays Spotify did not pay**             | The plays Spotify counted minus those its statements paid, in the months both have since April 2024                                                          |
+| **Not paid to you**                       | Those plays at what Spotify paid per play on your statements in the same months, before your payees' shares                                                  |
+| **Tracks earning nothing on Spotify now** | Tracks with fewer than 1,000 counted plays in the twelve months up to the last counted day                                                                   |
+| **Months on statements**                  | Counted and paid plays before the minimum and since; before it, nearly every play counted was paid                                                           |
+| **Track under the line**                  | Up to 30 of those tracks, those that lost the most first, with their plays of the past twelve months, the plays not paid since April 2024 and what that cost |
+
+Only months that both the count and a statement cover are compared: statements arrive months late, and the count starts with the first file imported. The value is an estimate at the average rate; Spotify's rate differs by country and subscription.

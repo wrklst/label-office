@@ -5,7 +5,9 @@ import PlayCountController from '@/actions/App/Http/Controllers/PlayCountControl
 import { DeleteButton } from '@/components/delete-button';
 import { MoversPanel, PlayReport } from '@/components/income-report';
 import type { Movers, Report } from '@/components/income-report';
-import { EmptyState, Page, Panel } from '@/components/page';
+import { EmptyState, Page, Panel, Stat } from '@/components/page';
+import { Amount } from '@/components/amount';
+import { RecordLink } from '@/components/record-link';
 import { Pagination } from '@/components/pagination';
 import { PlatformIcon } from '@/components/platform-icon';
 import { SortableHead } from '@/components/sortable-head';
@@ -21,12 +23,35 @@ import {
 import { useFilters } from '@/hooks/use-filters';
 import { serverSorter } from '@/hooks/use-table-sort';
 import type { SortDirection } from '@/hooks/use-table-sort';
-import { count, date, quantity } from '@/lib/format';
+import { count, date, month, percent, quantity } from '@/lib/format';
 import { create as createImport } from '@/routes/data-imports';
 import { index } from '@/routes/play-counts';
 import type { Paginated } from '@/types';
 
+type Span = { from: string; until: string; counted: number; paid: number };
+
+type SpotifyMinimum = {
+    since: string;
+    plays: number;
+    before: Span | null;
+    after: Span;
+    unpaid: number;
+    income: number;
+    per_play: number;
+    lost: number;
+    tracks_counted: number;
+    tracks_under: number;
+    tracks: {
+        id: number;
+        name: string;
+        plays_last_year: number;
+        unpaid: number;
+        lost: number;
+    }[];
+};
+
 type Props = {
+    spotifyMinimum: SpotifyMinimum | null;
     report: Report;
     tracks: Movers;
     releases: Movers;
@@ -57,7 +82,131 @@ const SOURCES = [
     'Amazon Music for Artists: set the date range on a report page and export it.',
 ];
 
+/**
+ * What Spotify's minimum costs: the plays it counted against those its
+ * statements paid, before the minimum and since, and the tracks under it.
+ */
+function SpotifyMinimumPanel({ minimum }: { minimum: SpotifyMinimum }) {
+    const spans = [
+        minimum.before && {
+            label: 'Before the minimum',
+            span: minimum.before,
+        },
+        { label: 'Since the minimum', span: minimum.after },
+    ].filter((row) => row !== null);
+
+    return (
+        <Panel
+            title={`What Spotify's ${count(minimum.plays)}-play minimum costs you`}
+            description={`Since ${month(minimum.since)} Spotify pays nothing for a track with fewer than ${count(minimum.plays)} plays in the past twelve months. The money for those plays is not kept for later: it goes to the tracks above the line, in proportion to their plays, so most of it to the most played artists.`}
+        >
+            <div className="grid gap-6">
+                <div className="grid gap-4 sm:grid-cols-3">
+                    <Stat
+                        label="Plays Spotify did not pay"
+                        value={count(minimum.unpaid)}
+                        tone="negative"
+                        hint={`${percent(minimum.unpaid / minimum.after.counted, 0)} of the ${count(minimum.after.counted)} it counted, ${month(minimum.after.from)} – ${month(minimum.after.until)}`}
+                    />
+                    <Stat
+                        label="Not paid to you"
+                        value={<Amount value={minimum.lost} />}
+                        tone="negative"
+                        hint={
+                            <>
+                                At <Amount value={minimum.per_play} precise />{' '}
+                                per play, what Spotify paid for your other plays
+                                in the same months (
+                                <Amount value={minimum.income} /> in all),
+                                before your artists' shares
+                            </>
+                        }
+                    />
+                    <Stat
+                        label="Tracks earning nothing on Spotify now"
+                        value={count(minimum.tracks_under)}
+                        tone="negative"
+                        hint={`of the ${count(minimum.tracks_counted)} it counted, each under ${count(minimum.plays)} plays in the past twelve months`}
+                    />
+                </div>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Months on statements</TableHead>
+                            <TableHead className="text-right">
+                                Counted by Spotify
+                            </TableHead>
+                            <TableHead className="text-right">
+                                Paid on statements
+                            </TableHead>
+                            <TableHead className="text-right">Paid</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {spans.map(({ label, span }) => (
+                            <TableRow key={label}>
+                                <TableCell>
+                                    {label}, {month(span.from)} –{' '}
+                                    {month(span.until)}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                    {count(span.counted)}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                    {count(span.paid)}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                    {percent(span.paid / span.counted, 0)}
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+                {minimum.tracks.length > 0 && (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Track under the line</TableHead>
+                                <TableHead className="text-right">
+                                    Plays, past 12 months
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    Not paid since {month(minimum.since)}
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    Not paid to you
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {minimum.tracks.map((track) => (
+                                <TableRow key={track.id}>
+                                    <TableCell>
+                                        <RecordLink to="track" id={track.id}>
+                                            {track.name}
+                                        </RecordLink>
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        {count(track.plays_last_year)}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        {count(track.unpaid)}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <Amount value={track.lost} />
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                )}
+            </div>
+        </Panel>
+    );
+}
+
 export default function PlayCounts({
+    spotifyMinimum,
     files,
     filters,
     report,
@@ -147,6 +296,7 @@ export default function PlayCounts({
                 chosen={filters.platform}
                 choose={choose}
             />
+            {spotifyMinimum && <SpotifyMinimumPanel minimum={spotifyMinimum} />}
             <MoversPanel
                 movers={releases}
                 to="release"

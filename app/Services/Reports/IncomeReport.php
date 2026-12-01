@@ -340,7 +340,7 @@ class IncomeReport
      * @param  literal-string  $column
      * @return literal-string
      */
-    private static function month(string $column): string
+    public static function month(string $column): string
     {
         return DB::connection()->getDriverName() === 'sqlite' ? "strftime('%Y-%m', {$column})" : "DATE_FORMAT({$column}, '%Y-%m')";
     }
