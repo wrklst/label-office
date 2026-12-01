@@ -25,7 +25,7 @@ import type { SortDirection } from '@/hooks/use-table-sort';
 import { count, date } from '@/lib/format';
 import { create as createImport } from '@/routes/data-imports';
 import { show as showFile } from '@/routes/release-files';
-import { create, index, metadata } from '@/routes/releases';
+import { create, index, metadata, show } from '@/routes/releases';
 import type { Option, Paginated } from '@/types';
 import { ReleaseStatusBadge } from './show';
 
@@ -39,7 +39,8 @@ type Release = {
     artist: string | null;
     artist_id: number | null;
     contract: Option | null;
-    mixed: boolean;
+    contracts: number;
+    tracks_without_contract: number;
     income: string;
     status: 'todo' | 'in_progress' | 'done';
     release_type: string | null;
@@ -268,7 +269,11 @@ export default function Releases({
                                     <TableCell>
                                         <ReleaseContract
                                             contract={release.contract}
-                                            mixed={release.mixed}
+                                            contracts={release.contracts}
+                                            tracksWithoutContract={
+                                                release.tracks_without_contract
+                                            }
+                                            href={show.url(release.id)}
                                         />
                                     </TableCell>
                                     <TableCell className="text-right">

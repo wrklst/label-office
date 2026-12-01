@@ -1,7 +1,11 @@
 <?php
 
+use App\Models\Contract;
+use App\Models\Label;
 use App\Models\PlatformLink;
+use App\Models\Release;
 use App\Models\ReleaseFile;
+use App\Models\Track;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
@@ -179,4 +183,30 @@ test('a release that is on Discogs already is linked by pasting its address into
         ->assertNoJavaScriptErrors();
 
     expect($linked())->toBe('https://www.discogs.com/release/123456-Example-Artist-Example-Release');
+});
+
+test('a missing contract is flagged in the release list and added in the track row of the release, which different contracts are not', function () {
+    $label = Label::factory()->create();
+    $deal = Contract::factory()->create(['label_id' => $label->id, 'name' => 'Example Deal']);
+    $otherDeal = Contract::factory()->create(['label_id' => $label->id, 'name' => 'Sample Deal']);
+    $partly = Release::factory()->create(['label_id' => $label->id, 'name' => 'Example Release']);
+    Track::factory()->create(['label_id' => $label->id, 'release_id' => $partly->id, 'name' => 'Example Track One', 'track_number' => 1, 'contract_id' => $deal->id]);
+    Track::factory()->create(['label_id' => $label->id, 'release_id' => $partly->id, 'name' => 'Example Track Two', 'track_number' => 2]);
+    $remixes = Release::factory()->create(['label_id' => $label->id, 'name' => 'Example Remixes']);
+    Track::factory()->create(['label_id' => $label->id, 'release_id' => $remixes->id, 'contract_id' => $deal->id]);
+    Track::factory()->create(['label_id' => $label->id, 'release_id' => $remixes->id, 'contract_id' => $otherDeal->id]);
+    $this->actingAs(labelAdmin($label));
+
+    visit('/releases')
+        ->assertSee('2 contracts')
+        ->click('1 track without contract')
+        ->assertPathIs("/releases/{$partly->id}")
+        ->assertSee('1 track without contract')
+        ->click('button[aria-label="Contract for Example Track Two"]')
+        ->waitForText('Sample Deal')
+        ->click('Sample Deal')
+        ->assertMissing('button[aria-label="Contract for Example Track Two"]')
+        ->assertSee('2 contracts')
+        ->assertDontSee('1 track without contract')
+        ->assertNoJavaScriptErrors();
 });

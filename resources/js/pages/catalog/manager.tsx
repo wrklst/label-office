@@ -1,10 +1,10 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import CatalogController from '@/actions/App/Http/Controllers/CatalogController';
 import ReleaseController from '@/actions/App/Http/Controllers/ReleaseController';
 import { FilterBar } from '@/components/filter-bar';
 import { Pagination } from '@/components/pagination';
 import { RecordLink } from '@/components/record-link';
 import { RecordSelect } from '@/components/record-select';
+import { assignTrackContract } from '@/components/release-contract';
 import { EmptyState, Page, Panel } from '@/components/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -34,14 +34,6 @@ type Release = {
 
 const contractOption = (id: number | null, name: string | null) =>
     id !== null && name !== null ? { id, name, hint: null, image: null } : null;
-
-function assign(id: number, value: number | '') {
-    router.patch(
-        CatalogController.assign.url(),
-        { id, contract_id: value === '' ? null : value },
-        { preserveScroll: true, preserveState: true },
-    );
-}
 
 /** Writes the contract on the tracks of a release that have none. */
 function assignToTracks(releaseId: number, value: number | '') {
@@ -216,7 +208,10 @@ export default function CatalogManager({
                                                         track.contract,
                                                     )}
                                                     onChange={(id) =>
-                                                        assign(track.id, id)
+                                                        assignTrackContract(
+                                                            track.id,
+                                                            id,
+                                                        )
                                                     }
                                                     placeholder="No contract"
                                                     className="w-72"

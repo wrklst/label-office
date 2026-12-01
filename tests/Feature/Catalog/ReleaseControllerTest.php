@@ -40,6 +40,29 @@ test('the release list can be narrowed to one artist', function () {
             ->where('filters.artist', $artist->id));
 });
 
+test('a release whose tracks have different contracts is not missing one, and neither is a release without tracks', function () {
+    $label = Label::factory()->create();
+    $several = Release::factory()->create(['label_id' => $label->id, 'name' => 'Example Remixes']);
+    Track::factory()->create(['label_id' => $label->id, 'release_id' => $several->id, 'contract_id' => Contract::factory()->create(['label_id' => $label->id])->id]);
+    Track::factory()->create(['label_id' => $label->id, 'release_id' => $several->id, 'contract_id' => Contract::factory()->create(['label_id' => $label->id])->id]);
+    Release::factory()->create(['label_id' => $label->id, 'name' => 'Sample Album']);
+
+    $this->actingAs(labelAdmin($label))
+        ->get(route('releases.index', ['sort' => 'name', 'direction' => 'asc']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('releases.data.0.name', 'Example Remixes')
+            ->where('releases.data.0.contract', null)
+            ->where('releases.data.0.contracts', 2)
+            ->where('releases.data.0.tracks_without_contract', 0)
+            ->where('releases.data.1.name', 'Sample Album')
+            ->where('releases.data.1.contracts', 0)
+            ->where('releases.data.1.tracks_without_contract', 0));
+
+    $this->actingAs(labelAdmin($label))
+        ->get(route('releases.index', ['without_contract' => 1]))
+        ->assertInertia(fn (Assert $page) => $page->has('releases.data', 0));
+});
+
 test('the release list can be narrowed to releases with a track without a contract, which a release without tracks is not', function () {
     $label = Label::factory()->create();
     $contract = Contract::factory()->create(['label_id' => $label->id]);
@@ -55,7 +78,8 @@ test('the release list can be narrowed to releases with a track without a contra
         ->assertInertia(fn (Assert $page) => $page
             ->has('releases.data', 1)
             ->where('releases.data.0.name', 'Partly Covered')
-            ->where('releases.data.0.mixed', true)
+            ->where('releases.data.0.contracts', 1)
+            ->where('releases.data.0.tracks_without_contract', 1)
             ->where('filters.without_contract', true));
 });
 
@@ -220,7 +244,8 @@ test('the release page totals income and expenses and breaks income down by trac
             ->where('release.name', 'Example Release')
             ->where('release.artist', 'Example Artist')
             ->where('release.contract', ['id' => $contract->id, 'name' => 'Example Deal'])
-            ->where('release.mixed', false)
+            ->where('release.contracts', 1)
+            ->where('release.tracks_without_contract', 0)
             ->has('release.tracks', 2)
             ->where('release.tracks.0.name', 'Example Track One')
             ->where('release.tracks.0.income', $equals('10'))

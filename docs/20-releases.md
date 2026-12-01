@@ -12,18 +12,18 @@ You can also create a release by hand, for example before its first statement ar
 
 Open **Catalog → Releases**. The list shows 50 releases per page.
 
-| Column         | What it shows                                                                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| (cover)        | A small thumbnail of the cover, if one is uploaded.                                                                                           |
-| (play)         | **Play release** and **Queue release** buttons, only when at least one track has audio.                                                       |
-| Cat. no.       | The catalog number.                                                                                                                           |
-| Release        | The name, linked to the release page. A status badge appears unless the status is Done, and a badge with the release type if one is set.      |
-| Artist         | The credited artists, for example `Example Artist feat. Guest Artist`.                                                                        |
-| UPC / EAN      | The barcode number.                                                                                                                           |
-| Released       | The release date.                                                                                                                             |
-| Tracks         | The number of tracks.                                                                                                                         |
-| Contract       | The contract of the release's tracks when they all have the same one, or the badge **No contract**, or the badge **Several or some missing**. |
-| Income to date | The sum of all income transactions of the release, in your label currency. Expenses are not subtracted here.                                  |
+| Column         | What it shows                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (cover)        | A small thumbnail of the cover, if one is uploaded.                                                                                                                                                                                                                                                                                                                                                                                 |
+| (play)         | **Play release** and **Queue release** buttons, only when at least one track has audio.                                                                                                                                                                                                                                                                                                                                             |
+| Cat. no.       | The catalog number.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Release        | The name, linked to the release page. A status badge appears unless the status is Done, and a badge with the release type if one is set.                                                                                                                                                                                                                                                                                            |
+| Artist         | The credited artists, for example `Example Artist feat. Guest Artist`.                                                                                                                                                                                                                                                                                                                                                              |
+| UPC / EAN      | The barcode number.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Released       | The release date.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Tracks         | The number of tracks.                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Contract       | The contract of the release's tracks when they all have the same one. Tracks with different contracts show how many, for example **8 contracts**: nothing is missing there. An orange badge means a contract is missing: **No contract** when no track has one, or for example **2 tracks without contract**. It links to the release page, where you choose the contract in the track rows. A release without tracks shows a dash. |
+| Income to date | The sum of all income transactions of the release, in your label currency. Expenses are not subtracted here.                                                                                                                                                                                                                                                                                                                        |
 
 **Search.** The box **Search name, catalog number or UPC…** matches any part of those three values. The list updates while you type.
 
@@ -171,19 +171,19 @@ Click a release name anywhere to open its page. The heading shows the name (with
 
 **Cover and figures.** Next to the cover there are four tiles:
 
-| Tile             | What it shows                                                                                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Income to date   | The sum of all income transactions of the release.                                                                             |
-| Expenses to date | The sum of all expense transactions (shown negative).                                                                          |
-| Net              | Income plus expenses.                                                                                                          |
-| Contract         | The contract of the tracks, linked, when they all have the same one; otherwise **No contract** or **Several or some missing**. |
+| Tile             | What it shows                                                                                                                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Income to date   | The sum of all income transactions of the release.                                                                                                                                                                                                           |
+| Expenses to date | The sum of all expense transactions (shown negative).                                                                                                                                                                                                        |
+| Net              | Income plus expenses.                                                                                                                                                                                                                                        |
+| Contract         | The contract of the tracks, linked, when they all have the same one. Tracks with different contracts show how many, for example **8 contracts**. An orange badge means a contract is missing: **No contract**, or for example **2 tracks without contract**. |
 
 Example: with 1,250.00 of income and −400.00 of expenses, **Net** shows 850.00.
 
 **Tracks.** The table has the columns `#`, **Title**, **Artist**, **ISRC**, **Length**, **Listen**, **Contract**, **Units** and **Income**. Click a heading to sort.
 
 - **Units** and **Income** are the units and amount of the income transactions booked on that track.
-- **Contract** shows the track's own contract, or **No contract**.
+- **Contract** shows the track's own contract. A track without one has an orange field **No contract** instead: choose a contract there and it is saved at once. **Set contract on all tracks** above the table writes one contract on every track that has none.
 - **Listen** holds the play buttons, or **No audio** when no audio file is attached to the track.
 - The pencil at the end of a row opens the track dialog **Edit {track title}** with all track details, the same one as in the track list and on the track page.
 - If income was booked on the release without a track, a last line reads **Booked on the release as a whole (album sales, additionals)** with that amount.

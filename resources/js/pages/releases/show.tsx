@@ -17,7 +17,9 @@ import {
     TrackActions,
 } from '@/components/player/track-actions';
 import { RecordLink } from '@/components/record-link';
+import { RecordSelect } from '@/components/record-select';
 import {
+    assignTrackContract,
     ReleaseContract,
     SetContractDialog,
 } from '@/components/release-contract';
@@ -88,7 +90,8 @@ type Props = {
         notes: string | null;
         cover_file_id: number | null;
         contract: Option | null;
-        mixed: boolean;
+        contracts: number;
+        tracks_without_contract: number;
         files: ReleaseFile[];
         tracks: Track[];
     };
@@ -315,14 +318,17 @@ export default function ShowRelease({
                         value={
                             <ReleaseContract
                                 contract={release.contract}
-                                mixed={release.mixed}
+                                contracts={release.contracts}
+                                tracksWithoutContract={
+                                    release.tracks_without_contract
+                                }
                                 className="text-base"
                             />
                         }
                         hint={
-                            release.contract
-                                ? undefined
-                                : 'The label keeps all income from tracks without a contract.'
+                            release.tracks_without_contract > 0
+                                ? 'The label keeps all income from tracks without a contract. Choose one in the track rows below.'
+                                : undefined
                         }
                     />
                 </div>
@@ -455,9 +461,19 @@ export default function ShowRelease({
                                                 {track.contract.name}
                                             </RecordLink>
                                         ) : (
-                                            <Badge variant="warning">
-                                                No contract
-                                            </Badge>
+                                            <RecordSelect
+                                                aria-label={`Contract for ${track.name}`}
+                                                records="contracts"
+                                                value=""
+                                                onChange={(id) =>
+                                                    assignTrackContract(
+                                                        track.id,
+                                                        id,
+                                                    )
+                                                }
+                                                placeholder="No contract"
+                                                className="w-56 [&>button]:border-orange-300 [&>button]:text-orange-800 dark:[&>button]:border-orange-900 dark:[&>button]:text-orange-300"
+                                            />
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">

@@ -215,26 +215,24 @@ class Release extends Model
 
     /**
      * What the contracts of the tracks add up to, for showing: the one
-     * contract when every track has it; none when no track has a contract;
-     * "mixed" when the tracks have several, or some have none. A release has
-     * no contract of its own. Needs the tracks loaded with their contract.
+     * contract when every track has it, how many different contracts the
+     * tracks have, and how many tracks have none. Several contracts are not
+     * a missing one: only tracks without a contract are. A release has no
+     * contract of its own. Needs the tracks loaded with their contract.
      *
-     * @return array{contract: array{id: int, name: string}|null, mixed: bool}
+     * @return array{contract: array{id: int, name: string}|null, contracts: int, tracks_without_contract: int}
      */
     public function contractSummary(): array
     {
-        $contractIds = $this->tracks->map(fn (Track $track): ?int => $track->contract_id)->unique();
+        $contractIds = $this->tracks->map(fn (Track $track): ?int => $track->contract_id);
+        $contracts = $contractIds->filter()->unique()->count();
+        $without = $contractIds->count() - $contractIds->filter()->count();
+        $contract = $contracts === 1 && $without === 0 ? $this->tracks->first()?->contract : null;
 
-        if ($contractIds->filter()->isEmpty()) {
-            return ['contract' => null, 'mixed' => false];
-        }
-
-        if ($contractIds->count() > 1) {
-            return ['contract' => null, 'mixed' => true];
-        }
-
-        $contract = $this->tracks->first()?->contract;
-
-        return ['contract' => $contract === null ? null : ['id' => $contract->id, 'name' => $contract->name], 'mixed' => false];
+        return [
+            'contract' => $contract === null ? null : ['id' => $contract->id, 'name' => $contract->name],
+            'contracts' => $contracts,
+            'tracks_without_contract' => $without,
+        ];
     }
 }
