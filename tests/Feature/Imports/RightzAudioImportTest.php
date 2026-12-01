@@ -45,7 +45,8 @@ test('a rightz audio statement is recognised from its columns', function () {
 });
 
 test('a statement line becomes rights income dated at the end of its allocation period', function () {
-    $label = currentLabel(['currency' => 'EUR']);
+    // Without waiting for the invoice to be paid, so the statement keeps the paid date it was imported with.
+    $label = currentLabel(['currency' => 'EUR', 'hold_until_invoice_paid' => false]);
     $track = Track::factory()->create(['label_id' => $label->id, 'isrc' => 'ZZTST2600001']);
 
     $import = importRightz($label, rightzLine('1.50', 'Example Radio', allocation: '[2026-01-01,2026-07-01)'));

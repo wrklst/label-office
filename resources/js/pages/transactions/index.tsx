@@ -29,7 +29,7 @@ type Transaction = {
     id: number;
     type: 'income' | 'expense' | 'transfer';
     timestamp: string;
-    paid_timestamp: string;
+    paid_timestamp: string | null;
     total: string;
     converted_total: string | null;
     currency: string;
@@ -291,7 +291,9 @@ export default function Transactions({
                                         {date(transaction.timestamp)}
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap text-muted-foreground">
-                                        {date(transaction.paid_timestamp)}
+                                        {transaction.paid_timestamp
+                                            ? date(transaction.paid_timestamp)
+                                            : 'Not paid yet'}
                                     </TableCell>
                                     <TableCell>
                                         <Badge
@@ -462,7 +464,7 @@ export default function Transactions({
                                                 url={TransactionController.destroy.url(
                                                     transaction.id,
                                                 )}
-                                                title={`Delete ${transaction.type} of ${date(transaction.paid_timestamp)}?`}
+                                                title={`Delete ${transaction.type} of ${date(transaction.paid_timestamp ?? transaction.timestamp)}?`}
                                                 description="It is removed from every period and balance it counted in. Statements already generated keep their figures."
                                             />
                                         </div>

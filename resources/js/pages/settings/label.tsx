@@ -18,6 +18,7 @@ type Props = {
         accounts_mechanicals: boolean;
         accounts_ppd: boolean;
         accounts_reserves: boolean;
+        hold_until_invoice_paid: boolean;
     };
     royaltyTools: {
         mechanicals_usd_rate: string | null;
@@ -231,6 +232,21 @@ export default function LabelSettings({
                                     defaultChecked={settings.accounts_reserves}
                                 />
                             </div>
+                        </Panel>
+
+                        <Panel
+                            title="Payouts"
+                            description="When income from a distributor that pays only against your invoice becomes payable to your payees."
+                        >
+                            <CheckField
+                                withZero
+                                name="hold_until_invoice_paid"
+                                label="Pay out only what the distributor has paid (recommended)"
+                                hint="A Zebralution or Rightz Audio statement counts from the day its invoices are paid, in that day's period. Until then it is in no period, and none of it is payable. Off, it counts from the paid date it was imported with."
+                                defaultChecked={
+                                    settings.hold_until_invoice_paid
+                                }
+                            />
                         </Panel>
 
                         <div>

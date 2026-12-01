@@ -155,7 +155,57 @@ class DataImport extends Model
             'invoiced_amount' => $links()->selectRaw('COALESCE(SUM(data_import_invoice.amount), 0)'),
             'unpaid_invoices' => $links()->where('invoices.status', '!=', 'paid')->selectRaw('COUNT(*)'),
             'invoice_count' => $links()->selectRaw('COUNT(*)'),
+            'last_paid_on' => $links()->selectRaw('MAX(invoices.paid_on)'),
         ]);
+    }
+
+    /**
+     * Date the income of a label's statements paid against an invoice by
+     * the day their money came. With hold_until_invoice_paid, a statement
+     * counts from the day its last invoice was paid and has no paid date
+     * before, so it is in no period and none of it is paid out; without,
+     * it counts from the paid date it was imported with. Income dated up
+     * to the end of the last period with payouts stays: it was paid out.
+     */
+    public static function syncPaidDates(Label $label): void
+    {
+        $settledUntil = DB::table('payouts')->join('periods', 'periods.id', '=', 'payouts.period_id')
+            ->where('payouts.label_id', $label->id)->max('periods.ends_on');
+        $imports = self::query()->withoutGlobalScopes()->where('label_id', $label->id)
+            ->where('status', ImportStatus::Imported)->paidOnInvoice()->withInvoicing()->get();
+
+        foreach ($imports as $import) {
+            $transactions = DB::table('transactions')->where('data_import_id', $import->id);
+            $current = self::day($transactions->clone()->max('paid_timestamp'));
+
+            if ($current !== null && $settledUntil !== null && $current <= self::day($settledUntil)) {
+                continue;
+            }
+
+            // Kept on the import, so the date it was imported with comes back when the label stops holding.
+            if ($import->default_paid_timestamp === null && $current !== null) {
+                $import->update(['default_paid_timestamp' => $current]);
+            }
+
+            $paidOn = match (true) {
+                // A label made in this request has no value until it is read again: holding is the default.
+                $label->hold_until_invoice_paid === false => $import->default_paid_timestamp?->toDateString(),
+                $import->invoicing()['state'] === 'paid' => self::day($import->getAttribute('last_paid_on')),
+                default => null,
+            };
+
+            if ($paidOn !== $current) {
+                $transactions->update(['paid_timestamp' => $paidOn]);
+            }
+        }
+    }
+
+    /**
+     * A date column as Y-m-d, which SQLite stores with a time.
+     */
+    private static function day(mixed $value): ?string
+    {
+        return is_string($value) ? substr($value, 0, 10) : null;
     }
 
     /**

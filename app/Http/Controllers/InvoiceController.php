@@ -496,6 +496,7 @@ class InvoiceController extends Controller
 
     private function done(string $message): RedirectResponse
     {
+        DataImport::syncPaidDates($this->label(app(CurrentLabel::class)));
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 
         return back();

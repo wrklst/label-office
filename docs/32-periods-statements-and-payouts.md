@@ -20,7 +20,7 @@ The list shows **Period**, **From**, **To**, **Statements**, **Payouts** and **P
 
 Rules:
 
-- A transaction counts in the period its **paid date** falls in. See [Transactions](31-transactions.md) for why.
+- A transaction counts in the period its **paid date** falls in. See [Transactions](31-transactions.md) for why. A Zebralution or Rightz Audio statement has none until its invoice is paid, so it counts in no period before; see [Invoicing distributors](13-invoicing-distributors.md#when-a-statement-counts).
 - Periods may not overlap, because a transaction may only count in one period. They may follow one another without a gap, and a period may be a single day.
 - You can create earlier periods afterwards. Balances always carry forward by date, not by the order in which periods were created.
 

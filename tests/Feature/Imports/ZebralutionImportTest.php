@@ -23,7 +23,9 @@ test('a zebralution statement is imported with exact licensor amounts', function
 
     expect($first->total)->toBe('0.001201168000000')
         ->and($first->timestamp->toDateString())->toBe('2026-02-28')
-        ->and($first->paid_timestamp->toDateString())->toBe('2026-10-15')
+        // Zebralution pays only against an invoice: until one is paid, the statement is in no period.
+        ->and($first->paid_timestamp)->toBeNull()
+        ->and($import->default_paid_timestamp->toDateString())->toBe('2026-10-15')
         ->and($first->retailer)->toBe('Anghami')
         ->and($first->format)->toBe('Ad-Supported Audio Stream')
         ->and($first->usage_type)->toBe('Anghami Streaming Ad Supported')

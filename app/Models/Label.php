@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property bool $accounts_mechanicals
  * @property bool $accounts_ppd
  * @property bool $accounts_reserves
+ * @property bool $hold_until_invoice_paid A statement paid against an invoice counts only once its invoice is paid; see DataImport::syncPaidDates().
  * @property array<string, mixed>|null $importer_settings
  * @property array<string, mixed>|null $royalty_tool_settings
  * @property list<string>|null $airplay_markets
@@ -47,7 +48,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property CarbonImmutable|null $updated_at
  * @property-read Pivot&object{role: string, payee_id: int|null} $pivot Membership of the user when loaded through User::labels().
  */
-#[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial', 'lexware_key', 'lexware_account'])]
+#[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'hold_until_invoice_paid', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial', 'lexware_key', 'lexware_account'])]
 #[Hidden(['dataforseo_login', 'dataforseo_password', 'ai_key', 'lexware_key'])]
 class Label extends Model
 {
@@ -73,6 +74,7 @@ class Label extends Model
             'accounts_mechanicals' => 'boolean',
             'accounts_ppd' => 'boolean',
             'accounts_reserves' => 'boolean',
+            'hold_until_invoice_paid' => 'boolean',
             'importer_settings' => 'array',
             'royalty_tool_settings' => 'array',
             'airplay_markets' => 'array',

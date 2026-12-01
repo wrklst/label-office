@@ -56,6 +56,8 @@ Every transaction has two dates:
 
 **The paid date decides which period a transaction counts in.** A distributor reports January streams in a statement that is paid in March or later. You can only pay your artists from money you have received, so a period settles what was paid in it, not what was sold in it.
 
+A Zebralution or Rightz Audio statement is paid only once you have invoiced it. Its lines take the day its invoices are paid as their paid date, and until then they have none: the list shows **Not paid yet**, and they are in no period. See [Invoicing distributors](13-invoicing-distributors.md#when-a-statement-counts).
+
 Where each date is used:
 
 | Place                                                                 | Date used                                          |

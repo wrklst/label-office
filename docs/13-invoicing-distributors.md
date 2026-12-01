@@ -54,4 +54,12 @@ Choose the customer from those found under **In Lexware Office**, after choosing
 
 **Update from Lexware Office** reads the invoices that are drafts or open again: the number and date once finalized, whether they are paid and on which day the payment was booked. An invoice paid off by a credit note counts as paid; a voided one bills nothing.
 
-> **Good to know:** The paid date a statement was imported with decides the period its income counts in. The day its invoice was paid is shown on the invoice; this page does not change the statement's booked paid date.
+## When a statement counts
+
+Only money the distributor has paid is paid out. A statement counts from the day its invoices are paid, in the period that day lies in: once every invoice that bills it is paid, its lines take the day of the last payment as their paid date. Before that they have no paid date, so they are in no period, nothing of them is payable, and the statement's page says **Its income counts once its invoices are paid**. A statement split over two invoices counts once both are paid.
+
+For example, a 2026/Q1 statement imported with the paid date 25 April 2026 is invoiced in May. While the invoice is open, the statement is in no period. When **Update from Lexware Office** reads that it was paid on 3 December 2026, the statement counts in the period of 3 December, and its income is payable from then on.
+
+What was paid out stays: a statement whose paid date lies up to the end of the last period with a payout is left where it is, even before its invoice is paid.
+
+This is the setting **Pay out only what the distributor has paid** under **Settings → Label → Payouts**, on unless you turn it off (see [Label settings](41-label-settings.md#payouts)). Off, every statement counts from the paid date it was imported with, invoiced or not.

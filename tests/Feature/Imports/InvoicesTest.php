@@ -3,6 +3,8 @@
 use App\Models\DataImport;
 use App\Models\Invoice;
 use App\Models\Label;
+use App\Models\Payout;
+use App\Models\Period;
 use App\Models\Transaction;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -221,6 +223,28 @@ test('Update from Lexware Office reads the number of a finalized draft and the d
     expect($invoice->refresh())->number->toBe('RE-2026-31')->status->toBe('paid')
         ->and($invoice->issued_on->toDateString())->toBe('2026-11-03')
         ->and($invoice->paid_on->toDateString())->toBe('2026-11-24');
+});
+
+test('a statement counts from the day its invoice is paid and in no period before, unless the label turns that off', function () {
+    $paidOn = fn (DataImport $import): ?string => Transaction::query()->withoutGlobalScopes()->where('data_import_id', $import->id)->sole()->paid_timestamp?->toDateString();
+    // Paid out already: a payout on the period its paid date lies in, 2026 Q1.
+    Payout::factory()->create(['label_id' => $this->label->id, 'period_id' => Period::factory()->create(['label_id' => $this->label->id])->id]);
+    $paidOut = ($this->statement)(30, ['2025-10']);
+    $q1 = ($this->statement)(25.02, ['2026-01']);
+    Transaction::query()->withoutGlobalScopes()->where('data_import_id', $q1->id)->update(['paid_timestamp' => '2026-04-25']);
+
+    $this->actingAs($this->admin)->post(route('invoices.store'), ['statements' => [['id' => $q1->id, 'amount' => '25.02']]])->assertSessionHasNoErrors();
+
+    expect($paidOn($q1))->toBeNull()->and($paidOn($paidOut))->toBe('2026-01-15');
+    $this->get(route('data-imports.show', $q1))->assertInertia(fn (Assert $page) => $page->where('invoicing.counts_from', null));
+
+    $this->put(route('invoices.update', Invoice::query()->sole()), ['paid_on' => '2026-12-03'])->assertSessionHasNoErrors();
+
+    expect($paidOn($q1))->toBe('2026-12-03');
+
+    $this->put(route('label-settings.update'), ['name' => $this->label->name, 'currency' => 'EUR', 'hold_until_invoice_paid' => false])->assertSessionHasNoErrors();
+
+    expect($paidOn($q1))->toBe('2026-04-25')->and($paidOn($paidOut))->toBe('2026-01-15');
 });
 
 test('another label\'s invoice can neither be changed nor removed', function () {

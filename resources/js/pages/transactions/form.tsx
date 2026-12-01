@@ -15,7 +15,7 @@ type Transaction = {
     id: number;
     type: TransactionType;
     timestamp: string;
-    paid_timestamp: string;
+    paid_timestamp: string | null;
     total: string;
     currency: string;
     conversion_rate: string | null;

@@ -25,7 +25,7 @@ test('the label settings page shows the stored settings and territories', functi
             ->component('settings/label')
             ->where('settings', [
                 'name' => 'Example Records', 'currency' => 'EUR', 'contact_email' => 'office@example.com',
-                'accounts_mechanicals' => true, 'accounts_ppd' => false, 'accounts_reserves' => true,
+                'accounts_mechanicals' => true, 'accounts_ppd' => false, 'accounts_reserves' => true, 'hold_until_invoice_paid' => true,
             ])
             ->where('territories', [
                 ['id' => $first->id, 'name' => 'GSA', 'countries' => ['DE', 'AT', 'CH'], 'delete_block' => null],

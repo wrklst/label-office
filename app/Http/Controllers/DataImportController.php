@@ -239,6 +239,8 @@ class DataImportController extends Controller
             // For a statement the distributor pays only against an invoice: how far it is invoiced, and by which.
             'invoicing' => $billed === null ? null : [
                 ...$billed->invoicing(),
+                // The day its income counts from; null while it waits for its invoices to be paid.
+                'counts_from' => substr((string) $transactions->clone()->max('paid_timestamp'), 0, 10) ?: null,
                 'invoices' => $billed->invoices->map(fn (Invoice $invoice): array => [
                     ...$invoice->only(['id', 'number', 'recipient', 'status']),
                     'issued_on' => $invoice->issued_on?->toDateString(),

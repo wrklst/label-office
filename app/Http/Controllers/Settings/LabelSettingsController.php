@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\LabelLegalRequest;
 use App\Http\Requests\LabelSettingsRequest;
 use App\Http\Requests\TerritoryRequest;
+use App\Models\DataImport;
 use App\Models\Territory;
 use App\Models\Transaction;
 use App\Models\User;
@@ -27,7 +28,7 @@ class LabelSettingsController extends Controller
 
         return Inertia::render('settings/label', [
             'settings' => [
-                ...$label->only(['name', 'currency', 'contact_email', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves']),
+                ...$label->only(['name', 'currency', 'contact_email', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'hold_until_invoice_paid']),
             ],
             'royaltyTools' => [
                 'mechanicals_usd_rate' => $tools->usdRate === null ? null : MechanicalsTool::plain($tools->usdRate),
@@ -57,7 +58,7 @@ class LabelSettingsController extends Controller
         }
 
         $label->update([
-            ...$request->safe()->only(['name', 'currency', 'contact_email', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves']),
+            ...$request->safe()->only(['name', 'currency', 'contact_email', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'hold_until_invoice_paid']),
             // A form that does not send the tool settings leaves them alone.
             'royalty_tool_settings' => [
                 'usd_rate' => $request->has('mechanicals_usd_rate') ? $request->validated('mechanicals_usd_rate') : $tools->usdRate,
@@ -65,6 +66,10 @@ class LabelSettingsController extends Controller
                 'ignore_negative_quantities' => $request->boolean('ignore_negative_quantities', $tools->ignoreNegativeQuantities),
             ],
         ]);
+
+        if ($label->wasChanged('hold_until_invoice_paid')) {
+            DataImport::syncPaidDates($label);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Label settings saved.')]);
 

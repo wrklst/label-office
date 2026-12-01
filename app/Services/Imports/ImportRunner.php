@@ -61,6 +61,10 @@ class ImportRunner
                 $this->process($import, $label, fn (): iterable => $importer->rows($reader, $label, $import->options ?? []));
                 $this->settleDuplicates($import);
 
+                if ($import->invoicedService() !== null) {
+                    DataImport::syncPaidDates($label);
+                }
+
                 if ($importer instanceof RightzAudioImporter) {
                     RightzAudioImporter::recordAirplays($import);
                 }

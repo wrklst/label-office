@@ -63,6 +63,7 @@ type Props = {
         state: StatementState;
         invoiced: string;
         remaining: string;
+        counts_from: string | null;
         invoices: {
             id: number;
             number: string | null;
@@ -356,7 +357,11 @@ export default function ShowDataImport({
                     {invoicing && (
                         <Panel
                             title="Invoice"
-                            description="The distributor pays this statement only once you have invoiced it."
+                            description={`The distributor pays this statement only once you have invoiced it. ${
+                                invoicing.counts_from
+                                    ? `Its income counts from ${date(invoicing.counts_from)}.`
+                                    : 'Its income counts once its invoices are paid: until then it is in no period, and none of it is payable.'
+                            }`}
                             actions={
                                 <div className="flex items-center gap-2">
                                     <StatementInvoicing

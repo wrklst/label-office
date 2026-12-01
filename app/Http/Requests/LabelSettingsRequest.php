@@ -30,6 +30,7 @@ class LabelSettingsRequest extends LabelFormRequest
             'accounts_mechanicals' => ['boolean'],
             'accounts_ppd' => ['boolean'],
             'accounts_reserves' => ['boolean'],
+            'hold_until_invoice_paid' => ['boolean'],
             'mechanicals_usd_rate' => ['nullable', 'numeric', 'decimal:0,10', 'gt:0', 'max:999999'],
             'mechanicals_include_physical' => ['boolean'],
             'ignore_negative_quantities' => ['boolean'],

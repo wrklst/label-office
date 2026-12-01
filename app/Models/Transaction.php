@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $ledger_id
  * @property TransactionType $type
  * @property CarbonImmutable $timestamp
- * @property CarbonImmutable $paid_timestamp
+ * @property CarbonImmutable|null $paid_timestamp Null while its statement waits for the invoice to be paid; see DataImport::syncPaidDates().
  * @property string|float|int|null $quantity
  * @property string|float|int|null $price
  * @property numeric-string $total

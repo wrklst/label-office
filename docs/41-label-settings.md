@@ -1,6 +1,6 @@
 # Label settings
 
-What a label decides for itself about its name, images, accounting and territories is under **Settings → Label**, open to admins of the label. Nothing here needs access to the server. This page goes through the sections of that screen in the order the page has them: **Logo and signet**, **Details**, **Accounting features**, **Legal entity and signatories** and **Territories**. The services the label works with, their options and the logins of outside services are on their own page: **Settings → Connections**, see [Connections](42-connections.md).
+What a label decides for itself about its name, images, accounting and territories is under **Settings → Label**, open to admins of the label. Nothing here needs access to the server. This page goes through the sections of that screen in the order the page has them: **Logo and signet**, **Details**, **Accounting features**, **Payouts**, **Legal entity and signatories** and **Territories**. The services the label works with, their options and the logins of outside services are on their own page: **Settings → Connections**, see [Connections](42-connections.md).
 
 ## Logo and signet
 
@@ -34,6 +34,10 @@ Three optional tools. Each one adds an entry under **Accounting** in the sidebar
 **Ignore negative units** is shown once Mechanicals or PPD is ticked and applies to both: by default returns reduce the units they are calculated on.
 
 The tools are explained in [Mechanicals, PPD and reserves](34-mechanicals-ppd-and-reserves.md).
+
+## Payouts
+
+**Pay out only what the distributor has paid (recommended)** is on for every label unless you turn it off. Zebralution and Rightz Audio pay a statement only against your invoice; with this on, such a statement counts from the day its invoices are paid, in that day's period, and until then it is in no period and none of it is payable. Off, it counts from the paid date it was imported with, whether the money has come or not. Saving a change dates every such statement anew, except those already paid out. See [Invoicing distributors](13-invoicing-distributors.md#when-a-statement-counts).
 
 ## Legal entity and signatories
 
