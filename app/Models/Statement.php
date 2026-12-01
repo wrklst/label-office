@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -43,6 +44,24 @@ class Statement extends Model
             'balance' => 'decimal:15',
             'payable' => 'decimal:15',
         ];
+    }
+
+    /**
+     * Show the statement to its payee. They see one statement per period,
+     * so publishing a revision retires the ones before it.
+     */
+    public function publish(): void
+    {
+        DB::transaction(function (): void {
+            $this->update(['published_at' => now()]);
+
+            self::query()
+                ->where('period_id', $this->period_id)
+                ->where('payee_id', $this->payee_id)
+                ->whereKeyNot($this->id)
+                ->where('archived', false)
+                ->update(['archived' => true]);
+        });
     }
 
     /**

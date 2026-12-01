@@ -9,6 +9,7 @@ use App\Models\Release;
 use App\Models\Transaction;
 use App\Services\Reports\IncomeReport;
 use App\Services\Royalties\MoneyFlow;
+use App\Services\Royalties\PeriodSchedule;
 use App\Support\DateRange;
 use App\Support\Decimal;
 use Carbon\CarbonImmutable;
@@ -51,6 +52,7 @@ class DashboardController extends Controller
                 'releases_without_contract' => Release::query()->withoutContract()->count(),
                 'unconverted' => Transaction::query()->whereNull('converted_total')->count(),
                 'imports' => DataImport::query()->where('needs_cleanup', true)->count(),
+                'periods_due' => count(PeriodSchedule::plan()['due']),
                 'uninvoiced' => DataImport::query()->paidOnInvoice()->withInvoicing()->get()
                     ->filter(fn (DataImport $import): bool => (float) $import->total >= 0.005 && in_array($import->invoicing()['state'], ['not_invoiced', 'partly'], true))->count(),
             ],

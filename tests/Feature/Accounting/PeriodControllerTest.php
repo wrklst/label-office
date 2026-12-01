@@ -69,14 +69,14 @@ test('the last full quarter is suggested when the label has no period', function
 
     $this->actingAs(labelAdmin($label))
         ->get(route('periods.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('suggestion', $suggestion));
+        ->assertInertia(fn (Assert $page) => $page->where('plan.rhythm', 'quarter')->where('plan.next.quarter', $suggestion)->where('plan.due', []));
 })->with([
     'in the middle of a quarter' => ['2026-11-18 12:00:00', ['name' => '2026 Q3', 'starts_on' => '2026-07-01', 'ends_on' => '2026-09-30']],
     'on the first day of a year' => ['2026-01-01 00:30:00', ['name' => '2025 Q4', 'starts_on' => '2025-10-01', 'ends_on' => '2025-12-31']],
     'on the last day of a short month' => ['2026-06-30 23:00:00', ['name' => '2026 Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31']],
 ]);
 
-test('the quarter after the latest period is suggested', function (array $latest, array $suggestion) {
+test('the period after the latest one is suggested in the rhythm of the latest', function (array $latest, string $rhythm, array $suggestion) {
     $label = Label::factory()->create();
     Period::factory()->create(['label_id' => $label->id, 'name' => 'Earlier', 'starts_on' => '2025-01-01', 'ends_on' => '2025-03-31']);
     Period::factory()->create(['label_id' => $label->id, 'name' => 'Latest', ...$latest]);
@@ -84,11 +84,101 @@ test('the quarter after the latest period is suggested', function (array $latest
 
     $this->actingAs(labelAdmin($label))
         ->get(route('periods.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('suggestion', $suggestion));
+        ->assertInertia(fn (Assert $page) => $page->where('plan.rhythm', $rhythm)->where("plan.next.{$rhythm}", $suggestion));
 })->with([
-    'after a quarter' => [['starts_on' => '2026-01-01', 'ends_on' => '2026-03-31'], ['name' => '2026 Q2', 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30']],
-    'after a whole year' => [['starts_on' => '2026-01-01', 'ends_on' => '2026-12-31'], ['name' => '2027 Q1', 'starts_on' => '2027-01-01', 'ends_on' => '2027-03-31']],
+    'a quarter after a quarter' => [['starts_on' => '2026-01-01', 'ends_on' => '2026-03-31'], 'quarter', ['name' => '2026 Q2', 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30']],
+    'a year after a whole year' => [['starts_on' => '2026-01-01', 'ends_on' => '2026-12-31'], 'year', ['name' => '2027', 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31']],
+    'a half year after a half year' => [['starts_on' => '2026-01-01', 'ends_on' => '2026-06-30'], 'half', ['name' => '2026 H2', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31']],
+    'a month after a month' => [['starts_on' => '2026-11-01', 'ends_on' => '2026-11-30'], 'month', ['name' => '2026-12', 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-31']],
+    'the rhythm of the period before after dates of no rhythm' => [['starts_on' => '2026-01-01', 'ends_on' => '2026-02-10'], 'quarter', ['name' => '2026 Q1', 'starts_on' => '2026-02-11', 'ends_on' => '2026-03-31']],
 ]);
+
+test('the periods that have ended since the latest one are due, named the way the latest is', function (string $today, array $latest, array $due) {
+    $label = Label::factory()->create();
+    Period::factory()->create(['label_id' => $label->id, ...$latest]);
+    Period::factory()->create(['label_id' => Label::factory(), 'name' => 'Foreign', 'starts_on' => '2030-01-01', 'ends_on' => '2030-12-31']);
+    $this->travelTo($today);
+
+    $this->actingAs(labelAdmin($label))
+        ->get(route('periods.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('plan.due', $due));
+})->with([
+    'quarters without a space, over the turn of a year' => ['2026-07-01 08:00:00', ['name' => '2025Q3', 'starts_on' => '2025-07-01', 'ends_on' => '2025-09-30'], [
+        ['name' => '2025Q4', 'starts_on' => '2025-10-01', 'ends_on' => '2025-12-31'],
+        ['name' => '2026Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31'],
+        ['name' => '2026Q2', 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30'],
+    ]],
+    'nothing on the last day of the next quarter' => ['2025-12-31 23:00:00', ['name' => '2025Q3', 'starts_on' => '2025-07-01', 'ends_on' => '2025-09-30'], []],
+    'half years with the half in front' => ['2027-02-01 08:00:00', ['name' => 'H1/2026', 'starts_on' => '2026-01-01', 'ends_on' => '2026-06-30'], [
+        ['name' => 'H2/2026', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31'],
+    ]],
+    'years with a prefix' => ['2027-03-01 08:00:00', ['name' => 'FY 2025', 'starts_on' => '2025-01-01', 'ends_on' => '2025-12-31'], [
+        ['name' => 'FY 2026', 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-31'],
+    ]],
+    'months whose number is also in the year' => ['2013-02-15 08:00:00', ['name' => '12/2012', 'starts_on' => '2012-12-01', 'ends_on' => '2012-12-31'], [
+        ['name' => '01/2013', 'starts_on' => '2013-01-01', 'ends_on' => '2013-01-31'],
+    ]],
+    'a name of its own falls back to the year and quarter' => ['2026-07-01 08:00:00', ['name' => 'Spring', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31'], [
+        ['name' => '2026 Q2', 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30'],
+    ]],
+    'a month written out keeps no number to count on' => ['2013-02-15 08:00:00', ['name' => '2012 Dec', 'starts_on' => '2012-12-01', 'ends_on' => '2012-12-31'], [
+        ['name' => '2013-01', 'starts_on' => '2013-01-01', 'ends_on' => '2013-01-31'],
+    ]],
+]);
+
+test('the periods due are created in one go', function () {
+    $label = Label::factory()->create();
+    Period::factory()->create(['label_id' => $label->id, 'name' => '2025Q3', 'starts_on' => '2025-07-01', 'ends_on' => '2025-09-30']);
+    $this->travelTo('2026-05-10 08:00:00');
+
+    $this->actingAs(labelAdmin($label))
+        ->post(route('periods.due'))
+        ->assertRedirect(route('periods.index'))
+        ->assertInertiaFlash('toast.message', '2 periods created.');
+
+    $this->assertDatabaseCount('periods', 3);
+    $this->assertDatabaseHas('periods', ['label_id' => $label->id, 'name' => '2025Q4', 'starts_on' => '2025-10-01', 'ends_on' => '2025-12-31']);
+    $this->assertDatabaseHas('periods', ['label_id' => $label->id, 'name' => '2026Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31']);
+});
+
+test('a single period due opens once it is created, and nothing is created when none is due', function () {
+    $label = Label::factory()->create();
+    Period::factory()->create(['label_id' => $label->id, 'name' => '2025Q3', 'starts_on' => '2025-07-01', 'ends_on' => '2025-09-30']);
+    $this->travelTo('2026-01-10 08:00:00');
+    $this->actingAs(labelAdmin($label));
+
+    $response = $this->post(route('periods.due'));
+
+    $created = Period::query()->withoutGlobalScopes()->where('name', '2025Q4')->sole();
+    $response->assertRedirect(route('periods.show', $created))->assertInertiaFlash('toast.message', '1 period created.');
+
+    $this->post(route('periods.due'))->assertRedirect(route('periods.index'))->assertInertiaFlash('toast.message', '0 periods created.');
+    $this->assertDatabaseCount('periods', 2);
+});
+
+test('all drafts of a period are published at once', function () {
+    $label = Label::factory()->create();
+    $period = Period::factory()->create(['label_id' => $label->id]);
+    [$first, $second, $third] = Payee::factory()->count(3)->create(['label_id' => $label->id]);
+    $draft = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $period->id, 'payee_id' => $first->id]);
+    $published = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $period->id, 'payee_id' => $second->id, 'published_at' => '2026-04-05 10:00:00']);
+    $revision = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $period->id, 'payee_id' => $second->id, 'revision_of_id' => $published->id]);
+    $archived = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $period->id, 'payee_id' => $third->id, 'archived' => true]);
+    $elsewhere = Statement::factory()->create(['label_id' => $label->id, 'period_id' => Period::factory()->create(['label_id' => $label->id, 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30']), 'payee_id' => $first->id]);
+    $this->travelTo('2026-04-20 09:00:00');
+
+    $this->actingAs(labelAdmin($label))
+        ->from(route('periods.show', $period))
+        ->post(route('periods.publish', $period))
+        ->assertRedirect(route('periods.show', $period))
+        ->assertInertiaFlash('toast.message', '2 statements published to their payees.');
+
+    $this->assertDatabaseHas('statements', ['id' => $draft->id, 'published_at' => '2026-04-20 09:00:00', 'archived' => false]);
+    $this->assertDatabaseHas('statements', ['id' => $revision->id, 'published_at' => '2026-04-20 09:00:00', 'archived' => false]);
+    $this->assertDatabaseHas('statements', ['id' => $published->id, 'archived' => true]);
+    $this->assertDatabaseHas('statements', ['id' => $archived->id, 'published_at' => null]);
+    $this->assertDatabaseHas('statements', ['id' => $elsewhere->id, 'published_at' => null]);
+});
 
 test('a period can be created', function () {
     $label = Label::factory()->create();
@@ -253,6 +343,7 @@ test('a period of another label cannot be opened, changed or deleted', function 
     $this->actingAs($admin)->get(route('periods.payee', [$foreign->id, $payee->id]))->assertNotFound();
     $this->actingAs($admin)->put(route('periods.update', $foreign->id), ['name' => 'Hijacked', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31'])->assertNotFound();
     $this->actingAs($admin)->post(route('periods.statements', $foreign->id))->assertNotFound();
+    $this->actingAs($admin)->post(route('periods.publish', $foreign->id))->assertNotFound();
     $this->actingAs($admin)->delete(route('periods.destroy', $foreign->id))->assertNotFound();
 
     $this->assertDatabaseHas('periods', ['id' => $foreign->id, 'name' => 'Theirs']);
@@ -392,7 +483,7 @@ test('the next period is suggested without overlapping the latest one', function
     $this->travelTo($today);
 
     $this->actingAs(labelAdmin($label))->get(route('periods.index'))
-        ->assertInertia(fn (Assert $page) => $page->where('suggestion', $expected));
+        ->assertInertia(fn (Assert $page) => $page->where('plan.next.quarter', $expected));
 })->with([
     'the last full quarter on the last day of a year' => ['2026-12-31', null, ['name' => '2026 Q3', 'starts_on' => '2026-07-01', 'ends_on' => '2026-09-30']],
     'the rest of the quarter after a period ending mid-quarter' => ['2026-08-01', ['2026-04-01', '2026-05-15'], ['name' => '2026 Q2', 'starts_on' => '2026-05-16', 'ends_on' => '2026-06-30']],
@@ -410,19 +501,23 @@ test('a period with a published statement cannot be deleted', function () {
     $this->assertDatabaseCount('statements', 1);
 });
 
-test('a payee cannot create periods or generate statements', function () {
+test('a payee cannot create periods or generate or publish statements', function () {
     $label = Label::factory()->create();
     $period = Period::factory()->create(['label_id' => $label->id]);
+    Statement::factory()->create(['label_id' => $label->id, 'period_id' => $period->id]);
     $payee = payeeEarningHalf($label, 'Example Artist', '100');
     $user = User::factory()->create(['current_label_id' => $label->id]);
     $label->users()->attach($user, ['role' => LabelRole::Payee->value, 'payee_id' => $payee->id]);
 
     $this->actingAs($user)->post(route('periods.store'), ['name' => 'Sneaky', 'starts_on' => '2027-01-01', 'ends_on' => '2027-03-31'])->assertForbidden();
     $this->actingAs($user)->post(route('periods.statements', $period))->assertForbidden();
+    $this->actingAs($user)->post(route('periods.due'))->assertForbidden();
+    $this->actingAs($user)->post(route('periods.publish', $period))->assertForbidden();
     $this->actingAs($user)->get(route('periods.payee', [$period, $payee]))->assertRedirect(route('portal.index'));
 
-    $this->assertDatabaseMissing('periods', ['name' => 'Sneaky']);
-    $this->assertDatabaseCount('statements', 0);
+    $this->assertDatabaseCount('periods', 1);
+    $this->assertDatabaseCount('statements', 1);
+    $this->assertDatabaseHas('statements', ['published_at' => null]);
 });
 
 test('a period with payouts can be renamed but keeps its dates', function () {

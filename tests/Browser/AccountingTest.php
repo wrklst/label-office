@@ -84,6 +84,46 @@ test('a period is settled from statement to payout in the browser', function () 
     $this->assertDatabaseHas('payouts', ['payee_id' => $scenario['payee']->id, 'memo' => 'Bank transfer']);
 });
 
+test('a period that has ended is created with one button and the next one is proposed in the chosen rhythm', function () {
+    $scenario = royaltyScenario();
+    $this->actingAs($scenario['admin']);
+    $this->travelTo('2026-08-10 09:00:00');
+
+    $page = visit('/periods')
+        ->assertSee('2026 Q2 has ended and has no period yet')
+        ->press('Create 2026 Q2')
+        ->assertSee('1 period created.')
+        ->assertSee('No transactions were paid in this period.');
+
+    $page->navigate('/periods')
+        ->assertDontSee('has no period yet')
+        ->click('New period')
+        ->assertValue('name', '2026 Q3')
+        ->select('#rhythm', 'half')
+        ->assertValue('name', '2026 H2')
+        ->assertValue('starts_on', '2026-07-01')
+        ->assertValue('ends_on', '2026-12-31')
+        ->assertNoJavaScriptErrors();
+
+    $this->assertDatabaseHas('periods', ['name' => '2026 Q2', 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30']);
+});
+
+test('the drafts of a period are published with one button', function () {
+    $scenario = royaltyScenario();
+    $this->actingAs($scenario['admin']);
+
+    visit("/periods/{$scenario['period']->id}")
+        ->press('Generate all statements')
+        ->assertSee('1 of 1 payees have a statement, 1 draft not published yet')
+        ->press('Publish 1 draft')
+        ->assertSee('1 statement published to its payee.')
+        ->assertSeeIn('[data-slot="table-body"]', 'Published')
+        ->assertDontSee('Publish 1 draft')
+        ->assertNoJavaScriptErrors();
+
+    expect(Statement::query()->withoutGlobalScopes()->sole()->published_at)->not->toBeNull();
+});
+
 test('a payout above the payable amount is refused in the dialog', function () {
     $scenario = royaltyScenario();
     $this->actingAs($scenario['admin']);

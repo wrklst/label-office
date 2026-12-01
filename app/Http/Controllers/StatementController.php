@@ -11,7 +11,6 @@ use App\Support\Sorting;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -74,19 +73,7 @@ class StatementController extends Controller
     {
         abort_if($statement->archived, 422, 'An archived revision cannot be published.');
 
-        DB::transaction(function () use ($statement): void {
-            $statement->update(['published_at' => $statement->published_at ? null : now()]);
-
-            // The payee sees one statement per period: publishing a revision retires the ones before it.
-            if ($statement->published_at !== null) {
-                Statement::query()
-                    ->where('period_id', $statement->period_id)
-                    ->where('payee_id', $statement->payee_id)
-                    ->whereKeyNot($statement->id)
-                    ->where('archived', false)
-                    ->update(['archived' => true]);
-            }
-        });
+        $statement->published_at ? $statement->update(['published_at' => null]) : $statement->publish();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $statement->published_at ? __('Statement published to the payee.') : __('Statement unpublished.')]);
 

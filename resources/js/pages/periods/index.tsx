@@ -1,10 +1,11 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
+import { useState } from 'react';
 import PeriodController from '@/actions/App/Http/Controllers/PeriodController';
 import { Amount } from '@/components/amount';
-import { Field } from '@/components/field';
+import { Field, SelectInput } from '@/components/field';
 import { FormDialog } from '@/components/form-dialog';
-import { EmptyState, Page, Panel } from '@/components/page';
+import { EmptyState, Notice, Page, Panel } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { SortableHead } from '@/components/sortable-head';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,62 @@ type Period = {
     statements_count: number;
     paid: string;
 };
+
+type Proposal = { name: string; starts_on: string; ends_on: string };
+
+const RHYTHMS = {
+    month: 'Monthly',
+    quarter: 'Quarterly',
+    half: 'Half-yearly',
+    year: 'Yearly',
+};
+
+type Plan = {
+    rhythm: keyof typeof RHYTHMS;
+    next: Record<keyof typeof RHYTHMS, Proposal>;
+    due: Proposal[];
+};
+
+/**
+ * The fields of a new period, filled in for the rhythm the label settles
+ * in. Choosing another rhythm fills them in again.
+ */
+function NewPeriodFields({
+    plan,
+    errors,
+}: {
+    plan: Plan;
+    errors: Record<string, string>;
+}) {
+    const [rhythm, setRhythm] = useState(plan.rhythm);
+
+    return (
+        <>
+            <Field
+                label="Rhythm"
+                htmlFor="rhythm"
+                hint="Fills in the name and dates. The periods after this one are proposed in the same rhythm and named the same way."
+            >
+                <SelectInput
+                    id="rhythm"
+                    value={rhythm}
+                    onChange={(event) =>
+                        setRhythm(event.target.value as Plan['rhythm'])
+                    }
+                    options={Object.entries(RHYTHMS).map(([id, name]) => ({
+                        id,
+                        name,
+                    }))}
+                />
+            </Field>
+            <PeriodFields
+                key={rhythm}
+                period={plan.next[rhythm]}
+                errors={errors}
+            />
+        </>
+    );
+}
 
 export function PeriodFields({
     period,
@@ -91,11 +148,11 @@ export function PeriodFields({
 export default function Periods({
     periods,
     filters,
-    suggestion,
+    plan,
 }: {
     periods: Paginated<Period>;
     filters: { sort: string | null; direction: SortDirection | null };
-    suggestion: { name: string; starts_on: string; ends_on: string };
+    plan: Plan;
 }) {
     const { apply } = useFilters(index.url(), filters);
     const sorter = serverSorter(filters, apply);
@@ -111,7 +168,7 @@ export default function Periods({
                 </Button>
             }
         >
-            {(errors) => <PeriodFields period={suggestion} errors={errors} />}
+            {(errors) => <NewPeriodFields plan={plan} errors={errors} />}
         </FormDialog>
     );
 
@@ -124,89 +181,121 @@ export default function Periods({
             {periods.total === 0 ? (
                 <EmptyState
                     title="No periods yet"
-                    description={`Start with ${suggestion.name}. You can create earlier periods afterwards; balances always carry forward by date.`}
+                    description={`Start with ${plan.next[plan.rhythm].name}. You can create earlier periods afterwards; balances always carry forward by date.`}
                     action={newPeriod}
                 />
             ) : (
-                <Panel flush>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <SortableHead column="name" sorter={sorter}>
-                                    Period
-                                </SortableHead>
-                                <SortableHead
-                                    column="starts_on"
-                                    sorter={sorter}
-                                    first="desc"
+                <>
+                    {plan.due.length > 0 && (
+                        <Notice
+                            title={
+                                plan.due.length === 1
+                                    ? `${plan.due[0].name} has ended and has no period yet`
+                                    : `${count(plan.due.length)} periods have ended and are not created yet`
+                            }
+                            action={
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        router.post(PeriodController.due.url())
+                                    }
                                 >
-                                    From
-                                </SortableHead>
-                                <SortableHead
-                                    column="ends_on"
-                                    sorter={sorter}
-                                    first="desc"
-                                >
-                                    To
-                                </SortableHead>
-                                <SortableHead
-                                    column="statements_count"
-                                    sorter={sorter}
-                                    first="desc"
-                                    className="text-right"
-                                >
-                                    Statements
-                                </SortableHead>
-                                <SortableHead
-                                    column="payouts_count"
-                                    sorter={sorter}
-                                    first="desc"
-                                    className="text-right"
-                                >
-                                    Payouts
-                                </SortableHead>
-                                <SortableHead
-                                    column="paid"
-                                    sorter={sorter}
-                                    first="desc"
-                                    className="text-right"
-                                >
-                                    Paid out
-                                </SortableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {periods.data.map((period) => (
-                                <TableRow key={period.id}>
-                                    <TableCell>
-                                        <Link
-                                            href={show(period.id)}
-                                            className="font-medium underline decoration-muted-foreground/40 underline-offset-4"
-                                        >
-                                            {period.name}
-                                        </Link>
-                                    </TableCell>
-                                    <TableCell>
-                                        {date(period.starts_on)}
-                                    </TableCell>
-                                    <TableCell>
-                                        {date(period.ends_on)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {count(period.statements_count)}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {count(period.payouts_count)}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <Amount value={period.paid} />
-                                    </TableCell>
+                                    <Plus />
+                                    {plan.due.length === 1
+                                        ? `Create ${plan.due[0].name}`
+                                        : `Create ${count(plan.due.length)} periods`}
+                                </Button>
+                            }
+                        >
+                            <p>
+                                {plan.due.map((due) => due.name).join(', ')}:{' '}
+                                {date(plan.due[0].starts_on)} –{' '}
+                                {date(plan.due[plan.due.length - 1].ends_on)},
+                                following your latest period without a gap and
+                                named the same way.
+                            </p>
+                        </Notice>
+                    )}
+                    <Panel flush>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <SortableHead column="name" sorter={sorter}>
+                                        Period
+                                    </SortableHead>
+                                    <SortableHead
+                                        column="starts_on"
+                                        sorter={sorter}
+                                        first="desc"
+                                    >
+                                        From
+                                    </SortableHead>
+                                    <SortableHead
+                                        column="ends_on"
+                                        sorter={sorter}
+                                        first="desc"
+                                    >
+                                        To
+                                    </SortableHead>
+                                    <SortableHead
+                                        column="statements_count"
+                                        sorter={sorter}
+                                        first="desc"
+                                        className="text-right"
+                                    >
+                                        Statements
+                                    </SortableHead>
+                                    <SortableHead
+                                        column="payouts_count"
+                                        sorter={sorter}
+                                        first="desc"
+                                        className="text-right"
+                                    >
+                                        Payouts
+                                    </SortableHead>
+                                    <SortableHead
+                                        column="paid"
+                                        sorter={sorter}
+                                        first="desc"
+                                        className="text-right"
+                                    >
+                                        Paid out
+                                    </SortableHead>
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                    <Pagination page={periods} noun="periods" />
-                </Panel>
+                            </TableHeader>
+                            <TableBody>
+                                {periods.data.map((period) => (
+                                    <TableRow key={period.id}>
+                                        <TableCell>
+                                            <Link
+                                                href={show(period.id)}
+                                                className="font-medium underline decoration-muted-foreground/40 underline-offset-4"
+                                            >
+                                                {period.name}
+                                            </Link>
+                                        </TableCell>
+                                        <TableCell>
+                                            {date(period.starts_on)}
+                                        </TableCell>
+                                        <TableCell>
+                                            {date(period.ends_on)}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {count(period.statements_count)}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {count(period.payouts_count)}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <Amount value={period.paid} />
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                        <Pagination page={periods} noun="periods" />
+                    </Panel>
+                </>
             )}
         </Page>
     );

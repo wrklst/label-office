@@ -5,16 +5,34 @@ An accounting period is the time span you settle with your payees, usually a qua
 ## The routine
 
 1. Import the statements that were paid in the period and enter expenses and advances. See [Importing statements](10-importing-statements.md) and [Transactions](31-transactions.md).
-2. Create the period under **Accounting → Periods**.
+2. Create the period under **Accounting → Periods**. Once a period has ended, the page and the dashboard say so and one button creates it.
 3. Work through **1. Check the data** on the period page until nothing is listed.
-4. Generate the statements, read them, publish them.
+4. Choose **Generate all statements**, read the drafts, then choose **Publish … drafts**.
 5. Pay your payees and record each payment as a payout.
 
 ## Creating a period
 
 1. Open **Accounting → Periods** and choose **New period**.
-2. Enter a **Name** and the dates **From** and **To**. The form suggests the quarter after your latest period, or the last full quarter if you have none.
+2. The form is filled in: **Rhythm**, **Name** and the dates **From** and **To**. It proposes the period that follows your latest one, in the rhythm of your latest periods and named the way they are. If you have none, it proposes the last full quarter. Choose another **Rhythm** (**Monthly**, **Quarterly**, **Half-yearly**, **Yearly**) to have name and dates filled in for it. You can still change all three by hand.
 3. Choose **Create period**.
+
+### Rhythm and names
+
+How often you settle and how you name your periods is not a setting. Both are read off the periods you have:
+
+- The **rhythm** is that of your newest period that covers exactly one calendar month, quarter, half year or year. A period with other dates in between does not change it. Without such a period it is quarterly.
+- The **name** repeats the name of your newest period of that rhythm with the year and the quarter, half or month counted on: after "2025Q3" comes "2025Q4", after "H2/2026" comes "H1/2027", after "FY 2025" comes "FY 2026", after "12/2025" comes "01/2026". The name needs the year in four digits and the quarter as "Q1" to "Q4", the half as "H1" or "H2" or the month in two digits. A name without them is followed by "2026 Q3", "2026 H2", "2026-07" or "2026".
+- To change the rhythm or the naming, create one period the new way. The ones after it follow.
+- A new period always starts the day after your latest one ends, so no gap opens. If the latest one ended in the middle of a quarter, the next one runs to the end of that quarter.
+
+### Periods due
+
+When one or more periods of your rhythm have ended since your latest period, **Accounting → Periods** shows a notice with their names and the dates they cover, and the dashboard lists "N periods ended and not created yet" under **Needs attention before the next statements**.
+
+- **Create {name}**, or **Create N periods** when several are due, creates them all at once, dated and named as described above. A single one opens right away.
+- A period is due from the day after it ended. The running period is never due; create it with **New period** if you want it early.
+- At most 24 periods are created at a time. If more are due, the notice shows the next ones afterwards.
+- Without any period nothing is due: the first one is yours to choose, with its rhythm.
 
 The list shows **Period**, **From**, **To**, **Statements**, **Payouts** and **Paid out**, every column sortable, 50 periods to a page.
 
@@ -121,7 +139,7 @@ A statement is a frozen copy of a payee's figures for a period. Later imports, e
 - **Generate all statements** on the period page creates one for every payee who has earnings, transfers, payouts or a balance up to this period. Payees with nothing at all get none.
 - The icon in a payee's row, or **Generate statement** on their breakdown, creates one for that payee only. The breakdown also has **Back to period** and **Payee**.
 
-A new statement is a **Draft**: only admins can see it.
+A new statement is a **Draft**: only admins can see it. The panel **2. Statements and payouts** says how many payees have a statement and how many of these are drafts not published yet.
 
 ### Revisions
 
@@ -138,7 +156,7 @@ The button **My statements** above the list opens what payees see, see [My state
 
 ## Publishing and downloading
 
-Open a statement and choose **Publish to payee**. From then on the payee sees it under **My statements**, in the section of your label (a payee of several labels reads them all on that page, each label in its own currency, without switching labels), see [Team, roles and sign-in](40-team-roles-and-sign-in.md). **Unpublish** takes it back.
+**Publish … drafts** on the period page, next to **Regenerate all statements**, publishes every draft of the period at once. It appears as soon as the period has a draft. To publish a single one, open the statement and choose **Publish to payee**. From then on the payee sees it under **My statements**, in the section of your label (a payee of several labels reads them all on that page, each label in its own currency, without switching labels), see [Team, roles and sign-in](40-team-roles-and-sign-in.md). **Unpublish** on the statement takes it back, one statement at a time. Publishing a revision, alone or with the others, archives the statement it replaces.
 
 Publishing sends no email. Tell your payees yourself.
 

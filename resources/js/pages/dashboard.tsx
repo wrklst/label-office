@@ -16,6 +16,7 @@ import {
 } from '@/routes/data-imports';
 import { index as invoices } from '@/routes/invoices';
 import { index as items } from '@/routes/items';
+import { index as periods } from '@/routes/periods';
 import { index as transactions } from '@/routes/transactions';
 import { count, plural } from '@/lib/format';
 
@@ -30,6 +31,7 @@ type Props = {
         releases_without_contract: number;
         unconverted: number;
         imports: number;
+        periods_due: number;
         uninvoiced: number;
     };
     hasData: boolean;
@@ -60,6 +62,10 @@ export default function Dashboard({
         attention.imports > 0 && {
             text: `${plural(attention.imports, 'import')} flagged for cleanup`,
             href: imports(),
+        },
+        attention.periods_due > 0 && {
+            text: `${plural(attention.periods_due, 'period')} ended and not created yet`,
+            href: periods(),
         },
         attention.uninvoiced > 0 && {
             text: `${plural(attention.uninvoiced, 'statement')} not invoiced yet`,

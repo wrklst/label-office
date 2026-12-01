@@ -1,7 +1,7 @@
 import { MoneyFlow } from '@/components/money-flow';
 import type { Flow } from '@/components/money-flow';
 import { Link, router, setLayoutProps } from '@inertiajs/react';
-import { Banknote, FileText, Pencil } from 'lucide-react';
+import { Banknote, FileText, Pencil, Send } from 'lucide-react';
 import PeriodController from '@/actions/App/Http/Controllers/PeriodController';
 import { Amount } from '@/components/amount';
 import { IncomeReport } from '@/components/income-report';
@@ -113,6 +113,9 @@ export default function ShowPeriod({
     const issues =
         audit.unassigned + audit.missing_contract + audit.unconverted;
     const withStatement = payees.filter((row) => row.statement).length;
+    const drafts = payees.filter(
+        (row) => row.statement && !row.statement.published,
+    ).length;
 
     setLayoutProps({
         breadcrumbs: [
@@ -374,26 +377,48 @@ export default function ShowPeriod({
                 description={
                     payees.length === 0
                         ? undefined
-                        : `${withStatement} of ${payees.length} payees have a statement. Figures below are live; a statement freezes them.`
+                        : `${withStatement} of ${payees.length} payees have a statement${drafts > 0 ? `, ${plural(drafts, 'draft')} not published yet` : ''}. Figures below are live; a statement freezes them.`
                 }
                 flush
                 actions={
                     payees.length > 0 && (
-                        <Button
-                            size="sm"
-                            onClick={() =>
-                                router.post(
-                                    PeriodController.statements.url(period.id),
-                                    {},
-                                    { preserveScroll: true },
-                                )
-                            }
-                        >
-                            <FileText />
-                            {withStatement > 0
-                                ? 'Regenerate all statements'
-                                : 'Generate all statements'}
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                size="sm"
+                                variant={drafts > 0 ? 'outline' : 'default'}
+                                onClick={() =>
+                                    router.post(
+                                        PeriodController.statements.url(
+                                            period.id,
+                                        ),
+                                        {},
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                <FileText />
+                                {withStatement > 0
+                                    ? 'Regenerate all statements'
+                                    : 'Generate all statements'}
+                            </Button>
+                            {drafts > 0 && (
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        router.post(
+                                            PeriodController.publish.url(
+                                                period.id,
+                                            ),
+                                            {},
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    <Send />
+                                    Publish {plural(drafts, 'draft')}
+                                </Button>
+                            )}
+                        </div>
                     )
                 }
             >

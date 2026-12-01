@@ -147,9 +147,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('play-counts', [PlayCountController::class, 'index'])->name('play-counts.index');
             Route::delete('play-counts/{batch}', [PlayCountController::class, 'destroy'])->name('play-counts.destroy');
 
+            Route::post('periods/due', [PeriodController::class, 'due'])->name('periods.due');
             Route::resource('periods', PeriodController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
             Route::get('periods/{period}/payees/{payee}', [PeriodController::class, 'payee'])->name('periods.payee');
             Route::post('periods/{period}/statements', [PeriodController::class, 'statements'])->name('periods.statements');
+            Route::post('periods/{period}/publish', [PeriodController::class, 'publish'])->name('periods.publish');
             Route::post('periods/{period}/payouts', [PeriodController::class, 'payout'])->name('periods.payout');
 
             Route::resource('statements', StatementController::class)->only(['index', 'show', 'destroy']);

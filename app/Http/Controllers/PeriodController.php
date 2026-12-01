@@ -11,6 +11,7 @@ use App\Models\Transaction;
 use App\Services\Reports\IncomeReport;
 use App\Services\Royalties\MoneyFlow;
 use App\Services\Royalties\PayoutService;
+use App\Services\Royalties\PeriodSchedule;
 use App\Services\Royalties\RoyaltyCalculator;
 use App\Services\Royalties\StatementGenerator;
 use App\Support\Decimal;
@@ -51,7 +52,7 @@ class PeriodController extends Controller
                     'paid' => Decimal::parse($period->getAttribute('paid')) ?? Decimal::add('0', '0'),
                     'closed' => $period->closed_at !== null,
                 ]),
-            'suggestion' => $this->suggestion(),
+            'plan' => PeriodSchedule::plan(),
         ]);
     }
 
@@ -64,6 +65,19 @@ class PeriodController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Period created.')]);
 
         return to_route('periods.show', $period);
+    }
+
+    /**
+     * Create every period that has ended since the latest one, dated and
+     * named the way the label's periods are.
+     */
+    public function due(): RedirectResponse
+    {
+        $periods = collect(PeriodSchedule::plan()['due'])->map(fn (array $period): Period => Period::query()->create($period));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count period created.|:count periods created.', $periods->count())]);
+
+        return $periods->count() === 1 ? to_route('periods.show', $periods->sole()) : to_route('periods.index');
     }
 
     public function show(Period $period, RoyaltyCalculator $calculator): Response
@@ -150,6 +164,22 @@ class PeriodController extends Controller
         return back();
     }
 
+    /**
+     * Publish every draft of the period to its payee.
+     */
+    public function publish(Period $period): RedirectResponse
+    {
+        $drafts = $period->statements()->where('archived', false)->whereNull('published_at')->get();
+
+        foreach ($drafts as $draft) {
+            $draft->publish();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count statement published to its payee.|:count statements published to their payees.', $drafts->count())]);
+
+        return back();
+    }
+
     public function payout(PayoutRequest $request, Period $period, PayoutService $payouts): RedirectResponse
     {
         $payouts->record(
@@ -179,23 +209,5 @@ class PeriodController extends Controller
                 'starts_on' => "These dates overlap with the period \"{$overlapping->name}\". A transaction may only count in one period.",
             ]);
         }
-    }
-
-    /**
-     * Propose the time after the latest period up to the end of that
-     * quarter, or the last full quarter when there is no period yet.
-     *
-     * @return array{name: string, starts_on: string, ends_on: string}
-     */
-    private function suggestion(): array
-    {
-        $latest = Period::query()->orderByDesc('ends_on')->first();
-        $start = $latest ? $latest->ends_on->addDay() : now()->startOfQuarter()->subDay()->startOfQuarter();
-
-        return [
-            'name' => $start->year.' Q'.$start->quarter,
-            'starts_on' => $start->toDateString(),
-            'ends_on' => $start->endOfQuarter()->toDateString(),
-        ];
     }
 }

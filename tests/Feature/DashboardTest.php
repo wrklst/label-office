@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Period;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('guests are redirected to the login page', function () {
     $response = $this->get(route('dashboard'));
@@ -17,4 +19,14 @@ test('label admins can visit the dashboard', function () {
     $this->actingAs(labelAdmin(currentLabel()));
 
     $this->get(route('dashboard'))->assertOk();
+});
+
+test('the dashboard counts the periods that have ended since the latest one', function () {
+    $label = currentLabel();
+    Period::factory()->create(['label_id' => $label->id, 'name' => '2025Q3', 'starts_on' => '2025-07-01', 'ends_on' => '2025-09-30']);
+    $this->travelTo('2026-05-10 08:00:00');
+
+    $this->actingAs(labelAdmin($label))
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->where('attention.periods_due', 2));
 });
