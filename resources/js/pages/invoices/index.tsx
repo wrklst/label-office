@@ -30,6 +30,7 @@ import { index } from '@/routes/invoices';
 type Statement = {
     id: number;
     name: string;
+    service: string | null;
     label: string;
     from: string | null;
     until: string | null;
@@ -64,8 +65,11 @@ type Found = {
         issued_on: string | null;
         status: InvoiceStatus;
         gross_total: string;
+        net_total: string | null;
+        service_from: string | null;
+        service_until: string | null;
         recipient: string;
-        suggested: number[];
+        suggested: { id: number; amount: string }[];
     }[];
     error: string | null;
 };
@@ -77,7 +81,7 @@ type Props = {
     lexware: {
         connected: boolean;
         contact: Contact | null;
-        introduction: string | null;
+        note: string | null;
         search: string;
     };
     found?: Found;
@@ -268,15 +272,15 @@ function DraftDialog({
                         </Field>
                     </div>
                     <Field
-                        label="Introduction"
-                        htmlFor="introduction"
-                        error={errors.introduction}
-                        hint="Printed above the lines, e.g. the supplier ID the distributor asks for. The last one is offered again."
+                        label="Under each line"
+                        htmlFor="note"
+                        error={errors.note}
+                        hint="Printed under each line after its period, e.g. the account number and the supplier ID the distributor asks for. The last one is offered again."
                     >
                         <Textarea
-                            id="introduction"
-                            name="introduction"
-                            defaultValue={lexware.introduction ?? ''}
+                            id="note"
+                            name="note"
+                            defaultValue={lexware.note ?? ''}
                             rows={2}
                         />
                     </Field>
@@ -448,9 +452,16 @@ function InLexware({
 }) {
     const [search, setSearch] = useState(found?.search ?? lexware.search);
     const [searching, setSearching] = useState(false);
-    const labels = (ids: number[]) =>
-        ids
-            .map((id) => open.find((statement) => statement.id === id)?.label)
+    // "2026/Q1 + 2026/Q2", or "2026/Q3 (€9.20)" for part of a statement.
+    const labels = (suggested: { id: number; amount: string }[]) =>
+        suggested
+            .map(({ id, amount }) => {
+                const statement = open.find((each) => each.id === id);
+
+                return statement && Number(amount) < Number(statement.remaining)
+                    ? `${statement.label} (${money(amount, currency)})`
+                    : statement?.label;
+            })
             .join(' + ');
     const link = (id: string, statements: [number, string][]) =>
         router.post(
@@ -468,7 +479,7 @@ function InLexware({
     return (
         <Panel
             title="In Lexware Office"
-            description="Invoices you wrote in Lexware Office for a customer, not linked here yet. Where their amount adds up to statements still open, those are suggested."
+            description="Invoices you wrote in Lexware Office for a customer, not linked here yet. The statements still open that an invoice bills, by its service period and its amount, are suggested."
         >
             <form
                 className="flex flex-wrap items-end gap-2"
@@ -515,7 +526,8 @@ function InLexware({
                             <TableHead>Invoice</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead>Customer</TableHead>
-                            <TableHead className="text-right">Gross</TableHead>
+                            <TableHead>Service period</TableHead>
+                            <TableHead className="text-right">Net</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead>Bills</TableHead>
                         </TableRow>
@@ -530,9 +542,17 @@ function InLexware({
                                     {date(invoice.issued_on)}
                                 </TableCell>
                                 <TableCell>{invoice.recipient}</TableCell>
+                                <TableCell className="whitespace-nowrap">
+                                    {invoice.service_from
+                                        ? `${date(invoice.service_from)} – ${date(invoice.service_until)}`
+                                        : '–'}
+                                </TableCell>
                                 <TableCell className="text-right">
                                     <Amount
-                                        value={invoice.gross_total}
+                                        value={
+                                            invoice.net_total ??
+                                            invoice.gross_total
+                                        }
                                         currency={currency}
                                     />
                                 </TableCell>
@@ -550,17 +570,10 @@ function InLexware({
                                                     link(
                                                         invoice.id,
                                                         invoice.suggested.map(
-                                                            (id) => [
+                                                            ({
                                                                 id,
-                                                                open.find(
-                                                                    (
-                                                                        statement,
-                                                                    ) =>
-                                                                        statement.id ===
-                                                                        id,
-                                                                )?.remaining ??
-                                                                    '0',
-                                                            ],
+                                                                amount,
+                                                            }) => [id, amount],
                                                         ),
                                                     )
                                                 }
@@ -803,7 +816,7 @@ export default function InvoicesPage({
     return (
         <Page
             title="Invoices"
-            description="Zebralution pays a statement only once you have invoiced it. Each statement stays under To invoice until invoices cover it, and the dashboard counts those still open."
+            description="Zebralution and Rightz Audio pay a statement only once you have invoiced it. Each statement stays under To invoice until invoices cover it, and the dashboard counts those still open."
             actions={
                 lexware.connected ? (
                     <Button

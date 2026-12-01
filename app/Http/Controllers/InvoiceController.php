@@ -10,10 +10,12 @@ use App\Services\Invoicing\LexwareException;
 use App\Support\CurrentLabel;
 use App\Support\Decimal;
 use App\Support\Services;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,12 +27,15 @@ use Inertia\Response;
  * there. One invoice may bill several statements, and one statement may
  * be split over several invoices.
  *
- * @phpstan-type Statement array{id: int, name: string, label: string, from: string|null, until: string|null, paid_on: string|null, total: string, state: 'not_invoiced'|'partly'|'invoiced'|'paid', invoiced: numeric-string, remaining: numeric-string}
+ * @phpstan-type Statement array{id: int, name: string, service: string|null, label: string, from: string|null, until: string|null, paid_on: string|null, total: string, state: 'not_invoiced'|'partly'|'invoiced'|'paid', invoiced: numeric-string, remaining: numeric-string}
  */
 class InvoiceController extends Controller
 {
-    /** Royalties for rights of use are taxed at the reduced rate, § 12 (2) no. 7c UStG; Zebralution asks for 7 %. */
+    /** Royalties for rights of use are taxed at the reduced rate, § 12 (2) no. 7c UStG; Zebralution and Rightz Audio ask for 7 %. */
     private const int ROYALTY_VAT_PERCENT = 7;
+
+    /** The closing text of a draft that carries VAT: why 7 %, then Lexware's own thanks, which a remark replaces. */
+    private const string ROYALTY_REMARK = "7% USt gem. § 12 Abs. 2 Nr. 7c UStG – Übertragung urheberrechtlicher Nutzungsrechte.\n\nVielen Dank für die gute Zusammenarbeit.";
 
     public function index(Request $request, CurrentLabel $currentLabel, Lexware $lexware): Response
     {
@@ -57,7 +62,8 @@ class InvoiceController extends Controller
             'lexware' => [
                 'connected' => filled($label->lexware_key),
                 'contact' => $lastLexware === null ? null : ['id' => $lastLexware->lexware_contact_id, 'name' => $lastLexware->recipient],
-                'introduction' => Invoice::query()->whereNotNull('payload')->latest('id')->first()?->payload['introduction'] ?? null,
+                // What the last draft printed under its lines after the period, e.g. account number and supplier ID.
+                'note' => Str::after((string) (Invoice::query()->whereNotNull('payload')->latest('id')->first()?->payload['lineItems'][0]['description'] ?? ''), "\n") ?: null,
                 'search' => $lastLexware->recipient ?? Services::ALL[Services::PAID_ON_INVOICE[0]]['name'],
             ],
             // Asked for with a search: the customers in Lexware whose name holds it, and their invoices not linked here.
@@ -106,7 +112,7 @@ class InvoiceController extends Controller
             'contact_name' => ['required', 'string', 'max:255'],
             'service_from' => ['required', 'date_format:Y-m-d'],
             'service_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:service_from'],
-            'introduction' => ['nullable', 'string', 'max:2000'],
+            'note' => ['nullable', 'string', 'max:1000'],
             ...$this->statementRules(),
         ]);
 
@@ -124,15 +130,15 @@ class InvoiceController extends Controller
             'language' => 'de',
             'lineItems' => array_map(fn (int $id, string $amount): array => [
                 'type' => 'custom',
-                'name' => mb_substr(isset($periods[$id]) ? "Royalty Statement {$periods[$id]['label']}" : (string) $names[$id], 0, 255),
+                ...$this->line($periods[$id] ?? null, (string) $names[$id], $validated['service_from'], $validated['service_until'], $validated['note'] ?? null),
                 'quantity' => 1,
-                'unitName' => 'pauschal',
+                'unitName' => 'Stück',
                 'unitPrice' => ['currency' => 'EUR', 'netAmount' => (float) $amount, 'taxRatePercentage' => $vatFree ? 0 : self::ROYALTY_VAT_PERCENT],
             ], array_keys($amounts), $amounts),
             'totalPrice' => ['currency' => 'EUR'],
             'taxConditions' => ['taxType' => $vatFree ? 'vatfree' : 'net'],
             'shippingConditions' => ['shippingType' => 'serviceperiod', 'shippingDate' => Lexware::midnight($validated['service_from']), 'shippingEndDate' => Lexware::midnight($validated['service_until'])],
-            ...(filled($validated['introduction'] ?? null) ? ['introduction' => $validated['introduction']] : []),
+            ...($vatFree ? [] : ['remark' => self::ROYALTY_REMARK]),
         ];
 
         $invoice = DB::transaction(function () use ($validated, $amounts, $payload): Invoice {
@@ -284,6 +290,7 @@ class InvoiceController extends Controller
             $statements[$import->id] = [
                 'id' => $import->id,
                 'name' => $import->name,
+                'service' => Services::ALL[$import->invoicedService() ?? '']['name'] ?? null,
                 'label' => $periods[$import->id]['label'] ?? $import->name,
                 'from' => $periods[$import->id]['from'] ?? null,
                 'until' => $periods[$import->id]['until'] ?? null,
@@ -300,8 +307,8 @@ class InvoiceController extends Controller
 
     /**
      * The customers in Lexware whose name holds the search, and their
-     * invoices not linked here, each with the statements still open whose
-     * amounts add up to it, oldest first, when there are such.
+     * invoices not linked here, each with the statements still open it
+     * bills when they can be told; see suggest().
      *
      * @param  list<Statement>  $open
      * @return array{search: string, contacts: list<array{id: string, name: string}>, invoices: list<array<string, mixed>>, error: string|null}
@@ -320,10 +327,14 @@ class InvoiceController extends Controller
             $invoices = [];
 
             foreach ($contacts as $contact) {
-                foreach ($lexware->invoicesOf($label, $contact['id']) as $invoice) {
-                    if (! $linked->has($invoice['id']) && $invoice['status'] !== 'voided') {
-                        $invoices[] = [...$invoice, 'suggested' => $this->suggest($open, $invoice['gross_total'], (bool) ($label->lexware_account['small_business'] ?? false))];
+                foreach ($lexware->invoicesOf($label, $contact['id']) as $listed) {
+                    if ($linked->has($listed['id']) || $listed['status'] === 'voided') {
+                        continue;
                     }
+
+                    // The list has no net amount and no service period; the invoice itself has both.
+                    $invoice = $lexware->invoice($label, $listed['id']);
+                    $invoices[] = [...$listed, 'net_total' => $invoice['net_total'], 'service_from' => $invoice['service_from'], 'service_until' => $invoice['service_until'], 'suggested' => $this->suggest($open, $invoice)];
                 }
             }
         } catch (LexwareException $exception) {
@@ -334,18 +345,46 @@ class InvoiceController extends Controller
     }
 
     /**
-     * The run of consecutive open statements, oldest first, whose remaining
-     * amounts come to the invoice's net amount: its gross amount less 7 %
-     * VAT, or all of it for an account without VAT. Cents may differ by
-     * one per statement, as each is rounded on its own.
+     * The open statements an invoice bills, each with the amount it bills,
+     * among those of the service named in its customer, e.g. Zebralution's
+     * for "Zebralution Music GmbH". By its service period first: the
+     * statements that lie within it when their amounts make up its net
+     * amount, as 2026/Q1 and Q2 do for January to June; or the one
+     * statement it lies within, for part of it, as July and August of
+     * 2026/Q3. Without a service period, the run of consecutive statements,
+     * oldest first, whose amounts make it up. Cents may differ by one per
+     * statement, as each is rounded on its own.
      *
      * @param  list<Statement>  $open
-     * @return list<int>
+     * @param  array{net_total: string|null, recipient: string, service_from: string|null, service_until: string|null}  $invoice
+     * @return list<array{id: int, amount: string}>
      */
-    private function suggest(array $open, string $gross, bool $vatFree): array
+    private function suggest(array $open, array $invoice): array
     {
-        $net = $vatFree ? (float) $gross : (float) $gross / (1 + self::ROYALTY_VAT_PERCENT / 100);
-        $statements = collect($open)->sortBy([['from', 'asc'], ['paid_on', 'asc']])->values();
+        if ($invoice['net_total'] === null) {
+            return [];
+        }
+
+        $net = (float) $invoice['net_total'];
+        $close = fn (float $sum, int $count): bool => abs($sum - $net) <= 0.01 * $count + 0.005;
+        $ofCustomer = array_filter($open, fn (array $statement): bool => $statement['service'] !== null && stripos($invoice['recipient'], $statement['service']) !== false);
+        $statements = collect($ofCustomer ?: $open)->sortBy([['from', 'asc'], ['paid_on', 'asc']])->values();
+        $whole = fn (iterable $statements): array => array_values(array_map(fn (array $statement): array => ['id' => $statement['id'], 'amount' => $statement['remaining']], [...$statements]));
+        [$from, $until] = [$invoice['service_from'], $invoice['service_until']];
+
+        if ($from !== null && $until !== null) {
+            $within = $statements->filter(fn (array $statement): bool => $statement['from'] !== null && $statement['from'] >= $from && $statement['until'] <= $until);
+
+            if ($within->isNotEmpty() && $close((float) $within->sum(fn (array $statement): float => (float) $statement['remaining']), $within->count())) {
+                return $whole($within);
+            }
+
+            $around = $statements->first(fn (array $statement): bool => $statement['from'] !== null && $statement['from'] <= $from && $statement['until'] >= $until);
+
+            if ($around !== null && $net <= (float) $around['remaining'] + 0.005) {
+                return [['id' => $around['id'], 'amount' => number_format($net, 2, '.', '')]];
+            }
+        }
 
         foreach ($statements->keys() as $start) {
             $sum = 0.0;
@@ -353,8 +392,8 @@ class InvoiceController extends Controller
             foreach ($statements->slice($start)->values() as $count => $statement) {
                 $sum += (float) $statement['remaining'];
 
-                if (abs($sum - $net) <= 0.01 * ($count + 1) + 0.005) {
-                    return array_values($statements->slice($start, $count + 1)->map(fn (array $statement): int => $statement['id'])->all());
+                if ($close($sum, $count + 1)) {
+                    return $whole($statements->slice($start, $count + 1));
                 }
 
                 if ($sum > $net + 0.05) {
@@ -364,6 +403,43 @@ class InvoiceController extends Controller
         }
 
         return [];
+    }
+
+    /**
+     * A draft line's name and description in the form the label writes them:
+     * "Lizenzabrechnung 2026-Q3" and "Periode: 2026/Q3", and for a service
+     * period that covers only part of the statement its months, as in
+     * "Lizenzabrechnung 2026-Q3 (07+08/2026)" with ", Leistungszeitraum
+     * 07+08/2026". The note follows on its own lines.
+     *
+     * @param  array{from: string, until: string, label: string}|null  $period
+     * @return array{name: string, description?: string}
+     */
+    private function line(?array $period, string $name, string $serviceFrom, string $serviceUntil, ?string $note): array
+    {
+        $months = null;
+
+        if ($period !== null && ($serviceFrom > $period['from'] || $serviceUntil < $period['until'])) {
+            $first = CarbonImmutable::parse(max($serviceFrom, $period['from']))->startOfMonth();
+            $last = CarbonImmutable::parse(min($serviceUntil, $period['until']))->startOfMonth();
+            $list = [];
+
+            for ($month = $first; $month <= $last; $month = $month->addMonth()) {
+                $list[] = $first->year === $last->year ? $month->format('m') : $month->format('m/Y');
+            }
+
+            $months = implode('+', $list).($first->year === $last->year ? '/'.$first->year : '');
+        }
+
+        $description = implode("\n", array_filter([
+            $period === null ? null : "Periode: {$period['label']}".($months === null ? '' : ", Leistungszeitraum {$months}"),
+            filled($note) ? trim((string) $note) : null,
+        ]));
+
+        return [
+            'name' => mb_substr('Lizenzabrechnung '.($period === null ? $name : str_replace('/', '-', $period['label'])).($months === null ? '' : " ({$months})"), 0, 255),
+            ...($description === '' ? [] : ['description' => $description]),
+        ];
     }
 
     /**

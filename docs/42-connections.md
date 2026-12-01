@@ -67,7 +67,7 @@ While the server's environment file provides the login, the card says so, with *
 
 ## Lexware Office
 
-Used under **Importing → Invoices**, for the statements Zebralution pays only once you have invoiced them: it creates invoice drafts in [Lexware Office](https://www.lexware.de/office/), links the invoices you wrote there to their statements, and reads whether and when they were paid; see [Invoicing distributors](13-invoicing-distributors.md). Nothing is finalized or sent from here. Without it you record invoices by hand.
+Used under **Importing → Invoices**, for the statements Zebralution and Rightz Audio pay only once you have invoiced them: it creates invoice drafts in [Lexware Office](https://www.lexware.de/office/), links the invoices you wrote there to their statements, and reads whether and when they were paid; see [Invoicing distributors](13-invoicing-distributors.md). Nothing is finalized or sent from here. Without it you record invoices by hand.
 
 1. In Lexware Office open [app.lexware.de/addons/public-api](https://app.lexware.de/addons/public-api) and create an API key with access to the profile, contacts, invoices, vouchers and payments. The public API needs a Lexware Office plan that includes it.
 2. Enter the key under **Lexware Office** and choose **Test and connect**.

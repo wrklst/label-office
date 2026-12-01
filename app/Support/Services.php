@@ -57,7 +57,7 @@ final class Services
      *
      * @var list<string>
      */
-    public const array PAID_ON_INVOICE = [self::ZEBRALUTION];
+    public const array PAID_ON_INVOICE = [self::ZEBRALUTION, self::RIGHTZ_AUDIO];
 
     public static function has(string $key): bool
     {

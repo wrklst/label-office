@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
  * the real account. A singleton, so all calls in one process share the
  * throttle.
  *
- * @phpstan-type LexwareInvoice array{id: string, number: string|null, issued_on: string|null, status: string, net_total: string|null, gross_total: string, contact_id: string|null, recipient: string}
+ * @phpstan-type LexwareInvoice array{id: string, number: string|null, issued_on: string|null, status: string, net_total: string|null, gross_total: string, contact_id: string|null, recipient: string, service_from: string|null, service_until: string|null}
  */
 #[Singleton]
 class Lexware
@@ -123,6 +123,9 @@ class Lexware
             'gross_total' => number_format((float) ($invoice['totalPrice']['totalGrossAmount'] ?? 0), 2, '.', ''),
             'contact_id' => isset($invoice['address']['contactId']) ? (string) $invoice['address']['contactId'] : null,
             'recipient' => (string) ($invoice['address']['name'] ?? ''),
+            // The service period, or the one day of service; null for an invoice without either.
+            'service_from' => self::day($invoice['shippingConditions']['shippingDate'] ?? null),
+            'service_until' => self::day($invoice['shippingConditions']['shippingEndDate'] ?? $invoice['shippingConditions']['shippingDate'] ?? null),
         ];
     }
 

@@ -250,7 +250,7 @@ function LexwareOffice({ lexware }: { lexware: Props['lexware'] }) {
         <ServiceCard
             title="Lexware Office"
             kind="API key"
-            description="Used under Invoices, for the statements Zebralution pays only once you have invoiced them: creates invoice drafts there, links the invoices you wrote there to their statements, and reads whether and when they were paid. Nothing is finalized or sent from here; without it you record invoices by hand."
+            description="Used under Invoices, for the statements Zebralution and Rightz Audio pay only once you have invoiced them: creates invoice drafts there, links the invoices you wrote there to their statements, and reads whether and when they were paid. Nothing is finalized or sent from here; without it you record invoices by hand."
             status={lexware.connected ? CONNECTED : NOT_CONNECTED}
             facts={
                 lexware.connected

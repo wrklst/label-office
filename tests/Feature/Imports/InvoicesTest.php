@@ -24,6 +24,13 @@ beforeEach(function () {
             'label_id' => $this->label->id, 'data_import_id' => $import->id, 'raw_data' => ['Accounting Period' => $month],
         ])),
     );
+    // A Rightz Audio statement, named for its period as in "Rightz.Audio - 2026_H1 - Master Right".
+    $this->rightz = fn (float $total, string $period): DataImport => tap(
+        DataImport::factory()->create(['label_id' => $this->label->id, 'importer' => 'rightz-audio', 'total' => $total]),
+        fn (DataImport $import) => Transaction::factory()->create([
+            'label_id' => $this->label->id, 'data_import_id' => $import->id, 'raw_data' => ['Statement Name' => "Rightz.Audio - {$period} - Master Right"],
+        ]),
+    );
     $this->page = fn (array $query = []) => $this->actingAs($this->admin)->get(route('invoices.index', $query));
 });
 
@@ -33,19 +40,24 @@ test('the statements a distributor pays only against an invoice are listed until
     ($this->statement)(40, importer: 'infinite-catalog', metadata: ['source' => 'Zebralution (Legacy - pre-2024Q1)']);
     ($this->statement)(10, ['2024-04'], importer: 'bandcamp');
     ($this->statement)(8, importer: 'infinite-catalog', metadata: ['source' => 'bandcamp']);
+    ($this->rightz)(70.7446, '2026_H1');
 
     ($this->page)()->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('invoices/index')
-        ->has('open', 3)
-        ->where('open.0.label', '2024/Q2')
-        ->where('open.0.from', '2024-04-01')
-        ->where('open.0.until', '2024-06-30')
-        ->where('open.0.remaining', '52.60')
-        ->where('open.0.state', 'not_invoiced')
-        ->where('open.1.total', '30.00')
-        ->where('open.2.total', '40.00'));
+        ->has('open', 4)
+        ->where('open.0.label', '2026/H1')
+        ->where('open.0.service', 'Rightz Audio')
+        ->where('open.0.from', '2026-01-01')
+        ->where('open.0.until', '2026-06-30')
+        ->where('open.1.label', '2024/Q2')
+        ->where('open.1.service', 'Zebralution')
+        ->where('open.1.until', '2024-06-30')
+        ->where('open.1.remaining', '52.60')
+        ->where('open.1.state', 'not_invoiced')
+        ->where('open.2.total', '30.00')
+        ->where('open.3.total', '40.00'));
 
-    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('attention.uninvoiced', 3));
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('attention.uninvoiced', 4));
 });
 
 test('one invoice may bill several statements, and one statement may be split over two invoices', function () {
@@ -65,8 +77,9 @@ test('one invoice may bill several statements, and one statement may be split ov
         ->where('invoices.0.net_total', '61.80'));
 
     $this->post(route('invoices.store'), [
+        // Zebralution's split of 15.0283: 9.20 and 5.82, a cent short of the rounded total.
         'number' => 'RE-2', 'paid_on' => '2026-11-20',
-        'statements' => [['id' => $q3->id, 'amount' => '5.83']],
+        'statements' => [['id' => $q3->id, 'amount' => '5.82']],
     ])->assertSessionHasNoErrors();
     ($this->page)()->assertInertia(fn (Assert $page) => $page->has('open', 0));
     $this->get(route('data-imports.show', $q3))->assertInertia(fn (Assert $page) => $page
@@ -98,17 +111,26 @@ test('a draft in Lexware Office gets a line per statement at 7 % VAT for the ser
 
     $this->actingAs($this->admin)->post(route('invoices.draft'), [
         'contact_id' => CONTACT_ID, 'contact_name' => 'Example Distribution GmbH',
-        'service_from' => '2026-07-01', 'service_until' => '2026-08-31', 'introduction' => 'Supplier ID 4200',
+        'service_from' => '2026-07-01', 'service_until' => '2026-08-31', 'note' => "AccountNr: 9000\nSupplier ID: 4200",
         'statements' => [['id' => $q3->id, 'amount' => '9.20']],
     ])->assertSessionHasNoErrors();
 
     Http::assertSent(fn (Request $request): bool => $request->url() === LEXWARE.'invoices'
         && $request->hasHeader('Authorization', 'Bearer example-key')
         && $request['address'] === ['contactId' => CONTACT_ID]
-        && $request['lineItems'] === [['type' => 'custom', 'name' => 'Royalty Statement 2026/Q3', 'quantity' => 1, 'unitName' => 'pauschal', 'unitPrice' => ['currency' => 'EUR', 'netAmount' => 9.2, 'taxRatePercentage' => 7]]]
+        && $request['lineItems'] === [[
+            'type' => 'custom',
+            'name' => 'Lizenzabrechnung 2026-Q3 (07+08/2026)',
+            'description' => "Periode: 2026/Q3, Leistungszeitraum 07+08/2026\nAccountNr: 9000\nSupplier ID: 4200",
+            'quantity' => 1, 'unitName' => 'Stück',
+            'unitPrice' => ['currency' => 'EUR', 'netAmount' => 9.2, 'taxRatePercentage' => 7],
+        ]]
         && $request['taxConditions'] === ['taxType' => 'net']
         && $request['shippingConditions'] === ['shippingType' => 'serviceperiod', 'shippingDate' => '2026-07-01T00:00:00.000+02:00', 'shippingEndDate' => '2026-08-31T00:00:00.000+02:00']
-        && $request['introduction'] === 'Supplier ID 4200');
+        && str_starts_with($request['remark'], '7% USt gem. § 12 Abs. 2 Nr. 7c UStG')
+        && ! isset($request['introduction']));
+    // The next draft offers the same text under its lines.
+    ($this->page)()->assertInertia(fn (Assert $page) => $page->where('lexware.note', "AccountNr: 9000\nSupplier ID: 4200"));
     expect(Invoice::query()->sole())->lexware_id->toBe(LEXWARE_INVOICE_ID)->status->toBe('draft')->lexware_contact_id->toBe(CONTACT_ID);
 });
 
@@ -132,39 +154,46 @@ test('a draft Lexware may still have created is kept as failed, and a refused on
     ($this->page)()->assertInertia(fn (Assert $page) => $page->has('open', 0));
 });
 
-test('an invoice in Lexware Office is found with the statements its amount adds up to, and linked with the day it was paid', function () {
+test('invoices in Lexware Office are found with the statements their service period and amount bill, and linked with the day they were paid', function () {
     Sleep::fake();
-    $q4 = ($this->statement)(34.4596, ['2025-10', '2025-12']);
     $q1 = ($this->statement)(25.0186, ['2026-01', '2026-03']);
-    ($this->statement)(21.1699, ['2026-04', '2026-06']);
+    $q2 = ($this->statement)(21.1699, ['2026-04', '2026-06']);
+    $q3 = ($this->statement)(15.0283, ['2026-07', '2026-09']);
+    // Same months as Q1 and Q2, but Rightz Audio's: not billed by an invoice to Zebralution.
+    ($this->rightz)(70.7446, '2026_H1');
+    $both = '33333333-3333-4333-8333-333333333333';
+    $invoice = fn (string $number, float $net, string $from, string $until, string $status = 'open') => [
+        'voucherNumber' => $number, 'voucherDate' => '2026-11-18T00:00:00.000+01:00', 'voucherStatus' => $status,
+        'totalPrice' => ['totalNetAmount' => $net, 'totalGrossAmount' => round($net * 1.07, 2)], 'address' => ['contactId' => CONTACT_ID, 'name' => 'Zebralution GmbH'],
+        'shippingConditions' => ['shippingType' => 'serviceperiod', 'shippingDate' => "{$from}T00:00:00.000+01:00", 'shippingEndDate' => "{$until}T00:00:00.000+02:00"],
+    ];
     Http::fake([
-        LEXWARE.'contacts*' => Http::response(['content' => [['id' => CONTACT_ID, 'company' => ['name' => 'Example Distribution GmbH']]]]),
+        LEXWARE.'contacts*' => Http::response(['content' => [['id' => CONTACT_ID, 'company' => ['name' => 'Zebralution GmbH']]]]),
         LEXWARE.'voucherlist*' => Http::response(['content' => [
-            // 59.48 net for 2025 Q4 and 2026 Q1 together, plus 7 % VAT.
-            ['id' => LEXWARE_INVOICE_ID, 'voucherNumber' => 'RE-2026-17', 'voucherDate' => '2026-05-04T00:00:00.000+02:00', 'voucherStatus' => 'paid', 'totalAmount' => 63.64, 'contactName' => 'Example Distribution GmbH'],
+            ['id' => $both, 'voucherNumber' => 'RE15401', 'voucherDate' => '2026-11-18T00:00:00.000+01:00', 'voucherStatus' => 'paid', 'totalAmount' => 49.42, 'contactName' => 'Zebralution GmbH'],
+            ['id' => LEXWARE_INVOICE_ID, 'voucherNumber' => 'RE15402', 'voucherDate' => '2026-11-18T00:00:00.000+01:00', 'voucherStatus' => 'open', 'totalAmount' => 9.84, 'contactName' => 'Zebralution GmbH'],
         ]]),
-        LEXWARE.'invoices/'.LEXWARE_INVOICE_ID => Http::response([
-            'voucherNumber' => 'RE-2026-17', 'voucherDate' => '2026-05-04T00:00:00.000+02:00', 'voucherStatus' => 'paid',
-            'totalPrice' => ['totalNetAmount' => 59.48, 'totalGrossAmount' => 63.64], 'address' => ['contactId' => CONTACT_ID, 'name' => 'Example Distribution GmbH'],
-        ]),
-        LEXWARE.'payments/'.LEXWARE_INVOICE_ID => Http::response(['openAmount' => '0.00', 'paymentItems' => [['postingDate' => '2026-05-12T00:00:00.000+02:00', 'amount' => 63.64]]]),
+        LEXWARE.'invoices/'.$both => Http::response($invoice('RE15401', 46.19, '2026-01-01', '2026-06-30', 'paid')),
+        LEXWARE.'invoices/'.LEXWARE_INVOICE_ID => Http::response($invoice('RE15402', 9.20, '2026-07-01', '2026-08-31')),
+        LEXWARE.'payments/'.$both => Http::response(['openAmount' => '0.00', 'paymentItems' => [['postingDate' => '2026-11-27T00:00:00.000+01:00', 'amount' => 49.42]]]),
     ]);
 
-    ($this->page)(['search' => 'Example'])->assertInertia(fn (Assert $page) => $page
+    ($this->page)(['search' => 'Zebralution'])->assertInertia(fn (Assert $page) => $page
         ->missing('found')
         ->reloadOnly('found', fn (Assert $reload) => $reload
-            ->where('found.contacts', [['id' => CONTACT_ID, 'name' => 'Example Distribution GmbH']])
-            ->where('found.invoices.0.number', 'RE-2026-17')
-            ->where('found.invoices.0.suggested', [$q4->id, $q1->id])));
+            ->where('found.contacts', [['id' => CONTACT_ID, 'name' => 'Zebralution GmbH']])
+            // January to June bills Q1 and Q2 in full; July and August bill part of Q3.
+            ->where('found.invoices.0.suggested', [['id' => $q1->id, 'amount' => '25.02'], ['id' => $q2->id, 'amount' => '21.17']])
+            ->where('found.invoices.1.suggested', [['id' => $q3->id, 'amount' => '9.20']])));
 
     $this->post(route('invoices.link'), [
-        'lexware_id' => LEXWARE_INVOICE_ID,
-        'statements' => [['id' => $q4->id, 'amount' => '34.46'], ['id' => $q1->id, 'amount' => '25.02']],
+        'lexware_id' => $both,
+        'statements' => [['id' => $q1->id, 'amount' => '25.02'], ['id' => $q2->id, 'amount' => '21.17']],
     ])->assertSessionHasNoErrors();
 
-    expect(Invoice::query()->sole())
-        ->number->toBe('RE-2026-17')->status->toBe('paid')->net_total->toBe('59.48')
-        ->and(Invoice::query()->sole()->paid_on->toDateString())->toBe('2026-05-12');
+    $linked = Invoice::query()->where('lexware_id', $both)->sole();
+    expect($linked)->number->toBe('RE15401')->status->toBe('paid')->net_total->toBe('46.19')
+        ->and($linked->paid_on->toDateString())->toBe('2026-11-27');
     $this->get(route('data-imports.show', $q1))->assertInertia(fn (Assert $page) => $page->where('invoicing.state', 'paid'));
 });
 

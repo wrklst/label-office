@@ -122,6 +122,19 @@ class DataImport extends Model
     }
 
     /**
+     * The service a statement paid against an invoice comes from, e.g.
+     * "zebralution", or null for any other statement.
+     */
+    public function invoicedService(): ?string
+    {
+        $source = $this->importer === 'infinite-catalog'
+            ? collect(Services::PAID_ON_INVOICE)->first(fn (string $service): bool => str_starts_with((string) ($this->metadata['source'] ?? ''), Services::ALL[$service]['name']))
+            : app(ImporterRegistry::class)->find($this->importer)?->source();
+
+        return in_array($source, Services::PAID_ON_INVOICE, true) ? $source : null;
+    }
+
+    /**
      * Add how much of each statement is invoiced, by invoices that are not
      * voided, and how many of those are not paid yet; see invoicing().
      *
@@ -141,6 +154,7 @@ class DataImport extends Model
         $query->addSelect([
             'invoiced_amount' => $links()->selectRaw('COALESCE(SUM(data_import_invoice.amount), 0)'),
             'unpaid_invoices' => $links()->where('invoices.status', '!=', 'paid')->selectRaw('COUNT(*)'),
+            'invoice_count' => $links()->selectRaw('COUNT(*)'),
         ]);
     }
 
@@ -148,30 +162,37 @@ class DataImport extends Model
      * Where the statement stands: not invoiced, partly invoiced, invoiced,
      * or paid once every invoice that bills it is. Needs withInvoicing().
      *
+     * Each invoice bills a rounded amount, so a statement split over two
+     * may come up to a cent short: Zebralution's 15.0283 for 2026/Q3 is
+     * invoiced as 9.20 and 5.82. Half a cent per invoice, and half for the
+     * statement, counts as invoiced in full.
+     *
      * @return array{state: 'not_invoiced'|'partly'|'invoiced'|'paid', invoiced: numeric-string, remaining: numeric-string}
      */
     public function invoicing(): array
     {
         $invoiced = Decimal::round((string) ($this->getAttribute('invoiced_amount') ?? '0'), 2);
-        $remaining = Decimal::round(Decimal::sub(Decimal::round($this->total, 2), $invoiced), 2);
+        $short = (float) Decimal::sub($this->total, $invoiced);
+        $whole = $short < 0.005 * ((int) $this->getAttribute('invoice_count') + 1);
 
         return [
             'state' => match (true) {
                 (float) $invoiced < 0.005 => 'not_invoiced',
-                (float) $remaining >= 0.005 => 'partly',
+                ! $whole => 'partly',
                 (int) $this->getAttribute('unpaid_invoices') > 0 => 'invoiced',
                 default => 'paid',
             },
             'invoiced' => $invoiced,
-            'remaining' => (float) $remaining > 0 ? $remaining : '0.00',
+            'remaining' => $whole ? '0.00' : Decimal::round((string) $short, 2),
         ];
     }
 
     /**
-     * The months a statement accounts for, as its distributor names them
-     * ("Accounting Period" in Zebralution's files), per statement: from,
-     * until and a label such as "2026/Q3". Statements without them are
-     * missing from the result.
+     * The months a statement accounts for, as its distributor names them,
+     * per statement: from, until and a label such as "2026/Q3". Zebralution
+     * gives each line's "Accounting Period" month, Rightz Audio names the
+     * statement, e.g. "Rightz.Audio - 2026_H1 - Master Right". Statements
+     * without either are missing from the result.
      *
      * @param  list<int>  $ids
      * @return array<int, array{from: string, until: string, label: string}>
@@ -182,12 +203,21 @@ class DataImport extends Model
             return [];
         }
 
-        $months = Transaction::query()->withoutGlobalScopes()->whereIn('data_import_id', $ids)->select('data_import_id', 'raw_data->Accounting Period as month');
+        $months = Transaction::query()->withoutGlobalScopes()->whereIn('data_import_id', $ids)
+            ->select('data_import_id', 'raw_data->Accounting Period as month', 'raw_data->Statement Name as statement');
         $rows = DB::query()->fromSub($months, 'months')->groupBy('data_import_id')
-            ->select('data_import_id')->selectRaw('MIN(month) as first_month, MAX(month) as last_month')->get();
+            ->select('data_import_id')->selectRaw('MIN(month) as first_month, MAX(month) as last_month, MIN(statement) as statement')->get();
         $periods = [];
 
         foreach ($rows as $row) {
+            // A half or quarter year in the statement's name: 2026_H1 is January to June.
+            if (preg_match('/(\d{4})_([QH])([1-4])/', (string) $row->statement, $named) === 1) {
+                $months = $named[2] === 'H' ? 6 : 3;
+                $start = CarbonImmutable::create((int) $named[1], ((int) $named[3] - 1) * $months + 1, 1);
+                $row->first_month = $start->format('Y-m');
+                $row->last_month = $start->addMonths($months - 1)->format('Y-m');
+            }
+
             if (! is_string($row->first_month) || preg_match('/^\d{4}-\d{2}$/', $row->first_month) !== 1 || preg_match('/^\d{4}-\d{2}$/', (string) $row->last_month) !== 1) {
                 continue;
             }
@@ -201,6 +231,7 @@ class DataImport extends Model
                 'until' => $until->toDateString(),
                 'label' => match (true) {
                     $quarter => $from->year.'/Q'.$from->quarter,
+                    $from->month % 6 === 1 && $from->addMonths(5)->format('Y-m') === $row->last_month => $from->year.'/H'.intdiv($from->month + 5, 6),
                     $row->first_month === $row->last_month => $row->first_month,
                     default => "{$row->first_month} – {$row->last_month}",
                 },
