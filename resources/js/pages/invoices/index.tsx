@@ -57,7 +57,7 @@ type Invoice = {
 type Contact = { id: string; name: string };
 
 type Found = {
-    search: string;
+    service: string;
     contacts: Contact[];
     invoices: {
         id: string;
@@ -82,7 +82,7 @@ type Props = {
         connected: boolean;
         contact: Contact | null;
         note: string | null;
-        search: string;
+        services: { key: string; name: string }[];
     };
     found?: Found;
 };
@@ -224,8 +224,8 @@ function DraftDialog({
                         error={errors.contact_id}
                         hint={
                             contacts.length === 0
-                                ? 'Search for the customer under Lexware Office on this page first.'
-                                : 'The company the statements come from. Search on this page for another one.'
+                                ? 'Choose Zebralution or Rightz Audio under In Lexware Office on this page first.'
+                                : 'The company the statements come from. Choose the other service under In Lexware Office for its customers.'
                         }
                         required
                     >
@@ -450,8 +450,17 @@ function InLexware({
     chosen: [number, string][];
     currency: string;
 }) {
-    const [search, setSearch] = useState(found?.search ?? lexware.search);
-    const [searching, setSearching] = useState(false);
+    const [searching, setSearching] = useState<string | null>(null);
+    const search = (service: string) =>
+        router.reload({
+            only: ['found'],
+            data: { service },
+            onStart: () => setSearching(service),
+            onFinish: () => setSearching(null),
+        });
+    const searched = lexware.services.find(
+        (service) => service.key === found?.service,
+    );
     // "2026/Q1 + 2026/Q2", or "2026/Q3 (€9.20)" for part of a statement.
     const labels = (suggested: { id: number; amount: string }[]) =>
         suggested
@@ -479,43 +488,37 @@ function InLexware({
     return (
         <Panel
             title="In Lexware Office"
-            description="Invoices you wrote in Lexware Office for a customer, not linked here yet. The statements still open that an invoice bills, by its service period and its amount, are suggested."
+            description="Invoices you wrote in Lexware Office to Zebralution or Rightz Audio, not linked here yet. The statements still open that an invoice bills, by its service period and its amount, are suggested."
         >
-            <form
-                className="flex flex-wrap items-end gap-2"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    router.reload({
-                        only: ['found'],
-                        data: { search },
-                        onStart: () => setSearching(true),
-                        onFinish: () => setSearching(false),
-                    });
-                }}
-            >
-                <Field
-                    label="Customer"
-                    htmlFor="lexware_search"
-                    className="min-w-56 flex-1"
-                >
-                    <Input
-                        id="lexware_search"
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        placeholder="Name of the customer in Lexware Office"
-                    />
-                </Field>
-                <Button variant="outline" disabled={searching}>
-                    {searching ? 'Searching…' : 'Search Lexware Office'}
-                </Button>
-            </form>
+            <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm text-muted-foreground">
+                    Invoices to
+                </span>
+                {lexware.services.map((service) => (
+                    <Button
+                        key={service.key}
+                        size="sm"
+                        variant={
+                            found?.service === service.key
+                                ? 'default'
+                                : 'outline'
+                        }
+                        disabled={searching !== null}
+                        onClick={() => search(service.key)}
+                    >
+                        {searching === service.key
+                            ? 'Searching…'
+                            : service.name}
+                    </Button>
+                ))}
+            </div>
             {found?.error && (
                 <p className="mt-3 text-sm text-red-600">{found.error}</p>
             )}
             {found && !found.error && found.invoices.length === 0 && (
                 <p className="mt-3 text-sm text-muted-foreground">
                     {found.contacts.length === 0
-                        ? `No customer in Lexware Office is called “${found.search}”.`
+                        ? `No customer of ${searched?.name ?? 'this service'} in Lexware Office.`
                         : `Every invoice to ${found.contacts.map((contact) => contact.name).join(', ')} is linked here.`}
                 </p>
             )}

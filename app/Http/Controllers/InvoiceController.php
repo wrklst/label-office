@@ -64,10 +64,11 @@ class InvoiceController extends Controller
                 'contact' => $lastLexware === null ? null : ['id' => $lastLexware->lexware_contact_id, 'name' => $lastLexware->recipient],
                 // What the last draft printed under its lines after the period, e.g. account number and supplier ID.
                 'note' => Str::after((string) (Invoice::query()->whereNotNull('payload')->latest('id')->first()?->payload['lineItems'][0]['description'] ?? ''), "\n") ?: null,
-                'search' => $lastLexware->recipient ?? Services::ALL[Services::PAID_ON_INVOICE[0]]['name'],
+                // The services whose customers can be searched for, one at a time.
+                'services' => array_map(fn (string $service): array => ['key' => $service, 'name' => Services::ALL[$service]['name']], Services::PAID_ON_INVOICE),
             ],
-            // Asked for with a search: the customers in Lexware whose name holds it, and their invoices not linked here.
-            'found' => Inertia::optional(fn (): array => $this->found($label, $lexware, (string) $request->query('search', ''), $open)),
+            // Asked for with a service: its customers in Lexware, and their invoices not linked here.
+            'found' => Inertia::optional(fn (): array => $this->found($label, $lexware, (string) $request->query('service', ''), $open)),
         ]);
     }
 
@@ -306,23 +307,25 @@ class InvoiceController extends Controller
     }
 
     /**
-     * The customers in Lexware whose name holds the search, and their
-     * invoices not linked here, each with the statements still open it
-     * bills when they can be told; see suggest().
+     * A service's customers in Lexware, found by the first word of its
+     * name, so "Zebralution" finds Zebralution GmbH and Zebralution Music
+     * GmbH, and "Rightz" finds rightz.audio GmbH; and their invoices not
+     * linked here, each with the statements still open it bills when they
+     * can be told; see suggest().
      *
      * @param  list<Statement>  $open
-     * @return array{search: string, contacts: list<array{id: string, name: string}>, invoices: list<array<string, mixed>>, error: string|null}
+     * @return array{service: string, contacts: list<array{id: string, name: string}>, invoices: list<array<string, mixed>>, error: string|null}
      */
-    private function found(Label $label, Lexware $lexware, string $search, array $open): array
+    private function found(Label $label, Lexware $lexware, string $service, array $open): array
     {
-        $search = trim($search);
-
-        if (mb_strlen($search) < 3) {
-            return ['search' => $search, 'contacts' => [], 'invoices' => [], 'error' => __('Enter at least 3 letters of the customer\'s name.')];
+        if (! in_array($service, Services::PAID_ON_INVOICE, true)) {
+            return ['service' => $service, 'contacts' => [], 'invoices' => [], 'error' => __('Choose whose invoices to look for.')];
         }
 
+        $search = strtok(Services::ALL[$service]['name'], ' ');
+
         try {
-            $contacts = $lexware->contacts($label, $search);
+            $contacts = $lexware->contacts($label, (string) $search);
             $linked = Invoice::query()->whereNotNull('lexware_id')->pluck('lexware_id')->flip();
             $invoices = [];
 
@@ -338,10 +341,10 @@ class InvoiceController extends Controller
                 }
             }
         } catch (LexwareException $exception) {
-            return ['search' => $search, 'contacts' => [], 'invoices' => [], 'error' => $exception->getMessage()];
+            return ['service' => $service, 'contacts' => [], 'invoices' => [], 'error' => $exception->getMessage()];
         }
 
-        return ['search' => $search, 'contacts' => $contacts, 'invoices' => $invoices, 'error' => null];
+        return ['service' => $service, 'contacts' => $contacts, 'invoices' => $invoices, 'error' => null];
     }
 
     /**

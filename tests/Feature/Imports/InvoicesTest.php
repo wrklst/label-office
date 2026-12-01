@@ -181,7 +181,7 @@ test('invoices in Lexware Office are found with the statements their service per
         LEXWARE.'payments/'.$both => Http::response(['openAmount' => '0.00', 'paymentItems' => [['postingDate' => '2026-11-27T00:00:00.000+01:00', 'amount' => 49.42]]]),
     ]);
 
-    ($this->page)(['search' => 'Zebralution'])->assertInertia(fn (Assert $page) => $page
+    ($this->page)(['service' => 'zebralution'])->assertInertia(fn (Assert $page) => $page
         ->missing('found')
         ->reloadOnly('found', fn (Assert $reload) => $reload
             ->where('found.contacts', [['id' => CONTACT_ID, 'name' => 'Zebralution GmbH']])
@@ -190,6 +190,10 @@ test('invoices in Lexware Office are found with the statements their service per
             ->where('found.invoices.1.suggested', [['id' => $q3->id, 'amount' => '9.20']])
             // The same half year, to Rightz Audio under the name Lexware gives it.
             ->where('found.invoices.2.suggested', [['id' => $h1->id, 'amount' => '70.74']])));
+    // Zebralution's customers are found by its name, Rightz Audio's by "Rightz", which also matches rightz.audio GmbH.
+    ($this->page)(['service' => 'rightz-audio'])->assertInertia(fn (Assert $page) => $page->reloadOnly('found', fn (Assert $reload) => $reload->where('found.service', 'rightz-audio')));
+    Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), LEXWARE.'contacts') && $request['name'] === 'Zebralution');
+    Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), LEXWARE.'contacts') && $request['name'] === 'Rightz');
 
     $this->post(route('invoices.link'), [
         'lexware_id' => $both,
