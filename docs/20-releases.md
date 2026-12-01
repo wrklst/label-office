@@ -104,6 +104,7 @@ Distributors ask whether AI was used. The release has one declaration, **AI in t
 - The artwork declaration is shown on the release page under **Release details**.
 - All four are written into the metadata CSV, in the columns `ai_artwork`, `ai_recording`, `ai_composition` and `ai_lyrics` as `none`, `partly` or `all`, and into the Zebralution sheet. The Zebralution ZIP is refused while the release or one of its tracks has an empty declaration; see [Files, audio and delivery](22-files-audio-and-delivery.md#the-zebralution-zip).
 - A track's declarations do not default to the release's, and the release's artwork declaration does not apply to tracks.
+- **Set AI declarations on all tracks** above the track table on the release page writes them on every track at once. The dialog has the three declarations; one left at **Not declared** is not changed. Without the box **Also replace the declarations tracks already have**, only tracks that have not declared that one yet get it. A message says on how many tracks something was set.
 
 ## Fields: Promotion and planning
 
@@ -155,7 +156,7 @@ You can set the contract of a track in four places:
 
 - per track on the release form or in the track dialog,
 - for every track of the release at once with **Contract for all tracks** on the release form,
-- for every track of the release at once with **Set contract on all tracks** on the release page, which writes the contract on the tracks that have none, or on all of them when you tick **Also replace the contracts tracks already have**,
+- for every track of the release at once with **Set contract on all tracks** above the track table on the release page. It opens a dialog with a contract field and the box **Also replace the contracts tracks already have**. Without the box only the tracks without a contract get it. An empty contract with the box ticked removes the contract from all tracks. A message says on how many tracks the contract was set and how many kept their own,
 - for many releases and tracks at once in the [Catalog manager](#catalog-manager).
 
 ## The release page
@@ -180,11 +181,11 @@ Click a release name anywhere to open its page. The heading shows the name (with
 
 Example: with 1,250.00 of income and −400.00 of expenses, **Net** shows 850.00.
 
-**Tracks.** The table has the columns `#`, **Title**, **Artist**, **ISRC**, **Length**, **Listen**, **Contract**, **Units** and **Income**. Click a heading to sort.
+**Tracks.** The table has the columns `#` (`disc-track`, such as `2-03`, when the release has more than one disc), **Title**, **Artist**, **ISRC**, **Length**, **Listen**, **Contract**, **Units** and **Income**. Click a heading to sort.
 
 - **Units** and **Income** are the units and amount of the income transactions booked on that track.
 - **Contract** shows the track's own contract. A track without one has an orange field **No contract** instead: choose a contract there and it is saved at once. **Set contract on all tracks** above the table writes one contract on every track that has none.
-- **Listen** holds the play buttons, or **No audio** when no audio file is attached to the track.
+- **Listen** holds the play buttons, or **No audio** when no audio file is attached to the track. Audio belongs to the recording: a track whose master was uploaded on another release it is on, such as the single, plays here too.
 - The pencil at the end of a row opens the track dialog **Edit {track title}** with all track details, the same one as in the track list and on the track page.
 - If income was booked on the release without a track, a last line reads **Booked on the release as a whole (album sales, additionals)** with that amount.
 - The button **… transactions** above the table opens the transaction list filtered to this release.
@@ -197,7 +198,7 @@ Example: with 1,250.00 of income and −400.00 of expenses, **Net** shows 850.00
 
 **The report.** How the income of the release developed, which platforms it came from and what each paid per stream, followed by **Tracks by income**; see [Reports and play counts](12-reports-and-play-counts.md).
 
-**Items.** Every name a statement, platform or manual entry used for the release or one of its tracks, 25 to a page and sortable. The columns are **Name on statements** (with the sources that used the name and its format group below), **Booked on** (the track, or **Whole release**, with the contract override if set), **Transactions** and **Amount**; see [Tracks, artists and items](21-tracks-artists-and-items.md#items).
+**Items.** Every name a statement, platform or manual entry used for the release or one of its tracks, 25 to a page and sortable. **Manage items** above the table opens the Items list filtered to this release, and the number of transactions of an item links to those transactions. The columns are **Name on statements** (with the sources that used the name and its format group below), **Booked on** (the track, or **Whole release**, with the contract override if set), **Transactions** and **Amount**; see [Tracks, artists and items](21-tracks-artists-and-items.md#items).
 
 **Notes.** Shown when the release has notes.
 
@@ -233,7 +234,6 @@ Example: for `Example Release` (EX001, UPC 4000000000001), **Find links** adds D
 When at least one track of a release has audio, two buttons appear above the track table:
 
 - **Play release** replaces the current queue with the tracks of the release and starts the first one.
-- **Set contract on all tracks** above the table opens a dialog with a contract field and the box **Also replace the contracts tracks already have**. Without the box only the tracks without a contract get it. An empty contract with the box ticked removes the contract from all tracks. A message says on how many tracks the contract was set and how many kept their own.
 - **Queue release** adds the tracks to the end of the queue. Tracks that are already queued are not added twice.
 
 The same two actions are available as icon buttons in the release list and on an artist's page. Tracks without audio are left out. See [Files, audio and delivery](22-files-audio-and-delivery.md#the-audio-player) for the player itself.

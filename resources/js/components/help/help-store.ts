@@ -43,12 +43,15 @@ export const HELP_TOPICS: [string, string][] = [
     ['/settings/connections', '42-connections'],
     ['/settings/label', '41-label-settings'],
     ['/settings/updates', '02-installation'],
+    ['/settings/backups', '04-deployment'],
+    ['/settings/terms', '05-terms-of-use'],
     ['/settings', '40-team-roles-and-sign-in'],
     ['/labels', '40-team-roles-and-sign-in'],
     ['/dashboard', '12-reports-and-play-counts'],
     ['/play-counts', '12-reports-and-play-counts'],
     ['/my-statements', '32-periods-statements-and-payouts'],
     ['/data-imports', '10-importing-statements'],
+    ['/invoices', '13-invoicing-distributors'],
     ['/transactions', '31-transactions'],
     ['/periods', '32-periods-statements-and-payouts'],
     ['/statements', '32-periods-statements-and-payouts'],
@@ -65,6 +68,9 @@ export const HELP_TOPICS: [string, string][] = [
     ['/contracts', '30-contracts-payees-and-ledgers'],
     ['/payees', '30-contracts-payees-and-ledgers'],
     ['/ledgers', '30-contracts-payees-and-ledgers'],
+    ['/agreement-templates', '35-agreements'],
+    ['/agreements', '35-agreements'],
+    ['/my-agreements', '35-agreements'],
 ];
 
 export const DEFAULT_TOPIC = '01-introduction';

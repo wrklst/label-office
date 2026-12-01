@@ -76,7 +76,7 @@ test('one invoice may bill several statements, and one statement may be split ov
         ->where('open.0.id', $q3->id)
         ->where('open.0.state', 'partly')
         ->where('open.0.remaining', '5.83')
-        ->where('invoices.0.net_total', '61.80'));
+        ->where('invoices.data.0.net_total', '61.80'));
 
     $this->post(route('invoices.store'), [
         // Zebralution's split of 15.0283: 9.20 and 5.82, a cent short of the rounded total.
@@ -254,4 +254,107 @@ test('another label\'s invoice can neither be changed nor removed', function () 
     $this->delete(route('invoices.destroy', $other))->assertNotFound();
 
     expect($other->refresh()->paid_on)->toBeNull();
+});
+
+test('lines of a statement that lie in a settled period stay, and the other lines still follow its invoice', function () {
+    Payout::factory()->create(['label_id' => $this->label->id, 'period_id' => Period::factory()->create(['label_id' => $this->label->id])->id]);
+    $statement = ($this->statement)(25.02, ['2026-01', '2026-02']);
+    [$settled, $held] = Transaction::query()->withoutGlobalScopes()->where('data_import_id', $statement->id)->orderBy('id')->get();
+    $settled->update(['paid_timestamp' => '2026-01-15']);
+    $held->update(['paid_timestamp' => null]);
+
+    $this->actingAs($this->admin)->post(route('invoices.store'), ['paid_on' => '2026-12-03', 'statements' => [['id' => $statement->id, 'amount' => '25.02']]])->assertSessionHasNoErrors();
+
+    expect($settled->refresh()->paid_timestamp->toDateString())->toBe('2026-01-15')
+        ->and($held->refresh()->paid_timestamp->toDateString())->toBe('2026-12-03');
+});
+
+test('a deleted import is no statement to invoice and its invoices bill nothing of it any more', function () {
+    $statement = ($this->statement)(25.02, ['2026-01']);
+    $other = ($this->statement)(15.03, ['2026-04']);
+    $this->actingAs($this->admin)->post(route('invoices.store'), ['statements' => [['id' => $statement->id, 'amount' => '25.02']]])->assertSessionHasNoErrors();
+
+    $this->delete(route('data-imports.destroy', $statement))->assertRedirect();
+
+    expect($statement->refresh())->status->value->toBe('deleted')->transactions_count->toBe(0)
+        ->and((float) $statement->total)->toBe(0.0)
+        ->and(Invoice::query()->sole()->statements()->count())->toBe(0);
+    ($this->page)()->assertInertia(fn (Assert $page) => $page->has('open', 1)->where('open.0.id', $other->id));
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('attention.uninvoiced', 1));
+    $this->get(route('data-imports.show', $statement))->assertInertia(fn (Assert $page) => $page->where('invoicing', null)->where('import.status', 'deleted'));
+});
+
+test('Update from Lexware Office goes on past an invoice it cannot read and says how many it could not', function () {
+    Sleep::fake();
+    $gone = '55555555-5555-4555-8555-555555555555';
+    $q2 = ($this->statement)(21.17, ['2026-04']);
+    $q3 = ($this->statement)(15.03, ['2026-07']);
+    $missing = Invoice::factory()->create(['label_id' => $this->label->id, 'lexware_id' => $gone, 'status' => 'open', 'net_total' => '21.17']);
+    $missing->statements()->attach($q2->id, ['amount' => '21.17']);
+    $found = Invoice::factory()->create(['label_id' => $this->label->id, 'lexware_id' => LEXWARE_INVOICE_ID, 'status' => 'open', 'net_total' => '15.03']);
+    $found->statements()->attach($q3->id, ['amount' => '15.03']);
+    Http::fake([
+        LEXWARE.'invoices/'.$gone => Http::response(['message' => 'Not found'], 404),
+        LEXWARE.'invoices/'.LEXWARE_INVOICE_ID => Http::response(['voucherNumber' => 'RE-2026-32', 'voucherDate' => '2026-11-03T00:00:00.000+01:00', 'voucherStatus' => 'paid', 'totalPrice' => ['totalNetAmount' => 15.03], 'address' => ['name' => 'Example Distribution GmbH']]),
+        LEXWARE.'payments/'.LEXWARE_INVOICE_ID => Http::response(['openAmount' => '0.00', 'paymentItems' => [['postingDate' => '2026-11-24T00:00:00.000+01:00']]]),
+    ]);
+
+    $this->actingAs($this->admin)->post(route('invoices.refresh'))->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'warning');
+
+    expect($missing->refresh()->error)->not->toBeNull()
+        ->and($found->refresh())->status->toBe('paid')->error->toBeNull()
+        ->and(Transaction::query()->withoutGlobalScopes()->where('data_import_id', $q3->id)->sole()->paid_timestamp->toDateString())->toBe('2026-11-24');
+});
+
+test('an invoice from Lexware Office is edited by hand only without a connection or when it was paid without a day', function () {
+    $paidOnly = Invoice::factory()->create(['label_id' => $this->label->id, 'lexware_id' => LEXWARE_INVOICE_ID, 'status' => 'open', 'number' => 'RE-1']);
+
+    $this->actingAs($this->admin)->put(route('invoices.update', $paidOnly), ['paid_on' => '2026-11-25'])->assertForbidden();
+
+    $paidOnly->update(['status' => 'paid', 'paid_on' => null]);
+    $this->put(route('invoices.update', $paidOnly), ['number' => 'changed'])->assertSessionHasErrors('paid_on');
+    $this->put(route('invoices.update', $paidOnly), ['number' => 'changed', 'paid_on' => '2026-11-25'])->assertSessionHasNoErrors();
+
+    expect($paidOnly->refresh())->number->toBe('RE-1')->status->toBe('paid')->and($paidOnly->paid_on->toDateString())->toBe('2026-11-25');
+
+    $this->label->update(['lexware_key' => null]);
+    $open = Invoice::factory()->create(['label_id' => $this->label->id, 'lexware_id' => '66666666-6666-4666-8666-666666666666', 'status' => 'draft']);
+    $this->put(route('invoices.update', $open), ['number' => 'RE-2'])->assertSessionHasNoErrors();
+
+    expect($open->refresh())->number->toBe('RE-2')->status->toBe('draft');
+});
+
+test('editing a failed draft clears its error', function () {
+    $failed = Invoice::factory()->create(['label_id' => $this->label->id, 'status' => 'failed', 'error' => 'Lexware Office did not answer; check your drafts there.']);
+
+    $this->actingAs($this->admin)->put(route('invoices.update', $failed), ['number' => 'RE-3'])->assertSessionHasNoErrors();
+
+    expect($failed->refresh())->status->toBe('open')->error->toBeNull();
+});
+
+test('an invoice is not linked to statements that add up to more than it bills', function () {
+    Sleep::fake();
+    $q2 = ($this->statement)(21.1699, ['2026-04']);
+    Http::fake([
+        LEXWARE.'invoices/'.LEXWARE_INVOICE_ID => Http::response(['voucherNumber' => 'RE15402', 'voucherDate' => '2026-11-18T00:00:00.000+01:00', 'voucherStatus' => 'open', 'totalPrice' => ['totalNetAmount' => 9.20], 'address' => ['contactId' => CONTACT_ID, 'name' => 'Zebralution GmbH']]),
+    ]);
+
+    $this->actingAs($this->admin)->post(route('invoices.link'), ['lexware_id' => LEXWARE_INVOICE_ID, 'statements' => [['id' => $q2->id, 'amount' => '21.17']]])
+        ->assertSessionHasErrors('statements');
+    expect(Invoice::query()->count())->toBe(0);
+
+    $this->post(route('invoices.link'), ['lexware_id' => LEXWARE_INVOICE_ID, 'statements' => [['id' => $q2->id, 'amount' => '9.20']]])->assertSessionHasNoErrors();
+    expect(Invoice::query()->count())->toBe(1);
+});
+
+test('the invoices are paged and sort by date, status and the day they were paid', function () {
+    $dates = ['2026-01-10' => null, '2026-02-10' => '2026-12-01', '2026-03-10' => '2026-11-01'];
+
+    foreach ($dates as $issued => $paid) {
+        Invoice::factory()->create(['label_id' => $this->label->id, 'issued_on' => $issued, 'paid_on' => $paid, 'status' => $paid === null ? 'open' : 'paid']);
+    }
+
+    ($this->page)()->assertInertia(fn (Assert $page) => $page->where('invoices.total', 3)->where('invoices.data.0.issued_on', '2026-03-10'));
+    ($this->page)(['invoices_sort' => 'paid_on', 'invoices_direction' => 'desc'])->assertInertia(fn (Assert $page) => $page
+        ->where('invoices.data.0.paid_on', '2026-12-01')->where('invoices.data.2.paid_on', null)->where('filters.invoices_sort', 'paid_on'));
 });

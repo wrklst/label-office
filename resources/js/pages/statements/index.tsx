@@ -3,6 +3,7 @@ import { FilterBar } from '@/components/filter-bar';
 import { Amount } from '@/components/amount';
 import { EmptyState, Page, Panel } from '@/components/page';
 import { Pagination } from '@/components/pagination';
+import { RecordLink, recordLinkClass } from '@/components/record-link';
 import { SortableHead } from '@/components/sortable-head';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,7 @@ import { serverSorter } from '@/hooks/use-table-sort';
 import type { SortDirection } from '@/hooks/use-table-sort';
 import { date } from '@/lib/format';
 import { index as portal } from '@/routes/portal';
-import { index as periods } from '@/routes/periods';
+import { index as periods, show as showPeriod } from '@/routes/periods';
 import { index, show } from '@/routes/statements';
 import type { Paginated } from '@/types';
 
@@ -30,6 +31,8 @@ type Statement = {
     balance: string;
     payable: string;
     revision_of_id: number | null;
+    payee_id: number;
+    period_id: number;
     payee: string | null;
     period: string | null;
     published: boolean;
@@ -137,7 +140,7 @@ export default function Statements({
                                     first="desc"
                                     className="text-right"
                                 >
-                                    Payable
+                                    Still to pay
                                 </SortableHead>
                             </TableRow>
                         </TableHeader>
@@ -152,14 +155,23 @@ export default function Statements({
                                     }
                                 >
                                     <TableCell>
-                                        <Link
-                                            href={show(statement.id)}
-                                            className="font-medium underline decoration-muted-foreground/40 underline-offset-4"
+                                        <RecordLink
+                                            to="payee"
+                                            id={statement.payee_id}
                                         >
                                             {statement.payee ?? statement.name}
+                                        </RecordLink>
+                                    </TableCell>
+                                    <TableCell>
+                                        <Link
+                                            href={showPeriod(
+                                                statement.period_id,
+                                            )}
+                                            className={recordLinkClass}
+                                        >
+                                            {statement.period}
                                         </Link>
                                     </TableCell>
-                                    <TableCell>{statement.period}</TableCell>
                                     <TableCell>
                                         <span className="flex gap-1">
                                             {statement.archived ? (
@@ -184,7 +196,12 @@ export default function Statements({
                                         </span>
                                     </TableCell>
                                     <TableCell>
-                                        {date(statement.created_at)}
+                                        <Link
+                                            href={show(statement.id)}
+                                            className="font-medium underline decoration-muted-foreground/40 underline-offset-4"
+                                        >
+                                            {date(statement.created_at)}
+                                        </Link>
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <Amount value={statement.balance} />

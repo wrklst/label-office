@@ -47,7 +47,7 @@ test('a payee signs in with an emailed code and reads their overview, payouts an
         ->assertDontSee('Transactions')
         ->click('a:has-text("2026 Q1")')
         ->assertSee('Example Payee – 2026 Q1')
-        ->assertSee('Still payable')
+        ->assertSee('Still to pay')
         ->assertNoJavaScriptErrors();
 
     $this->assertAuthenticatedAs($user);

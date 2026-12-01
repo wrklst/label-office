@@ -96,3 +96,26 @@ test('a payee cannot delete payouts', function () {
 
     $this->assertModelExists($payout);
 });
+
+test('the date and memo of a payout can be corrected but not its amount', function () {
+    $label = Label::factory()->create();
+    $payout = Payout::factory()->create(['label_id' => $label->id, 'total' => '30', 'paid_on' => '2026-04-10', 'memo' => null]);
+
+    $this->actingAs(labelAdmin($label))
+        ->put(route('payouts.update', $payout), ['paid_on' => '2026-04-12', 'memo' => 'Example transfer', 'total' => '99'])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.message', 'Payout saved.');
+
+    expect($payout->refresh())->memo->toBe('Example transfer')->total->toEqual(30)
+        ->and($payout->paid_on->toDateString())->toBe('2026-04-12');
+});
+
+test('a payout needs a paid date and belongs to its own label', function () {
+    $label = Label::factory()->create();
+    $payout = Payout::factory()->create(['label_id' => $label->id]);
+    $foreign = Payout::factory()->create(['label_id' => Label::factory()]);
+    $this->actingAs(labelAdmin($label));
+
+    $this->put(route('payouts.update', $payout), ['paid_on' => ''])->assertSessionHasErrors('paid_on');
+    $this->put(route('payouts.update', $foreign), ['paid_on' => '2026-04-12'])->assertNotFound();
+});

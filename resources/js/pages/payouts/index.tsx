@@ -1,12 +1,16 @@
 import { Link, usePage } from '@inertiajs/react';
+import { Pencil } from 'lucide-react';
 import PayoutController from '@/actions/App/Http/Controllers/PayoutController';
 import { FilterBar } from '@/components/filter-bar';
 import { Amount } from '@/components/amount';
 import { DeleteButton } from '@/components/delete-button';
+import { Field } from '@/components/field';
+import { FormDialog } from '@/components/form-dialog';
 import { EmptyState, Page, Panel } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { SortableHead } from '@/components/sortable-head';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
     Table,
     TableBody,
@@ -132,7 +136,7 @@ export default function Payouts({
                                 >
                                     Amount
                                 </SortableHead>
-                                <TableHead className="w-12" />
+                                <TableHead className="w-24" />
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -177,13 +181,68 @@ export default function Payouts({
                                         <Amount value={payout.total} />
                                     </TableCell>
                                     <TableCell>
-                                        <DeleteButton
-                                            url={PayoutController.destroy.url(
-                                                payout.id,
-                                            )}
-                                            title={`Delete payout to ${payout.payee}?`}
-                                            description={`The ${money(payout.total, currency)} paid to ${payout.payee} for ${payout.period} becomes payable again. Statements already generated keep showing it until you regenerate them.`}
-                                        />
+                                        <div className="flex justify-end">
+                                            <FormDialog
+                                                title={`Edit payout to ${payout.payee}`}
+                                                description={`The ${money(payout.total, currency)} stays as it is. To change the amount, delete the payout and book it again.`}
+                                                form={PayoutController.update.form(
+                                                    payout.id,
+                                                )}
+                                                trigger={
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        aria-label={`Edit payout to ${payout.payee}`}
+                                                    >
+                                                        <Pencil className="text-muted-foreground" />
+                                                    </Button>
+                                                }
+                                            >
+                                                {(errors) => (
+                                                    <>
+                                                        <Field
+                                                            label="Paid date"
+                                                            htmlFor={`paid_on_${payout.id}`}
+                                                            error={
+                                                                errors.paid_on
+                                                            }
+                                                            required
+                                                        >
+                                                            <Input
+                                                                id={`paid_on_${payout.id}`}
+                                                                name="paid_on"
+                                                                type="date"
+                                                                defaultValue={
+                                                                    payout.paid_on
+                                                                }
+                                                                required
+                                                            />
+                                                        </Field>
+                                                        <Field
+                                                            label="Memo"
+                                                            htmlFor={`memo_${payout.id}`}
+                                                            error={errors.memo}
+                                                        >
+                                                            <Input
+                                                                id={`memo_${payout.id}`}
+                                                                name="memo"
+                                                                defaultValue={
+                                                                    payout.memo ??
+                                                                    ''
+                                                                }
+                                                            />
+                                                        </Field>
+                                                    </>
+                                                )}
+                                            </FormDialog>
+                                            <DeleteButton
+                                                url={PayoutController.destroy.url(
+                                                    payout.id,
+                                                )}
+                                                title={`Delete payout to ${payout.payee}?`}
+                                                description={`The ${money(payout.total, currency)} paid to ${payout.payee} for ${payout.period} becomes payable again. Statements already generated keep showing it until you regenerate them.`}
+                                            />
+                                        </div>
                                     </TableCell>
                                 </TableRow>
                             ))}

@@ -186,6 +186,7 @@ class BandcampSync
     private function withoutImported(Label $label, array $lines): array
     {
         $known = ['items' => [], 'reported' => [], 'migrated' => []];
+        $skipped = $this->skipped($label);
         $orderIds = array_values(array_unique(array_filter(array_column($lines, 'bandcamp_transaction_id'), fn (string $id): bool => $id !== '')));
 
         foreach (array_chunk($orderIds, 500) as $chunk) {
@@ -193,8 +194,12 @@ class BandcampSync
             $known = ['items' => $known['items'] + $stored['items'], 'reported' => $known['reported'] + $stored['reported'], 'migrated' => $known['migrated'] + $stored['migrated']];
         }
 
-        return array_values(array_filter($lines, function (array $line) use (&$known): bool {
+        return array_values(array_filter($lines, function (array $line) use (&$known, $skipped): bool {
             $orderId = $line['bandcamp_transaction_id'];
+
+            if (isset($skipped["{$orderId}:{$line['bandcamp_transaction_item_id']}"])) {
+                return false;
+            }
 
             if ($line['bandcamp_transaction_item_id'] !== '' && isset($known['items']["{$orderId}:{$line['bandcamp_transaction_item_id']}"])) {
                 return false;
@@ -210,6 +215,36 @@ class BandcampSync
 
             return true;
         }));
+    }
+
+    /**
+     * The sales someone decided against: lines left out on a duplicate
+     * review, and those of a review import that was deleted. Their
+     * transactions are gone, so without this the next sync would fetch
+     * them again and ask again.
+     *
+     * @return array<string, true> By "order:item".
+     */
+    private function skipped(Label $label): array
+    {
+        $skipped = [];
+        $imports = DataImport::query()->withoutGlobalScopes()->where('label_id', $label->id)->where('importer', self::IMPORTER)
+            ->whereIn('status', [ImportStatus::Imported, ImportStatus::Deleted])
+            ->where(fn ($query) => $query->whereNotNull('metadata->resolved_duplicates')->orWhereNotNull('metadata->duplicates'))
+            ->get(['status', 'metadata']);
+
+        foreach ($imports as $import) {
+            $decided = array_filter($import->metadata['resolved_duplicates'] ?? [], fn (array $duplicate): bool => ($duplicate['decision'] ?? null) === 'skip');
+            $held = $import->status === ImportStatus::Deleted ? ($import->metadata['duplicates'] ?? []) : [];
+
+            foreach ([...$decided, ...$held] as $duplicate) {
+                foreach ($duplicate['items'] ?? [] as $item) {
+                    $skipped[$item] = true;
+                }
+            }
+        }
+
+        return $skipped;
     }
 
     /**

@@ -22,14 +22,16 @@ Open **Catalog → Tracks**. The list shows 50 tracks per page, ordered by title
 | Listen   | Play buttons, or **No audio** when no audio file is attached. |
 
 - **Search title or ISRC…** matches part of the title or of the ISRC. You can type the ISRC with or without dashes.
-- **All releases** narrows the list to one release.
+- **All releases** narrows the list to one release; the track and disc number shown and edited are then those on that release.
+- **All artists** narrows the list to the tracks an artist is on, as main artist or in a further credit.
+- **Without contract** lists the tracks that have no contract, including a recording that has none on one of its releases.
 - **Clear filters** appears when a search or filter is set and resets it.
 
 A track that is on several releases is one row in this list, naming all its releases. Narrow the list to a release to see the tracks on it.
 
 - Click a column heading to sort (Title, Artist, Release, ISRC, Contract), again to reverse, and a third time to return to the default order. **Listen** cannot be sorted.
 
-The pencil at the end of a row opens the track dialog **Edit {track title}**. The bin opens the dialog **Delete {track title}?**, which says that the track's transactions stay on the release but lose the track and any track-level contract.
+The pencil at the end of a row opens the track dialog **Edit {track title}**. The bin opens the dialog **Delete {track title}?**, which says that the track's transactions stay on the release but lose the track and any track-level contract. A track that is on several releases is deleted from all of them: the dialog names them. To take it off one release only, remove its row in that release's edit form.
 
 ### Editing a track: the track dialog
 
@@ -92,7 +94,7 @@ Click a track title anywhere to open its page. The heading shows the title (with
 | Earned from airplay | The sum of the amounts of those entries.                                                                                          |
 | Findings to review  | The number of research findings you have not kept or dismissed yet, and when the track was last researched.                       |
 
-**Details.** ISRC, Release, Contract, Length, Track number, Genre, BPM / key and ISWC. The contract is the track's own, or **–** when it has none.
+**Details.** ISRC, Release, Contract, Length, Track number, Genre, BPM / key and ISWC. The contract is the track's own, or **–** when it has none. Composers, lyricists, producers, publishers, language, explicit, the ℗ line and the AI declarations are added when they are filled in. The **Lyrics** panel below shows the lyrics, when there are any.
 
 **On … releases.** Shown only when the recording is on more than one release. It lists each release with its catalog number and **Income there**, the income booked on the track of that release. The entry you opened is marked `(this entry)`.
 
@@ -120,7 +122,7 @@ Open **Catalog → Artists**. The list shows 50 artists per page, ordered by nam
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Name     | The name, linked to the artist page, with a badge `alias of …` where it is an alias, and `also …` with its aliases below it.                                                      |
 | Releases | The number of releases the artist is on in any role: main artist, a further credit, or on one of its tracks. A number above zero links to the release list filtered the same way. |
-| Tracks   | The number of tracks the artist is on, as main artist or in a further credit.                                                                                                     |
+| Tracks   | The number of tracks the artist is on, as main artist or in a further credit. A number above zero links to the track list filtered the same way.                                  |
 | Notes    | Your notes.                                                                                                                                                                       |
 
 **Search artists…** matches part of the name or of an alias. Every column except the bin can be sorted.
@@ -128,7 +130,7 @@ Open **Catalog → Artists**. The list shows 50 artists per page, ordered by nam
 To add an artist:
 
 1. Click **New artist**.
-2. Enter the **Name**. Optionally fill **Alias of**, **Spotify ID**, **Discogs search name** and **Notes**.
+2. Enter the **Name**. Optionally fill **Alias of**, **Spotify ID** and **Notes**.
 3. Click **Create artist**.
 
 The pencil in a row opens the same fields for editing. The bin opens the dialog **Delete {artist name}?**, which says that releases and tracks of the artist stay in the catalog but lose their artist.
@@ -139,7 +141,8 @@ Set **Alias of** when an artist is another name of an artist already in your cat
 
 - The artist list shows an alias under its artist, not as a row of its own. Tick **Aliases** to show them as rows of their own and edit or delete an alias. The search also finds an artist by the name of an alias.
 - The artist page names its aliases under the title; the page of an alias links to its artist.
-- A release or a track that an import creates under the name of an alias belongs to the main artist. Releases and tracks that were given to the alias before stay with it until you change their artist.
+- A release or a track that an import creates under the name of an alias belongs to the main artist. Releases and tracks that were given to the alias before stay with it, unless you tick **Move its N releases and M tracks to {main artist}**, which appears in the dialog once an artist is chosen under **Alias of**: they then move to the main artist, as main artist and in further credits, without doubling a credit the main artist already has.
+- **Alias of** only offers artists that are not aliases themselves.
 
 Rules:
 
@@ -157,6 +160,8 @@ Click an artist name anywhere to open the page. It shows:
 - **Releases**: every release the artist is on, as main artist, in any credit role or with one of their tracks, newest first by default. The columns are **Release**, **Catalog number**, **Released** and **Income**, with the buttons to play or queue the whole release. Sortable, 25 to a page. On a release of another artist, **Income** is what this artist's tracks earned on it.
 - **Contracts and payees**: the contracts of these releases and tracks, each with its payees and their share. A track has its own contract, or none.
 - **Tracks**: every track the artist is on, as main artist or in any credit role, with **Release**, **ISRC**, **Airplay** (the number of airplay entries) and **Income**. Sortable, 25 to a page. A recording that is on several releases is one row naming all of them, with airplay and income added up.
+
+When a **Spotify ID** is stored, a link **Spotify artist page** under the title opens the artist on Spotify.
 
 **Edit** in the header opens a dialog with the same fields as **New artist**. **Delete** opens the dialog **Delete {artist name}?**; after you confirm you return to the artist list.
 
@@ -204,15 +209,15 @@ Every release also has one item named `[Additionals]`. It carries transactions y
 
 Open **Catalog → Items**. The list shows 50 items per page, with unassigned items first.
 
-| Column            | What it shows                                                                  |
-| ----------------- | ------------------------------------------------------------------------------ |
-| Item              | The name from the statement, with the artist name from the statement below it. |
-| Format group      | The group, or `–` when the format was not recognised.                          |
-| Release           | The release the item is assigned to, or the red badge **Unassigned**.          |
-| ISRC / UPC        | The ISRC from the statement, or the UPC when there is no ISRC.                 |
-| Contract override | A contract set on the item itself, if any.                                     |
-| Transactions      | The number of transactions booked on the item.                                 |
-| Total             | The sum of those transactions.                                                 |
+| Column            | What it shows                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Item              | The name from the statement, with the artist name from the statement below it.                                     |
+| Format group      | The group, or `–` when the format was not recognised.                                                              |
+| Release           | The release the item is assigned to, or the red badge **Unassigned**; the track it is booked on is shown below it. |
+| ISRC / UPC        | The ISRC from the statement, or the UPC when there is no ISRC.                                                     |
+| Contract override | A contract set on the item itself, if any.                                                                         |
+| Transactions      | The number of transactions booked on the item, linked to the transaction list filtered to the item.                |
+| Total             | The sum of those transactions.                                                                                     |
 
 - **Search name, ISRC, UPC…** also matches the catalog number.
 - **Clear filters** appears when a search or filter is set and resets it.
@@ -229,6 +234,8 @@ Income on an unassigned item stays with the label until you assign the item.
 3. Choose the **Release**.
 4. Choose the **Track**, or leave it at **Whole release** when the item is the release itself, for example an album download.
 5. Click **Save**.
+
+To assign several items to one release at once, tick them in the first column (the box in the heading ticks the page) and click **Assign selected to release…**. They are assigned as the whole release, and their transactions move with them; the message tells how many items and transactions. The **[Additionals]** items have no box.
 
 All transactions of the item move with it to the release and track you chose. The confirmation tells you how many were moved.
 

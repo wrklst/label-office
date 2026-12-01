@@ -1,7 +1,7 @@
 import { MoneyFlow } from '@/components/money-flow';
 import type { Flow } from '@/components/money-flow';
 import { Link, router, setLayoutProps } from '@inertiajs/react';
-import { Banknote, FileText, Pencil, Send } from 'lucide-react';
+import { Banknote, FileText, Pencil, Send, Undo2 } from 'lucide-react';
 import PeriodController from '@/actions/App/Http/Controllers/PeriodController';
 import { Amount } from '@/components/amount';
 import { IncomeReport } from '@/components/income-report';
@@ -28,7 +28,13 @@ import { count, date, money, plural, today } from '@/lib/format';
 import { index as catalog } from '@/routes/catalog';
 import { create as createImport } from '@/routes/data-imports';
 import { index as items } from '@/routes/items';
-import { index, payee as payeeBreakdown } from '@/routes/periods';
+import { index as invoices } from '@/routes/invoices';
+import { index as payouts } from '@/routes/payouts';
+import {
+    index,
+    payee as payeeBreakdown,
+    show as showPeriod,
+} from '@/routes/periods';
 import { show as showRelease } from '@/routes/releases';
 import { show as showStatement } from '@/routes/statements';
 import { index as transactions } from '@/routes/transactions';
@@ -41,6 +47,7 @@ type PayeeRow = {
     payee_name: string;
     totals: PayeeTotals;
     unrecouped: boolean;
+    settled_on: { id: number; name: string } | null;
     statement: { id: number; published: boolean; created_at: string } | null;
 };
 
@@ -81,6 +88,7 @@ type Props = {
             total: string;
         }[];
     };
+    waiting: { lines: number; total: string };
     payees: PayeeRow[];
 };
 
@@ -106,6 +114,7 @@ export default function ShowPeriod({
     flow,
     report,
     audit,
+    waiting,
     payees,
 }: Props) {
     const { rows: payeeRows, sorter } = useTableSort(payees, PAYEE_COLUMNS);
@@ -116,6 +125,10 @@ export default function ShowPeriod({
     const drafts = payees.filter(
         (row) => row.statement && !row.statement.published,
     ).length;
+    const published = payees.filter((row) => row.statement?.published).length;
+    const owed = (row: PayeeRow) =>
+        !row.settled_on && Number(floorToCents(row.totals.outstanding)) > 0;
+    const toPay = payees.filter(owed);
 
     setLayoutProps({
         breadcrumbs: [
@@ -228,7 +241,12 @@ export default function ShowPeriod({
                     }
                     hint={
                         <>
-                            Paid{' '}
+                            <Link
+                                href={payouts({ query: { period: period.id } })}
+                                className={recordLinkClass}
+                            >
+                                Paid
+                            </Link>{' '}
                             <Amount
                                 value={totals.total_paid}
                                 currency={currency}
@@ -256,6 +274,20 @@ export default function ShowPeriod({
                 title="1. Check the data"
                 description="Anything listed here earns nothing for payees until it is fixed."
             >
+                {waiting.lines > 0 && (
+                    <p className="mb-3 text-sm">
+                        {plural(waiting.lines, 'income line')} worth{' '}
+                        <Amount value={waiting.total} currency={currency} /> in
+                        no period yet: the invoice of their statement is not
+                        paid. They count once it is.{' '}
+                        <Link
+                            href={invoices()}
+                            className="underline underline-offset-4"
+                        >
+                            Open Invoices
+                        </Link>
+                    </p>
+                )}
                 {audit.transactions === 0 ? (
                     <p className="text-sm">
                         No transactions were paid in this period.{' '}
@@ -418,6 +450,70 @@ export default function ShowPeriod({
                                     Publish {plural(drafts, 'draft')}
                                 </Button>
                             )}
+                            {published > 0 && (
+                                <FormDialog
+                                    title={`Unpublish ${plural(published, 'statement')}?`}
+                                    description={`${period.name} disappears from My statements of every payee. The statements stay as drafts and can be published again.`}
+                                    form={PeriodController.unpublish.form(
+                                        period.id,
+                                    )}
+                                    submitLabel="Unpublish all"
+                                    trigger={
+                                        <Button size="sm" variant="outline">
+                                            <Undo2 />
+                                            Unpublish all
+                                        </Button>
+                                    }
+                                >
+                                    {() => null}
+                                </FormDialog>
+                            )}
+                            {toPay.length > 0 && (
+                                <FormDialog
+                                    title={`Book payouts to ${plural(toPay.length, 'payee')}`}
+                                    description="Records a payout of the full amount still to pay for every payee who has something to pay, each booked against the payee's ledgers, largest balance first. A payee already paid on a later period is left out."
+                                    form={PeriodController.payoutAll.form(
+                                        period.id,
+                                    )}
+                                    submitLabel="Book all payouts"
+                                    trigger={
+                                        <Button size="sm" variant="outline">
+                                            <Banknote />
+                                            Book all payouts
+                                        </Button>
+                                    }
+                                >
+                                    {(errors) => (
+                                        <>
+                                            <Field
+                                                label="Paid date"
+                                                htmlFor="all_paid_on"
+                                                error={errors.paid_on}
+                                                required
+                                            >
+                                                <Input
+                                                    id="all_paid_on"
+                                                    name="paid_on"
+                                                    type="date"
+                                                    defaultValue={today()}
+                                                    required
+                                                />
+                                            </Field>
+                                            <Field
+                                                label="Memo"
+                                                htmlFor="all_memo"
+                                                error={errors.memo}
+                                            >
+                                                <Input
+                                                    id="all_memo"
+                                                    name="memo"
+                                                    placeholder="Bank transfer, invoice no.…"
+                                                />
+                                            </Field>
+                                        </>
+                                    )}
+                                </FormDialog>
+                            )}
                         </div>
                     )
                 }
@@ -545,10 +641,24 @@ export default function ShowPeriod({
                                         />
                                     </TableCell>
                                     <TableCell className="text-right font-medium">
-                                        <Amount
-                                            value={row.totals.outstanding}
-                                            currency={currency}
-                                        />
+                                        {row.settled_on ? (
+                                            <span className="text-sm font-normal text-muted-foreground">
+                                                settled on{' '}
+                                                <Link
+                                                    href={showPeriod(
+                                                        row.settled_on.id,
+                                                    )}
+                                                    className={recordLinkClass}
+                                                >
+                                                    {row.settled_on.name}
+                                                </Link>
+                                            </span>
+                                        ) : (
+                                            <Amount
+                                                value={row.totals.outstanding}
+                                                currency={currency}
+                                            />
+                                        )}
                                     </TableCell>
                                     <TableCell>
                                         {row.statement ? (
@@ -592,11 +702,7 @@ export default function ShowPeriod({
                                             >
                                                 <FileText className="text-muted-foreground" />
                                             </Button>
-                                            {Number(
-                                                floorToCents(
-                                                    row.totals.outstanding,
-                                                ),
-                                            ) > 0 && (
+                                            {owed(row) && (
                                                 <FormDialog
                                                     title={`Book payout to ${row.payee_name}`}
                                                     description="Book a payment you have made. It is booked against the payee's ledgers, largest balance first."

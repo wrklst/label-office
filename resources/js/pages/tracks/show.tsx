@@ -14,7 +14,7 @@ import { Pagination } from '@/components/pagination';
 import { TrackActions } from '@/components/player/track-actions';
 import { RecordLink } from '@/components/record-link';
 import { SortableHead } from '@/components/sortable-head';
-import { TrackDialog } from '@/components/track-dialog';
+import { TrackDialog, trackDeleteDescription } from '@/components/track-dialog';
 import type { EditableTrack } from '@/components/track-fields';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,7 @@ import { index, show as showTrack } from '@/routes/tracks';
 import type { Paginated } from '@/types';
 import { index as transactions } from '@/routes/transactions';
 import { ORIGINS } from '@/lib/origins';
+import { AI_LEVELS } from '@/components/ai-field';
 
 type Named = { id: number; name: string };
 
@@ -94,6 +95,19 @@ type Props = {
     searchAvailable: boolean;
     genreOptions: string[];
 };
+
+const CREDITS = [
+    ['composers', 'Composers'],
+    ['lyricists', 'Lyricists'],
+    ['producers', 'Producers'],
+    ['publishers', 'Publishers'],
+] as const;
+
+const AI_FIELDS = [
+    ['ai_recording', 'AI in the recording'],
+    ['ai_composition', 'AI in the composition'],
+    ['ai_lyrics', 'AI in the lyrics'],
+] as const;
 
 function Fact({
     label,
@@ -216,7 +230,7 @@ export default function ShowTrack({
                         url={TrackController.destroy.url(track.id)}
                         label="Delete"
                         title={`Delete ${track.name}?`}
-                        description="Its transactions stay on the release but lose the track and any track-level contract."
+                        description={trackDeleteDescription(releases)}
                     />
                 </>
             }
@@ -302,8 +316,45 @@ export default function ShowTrack({
                             .join(' · ') || '–'}
                     </Fact>
                     <Fact label="ISWC">{track.iswc ?? '–'}</Fact>
+                    {CREDITS.map(([key, label]) =>
+                        track.credits?.[key]?.length ? (
+                            <Fact key={key} label={label}>
+                                {track.credits[key].join(', ')}
+                            </Fact>
+                        ) : null,
+                    )}
+                    {track.language && (
+                        <Fact label="Language">{track.language}</Fact>
+                    )}
+                    {track.explicit && (
+                        <Fact label="Explicit">
+                            {track.explicit === 'explicit'
+                                ? 'Explicit'
+                                : 'Clean version'}
+                        </Fact>
+                    )}
+                    {track.p_line && <Fact label="℗ line">{track.p_line}</Fact>}
+                    {AI_FIELDS.map(([key, label]) =>
+                        track[key] ? (
+                            <Fact key={key} label={label}>
+                                {
+                                    AI_LEVELS[
+                                        track[key] as keyof typeof AI_LEVELS
+                                    ]
+                                }
+                            </Fact>
+                        ) : null,
+                    )}
                 </dl>
             </Panel>
+
+            {track.lyrics && (
+                <Panel title="Lyrics">
+                    <p className="max-w-3xl text-sm whitespace-pre-wrap">
+                        {track.lyrics}
+                    </p>
+                </Panel>
+            )}
 
             <PlatformLinks
                 owner={{ track_id: track.id }}

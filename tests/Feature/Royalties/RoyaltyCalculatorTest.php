@@ -318,14 +318,14 @@ test('naming who an expense was paid to does not touch that payee\'s ledger', fu
         ->and($report['totals']['total_payable'])->toBe('30.000000000000000');
 });
 
-test('a balance paid on a later period cannot be paid again on the earlier one', function () {
+test('a payee who has a payout on a later period cannot be paid on the earlier one', function () {
     transaction(['total' => '100']);
     $next = Period::factory()->create(['label_id' => $this->label->id, 'name' => '2026 Q2', 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30']);
     $payouts = app(PayoutService::class);
     $payouts->record($next, $this->payee, '50', '2026-07-10');
 
     $payouts->record($this->period, $this->payee, '50', '2026-07-11');
-})->throws(ValidationException::class, 'The payout exceeds the 0.00 payable');
+})->throws(ValidationException::class, 'Book it on 2026 Q2.');
 
 test('a payee with two splits of one contract sees the income once at the combined split', function () {
     $territory = Territory::factory()->create(['label_id' => $this->label->id, 'countries' => ['DE']]);

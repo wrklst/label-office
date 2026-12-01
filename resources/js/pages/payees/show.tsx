@@ -52,6 +52,7 @@ type Props = {
         total: string;
         paid_on: string;
         period: string | null;
+        period_id: number | null;
         memo: string | null;
     }>;
     statements: Paginated<{
@@ -131,7 +132,7 @@ export default function ShowPayee({
     return (
         <Page
             title={payee.name}
-            description={payee.notes ?? payee.email ?? undefined}
+            description={payee.notes ?? undefined}
             actions={
                 <>
                     <Button variant="outline" asChild>
@@ -172,6 +173,49 @@ export default function ShowPayee({
                 </>
             }
         >
+            {(payee.legal_name ||
+                payee.email ||
+                payee.address ||
+                payee.country ||
+                payee.vat_id ||
+                (payee.tags ?? []).length > 0) && (
+                <Panel title="Details">
+                    <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                        {(
+                            [
+                                ['Legal name', payee.legal_name],
+                                ['Email', payee.email],
+                                ['Address', payee.address],
+                                ['Country', payee.country],
+                                ['VAT ID', payee.vat_id],
+                            ] as const
+                        )
+                            .filter(([, value]) => value)
+                            .map(([label, value]) => (
+                                <div key={label}>
+                                    <dt className="text-muted-foreground">
+                                        {label}
+                                    </dt>
+                                    <dd className="whitespace-pre-wrap">
+                                        {value}
+                                    </dd>
+                                </div>
+                            ))}
+                        {(payee.tags ?? []).length > 0 && (
+                            <div>
+                                <dt className="text-muted-foreground">Tags</dt>
+                                <dd className="flex flex-wrap gap-1">
+                                    {(payee.tags ?? []).map((tag) => (
+                                        <Badge key={tag} variant="secondary">
+                                            {tag}
+                                        </Badge>
+                                    ))}
+                                </dd>
+                            </div>
+                        )}
+                    </dl>
+                </Panel>
+            )}
             {summary && period ? (
                 <>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -182,7 +226,7 @@ export default function ShowPayee({
                             }
                         />
                         <Stat
-                            label="Payable now"
+                            label="Still to pay"
                             value={
                                 <Amount value={summary.totals.outstanding} />
                             }
@@ -433,7 +477,7 @@ export default function ShowPayee({
                                             first="desc"
                                             className="text-right"
                                         >
-                                            Payable
+                                            Still to pay
                                         </SortableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -518,7 +562,12 @@ export default function ShowPayee({
                                                 {date(payout.paid_on)}
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">
-                                                {payout.period ?? '–'}
+                                                <RecordLink
+                                                    to="period"
+                                                    id={payout.period_id}
+                                                >
+                                                    {payout.period ?? '–'}
+                                                </RecordLink>
                                             </TableCell>
                                             <TableCell className="text-muted-foreground">
                                                 {payout.memo ?? '–'}

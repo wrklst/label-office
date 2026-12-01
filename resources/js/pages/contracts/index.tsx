@@ -34,11 +34,13 @@ type Contract = {
     items_count: number;
     children_count: number;
     parents_count: number;
+    transactions_count: number;
     splits: {
         payee: string | null;
         payee_id: number | null;
         split_amount: string;
         ledger: string | null;
+        territory: string | null;
     }[];
 };
 
@@ -129,15 +131,21 @@ export default function Contracts({
                         </TableHeader>
                         <TableBody>
                             {contracts.data.map((contract) => {
+                                // As on the form: what the label keeps is what the worldwide splits leave; a split for a territory comes on top there.
                                 const paid = contract.splits.reduce(
                                     (sum, split) =>
-                                        sum + Number(split.split_amount),
+                                        sum +
+                                        (split.territory
+                                            ? 0
+                                            : Number(split.split_amount)),
                                     0,
                                 );
                                 const segments = [
                                     ...contract.splits.map((split) => ({
                                         label: split.payee ?? 'Payee',
-                                        value: Number(split.split_amount),
+                                        value: split.territory
+                                            ? 0
+                                            : Number(split.split_amount),
                                     })),
                                     {
                                         label: 'Label',
@@ -165,7 +173,8 @@ export default function Contracts({
                                     contract.releases_count +
                                     contract.tracks_count +
                                     contract.items_count +
-                                    contract.parents_count;
+                                    contract.parents_count +
+                                    contract.transactions_count;
 
                                 return (
                                     <TableRow key={contract.id}>
@@ -261,9 +270,13 @@ export default function Contracts({
                                                                         }
                                                                     </RecordLink>{' '}
                                                                     <span className="text-muted-foreground tabular-nums">
+                                                                        {split.territory &&
+                                                                            '+'}
                                                                         {percent(
                                                                             split.split_amount,
                                                                         )}
+                                                                        {split.territory &&
+                                                                            ` in ${split.territory}`}
                                                                     </span>
                                                                     {split.ledger && (
                                                                         <span className="text-muted-foreground">
@@ -346,6 +359,11 @@ export default function Contracts({
                                                           plural(
                                                               contract.parents_count,
                                                               'prorated contract',
+                                                          ),
+                                                      contract.transactions_count &&
+                                                          plural(
+                                                              contract.transactions_count,
+                                                              'transaction',
                                                           ),
                                                   ]
                                                       .filter(Boolean)

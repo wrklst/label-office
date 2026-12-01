@@ -174,3 +174,42 @@ test('the track list leaves out lyrics and credits, and the dialog fetches them 
         ->assertJson(['lyrics' => 'Example lyrics', 'credits' => ['composers' => ['Example Writer']]]);
     $this->actingAs($admin)->getJson(route('tracks.fields', $foreign->id))->assertNotFound();
 });
+
+test('the track list can be narrowed to an artist in any role, and to tracks without a contract', function () {
+    $label = Label::factory()->create();
+    $artist = Artist::factory()->create(['label_id' => $label->id]);
+    $contract = Contract::factory()->create(['label_id' => $label->id]);
+    $main = Track::factory()->create(['label_id' => $label->id, 'name' => 'Main Song', 'artist_id' => $artist->id, 'contract_id' => $contract->id]);
+    $credited = Track::factory()->create(['label_id' => $label->id, 'name' => 'Credited Song', 'artist_id' => null, 'contract_id' => null]);
+    $credited->artists()->attach($artist->id, ['role' => 'featuring']);
+    Track::factory()->create(['label_id' => $label->id, 'name' => 'Other Song', 'artist_id' => null, 'contract_id' => null]);
+    $admin = labelAdmin($label);
+
+    $this->actingAs($admin)->get(route('tracks.index', ['artist' => $artist->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('tracks.data', 2)
+            ->where('filters.artist', $artist->id));
+
+    $this->actingAs($admin)->get(route('tracks.index', ['artist' => $artist->id, 'without_contract' => 1]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('tracks.data', 1)
+            ->where('tracks.data.0.id', $credited->id)
+            ->where('filters.without_contract', true));
+    expect($main->contract_id)->toBe($contract->id);
+});
+
+test('the track list of one release carries the numbers the tracks have on that release', function () {
+    $label = Label::factory()->create();
+    $single = Release::factory()->create(['label_id' => $label->id]);
+    $album = Release::factory()->create(['label_id' => $label->id]);
+    $track = Track::factory()->create(['label_id' => $label->id, 'release_id' => $single->id, 'track_number' => 1, 'disc_number' => null]);
+    $track->putOn($album->id, 7, 2);
+    $admin = labelAdmin($label);
+
+    $this->actingAs($admin)->get(route('tracks.index', ['release' => $album->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('tracks.data.0.track_number', 7)
+            ->where('tracks.data.0.disc_number', 2));
+    $this->actingAs($admin)->get(route('tracks.index', ['release' => $single->id]))
+        ->assertInertia(fn (Assert $page) => $page->where('tracks.data.0.track_number', 1));
+});

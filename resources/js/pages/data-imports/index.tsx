@@ -46,6 +46,10 @@ type DataImport = {
     invoicing: StatementState | null;
 };
 
+/** What deleting an import does, the same wherever it can be deleted. */
+export const deleteDescription = (transactions: number) =>
+    `The transactions it created (${count(transactions)}) are removed and periods that included them change accordingly; statements already generated keep their figures. Releases and tracks it created stay in the catalog. The invoices that bill it are released: they bill nothing of it any more.`;
+
 export function ImportStatusBadge({
     status,
     needsCleanup,
@@ -130,6 +134,9 @@ export default function DataImports({
                         children: (
                             <>
                                 <option value="imported">Imported</option>
+                                <option value="needs_cleanup">
+                                    Needs cleanup
+                                </option>
                                 <option value="review">
                                     Duplicates to review
                                 </option>
@@ -177,7 +184,7 @@ export default function DataImports({
                                     sorter={sorter}
                                     first="desc"
                                 >
-                                    Paid date
+                                    Statement date
                                 </SortableHead>
                                 <SortableHead
                                     column="rows_count"
@@ -297,13 +304,17 @@ export default function DataImports({
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <DeleteButton
-                                            url={DataImportController.destroy.url(
-                                                dataImport.id,
-                                            )}
-                                            title={`Delete ${dataImport.name}?`}
-                                            description={`The transactions it created (${count(dataImport.transactions_count)}) are removed. Periods that included them change accordingly.`}
-                                        />
+                                        {dataImport.status !== 'deleted' && (
+                                            <DeleteButton
+                                                url={DataImportController.destroy.url(
+                                                    dataImport.id,
+                                                )}
+                                                title={`Delete ${dataImport.name}?`}
+                                                description={deleteDescription(
+                                                    dataImport.transactions_count,
+                                                )}
+                                            />
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             ))}

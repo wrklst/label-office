@@ -40,6 +40,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DataImportController extends Controller
 {
+    /** The Status filter's choice for imported statements with lines still to clean up. */
+    private const string NEEDS_CLEANUP = 'needs_cleanup';
+
     public function index(Request $request, ImporterRegistry $importers): Response
     {
         $sorting = Sorting::for($request, [
@@ -54,22 +57,26 @@ class DataImportController extends Controller
             'created_at' => 'created_at',
         ], fn (Builder $query) => $query->latest('id'));
 
+        $status = Filters::text($request, 'status');
         $names = collect($importers->describe())->pluck('name', 'key');
         $paidOnInvoice = DataImport::query()->paidOnInvoice()->pluck('id')->flip();
 
         return Inertia::render('data-imports/index', [
             'imports' => DataImport::query()
                 ->withInvoicing()
+                ->withCleanup()
                 ->with('user:id,name')
                 ->when(trim(Filters::text($request, 'search')), fn ($query, string $search) => $query->where(fn ($query) => $query
                     ->where('name', 'like', "%{$search}%")->orWhere('original_filename', 'like', "%{$search}%")->orWhere('tags', 'like', "%{$search}%")))
                 ->when(Filters::text($request, 'source'), fn ($query, string $source) => $query->where('importer', $source))
-                ->when(ImportStatus::tryFrom(Filters::text($request, 'status')), fn ($query, ImportStatus $status) => $query->where('status', $status))
+                ->when(ImportStatus::tryFrom($status), fn ($query, ImportStatus $status) => $query->where('status', $status))
+                ->when($status === self::NEEDS_CLEANUP, fn ($query) => $query->where('status', ImportStatus::Imported)->needingCleanup())
                 ->tap($sorting)
                 ->paginate(PageSize::MAIN)
                 ->withQueryString()
                 ->through(fn (DataImport $import): array => [
-                    ...$import->only(['id', 'name', 'importer', 'original_filename', 'rows_count', 'transactions_count', 'duplicates_count', 'errors_count', 'needs_cleanup', 'total', 'tags']),
+                    ...$import->only(['id', 'name', 'importer', 'original_filename', 'rows_count', 'transactions_count', 'duplicates_count', 'errors_count', 'total', 'tags']),
+                    'needs_cleanup' => (bool) $import->getAttribute('has_cleanup'),
                     'importer_name' => $names[$import->importer] ?? RoyaltyTool::importerName($import->importer) ?? $import->importer,
                     'status' => $import->status->value,
                     'default_paid_timestamp' => $import->default_paid_timestamp?->toDateString(),
@@ -80,7 +87,7 @@ class DataImportController extends Controller
             'filters' => [
                 'search' => Filters::text($request, 'search'),
                 'source' => Filters::text($request, 'source'),
-                'status' => ImportStatus::tryFrom(Filters::text($request, 'status'))?->value,
+                'status' => $status === self::NEEDS_CLEANUP ? $status : ImportStatus::tryFrom($status)?->value,
                 ...$sorting->toArray(),
             ],
             'sourceOptions' => DataImport::query()->distinct()->orderBy('importer')->pluck('importer')
@@ -95,6 +102,8 @@ class DataImportController extends Controller
             // The layouts of a service the label does not work with are not offered; a file in one is still recognised.
             'sources' => array_values(array_filter($importers->sources(), fn (array $source): bool => ! Services::has($source['key']) || $currentLabel->get()->usesService($source['key']))),
             'currency' => $currentLabel->get()->currency,
+            // Sources whose statements the label holds until their invoice is paid: they need no paid date.
+            'heldSources' => $currentLabel->get()->hold_until_invoice_paid ? Services::PAID_ON_INVOICE : [],
         ]);
     }
 
@@ -121,7 +130,10 @@ class DataImportController extends Controller
             return $this->playCounts($label, $file, null, $playCounts);
         }
 
-        if ($importer->requiresPaidDate() && $request->validated('default_paid_timestamp') === null) {
+        // A statement the label holds until its invoice is paid has no paid date to enter: it is in no period yet.
+        $held = $label->hold_until_invoice_paid && in_array($importer->source(), Services::PAID_ON_INVOICE, true);
+
+        if ($importer->requiresPaidDate() && ! $held && $request->validated('default_paid_timestamp') === null) {
             throw ValidationException::withMessages([
                 'default_paid_timestamp' => "{$importer->sourceName()} statements have no payment date. Enter the day the money arrived so it lands in the right period.",
             ]);
@@ -139,7 +151,7 @@ class DataImportController extends Controller
             'replace_timestamp' => $request->boolean('replace_timestamp'),
             'default_paid_timestamp' => $request->validated('default_paid_timestamp'),
             'replace_paid_timestamp' => $request->boolean('replace_paid_timestamp'),
-            'tags' => array_values(array_filter(array_map('trim', explode(',', (string) $request->validated('tags'))))),
+            'tags' => $this->tags($request->validated('tags')),
             'options' => [
                 'conversion_rate' => $request->validated('conversion_rate'),
                 'skip_duplicates' => $request->boolean('skip_duplicates', true),
@@ -225,12 +237,17 @@ class DataImportController extends Controller
     {
         $transactions = Transaction::query()->where('data_import_id', $dataImport->id);
         $billed = DataImport::query()->paidOnInvoice()->withInvoicing()->with('invoices')->find($dataImport->id);
+        $cleanup = $dataImport->cleanup();
 
         return Inertia::render('data-imports/show', [
             'import' => [
-                ...$dataImport->only(['id', 'name', 'importer', 'original_filename', 'rows_count', 'transactions_count', 'duplicates_count', 'errors_count', 'created_releases_count', 'created_tracks_count', 'needs_cleanup', 'total', 'errors', 'metadata', 'tags', 'replace_timestamp', 'replace_paid_timestamp']),
+                ...$dataImport->only(['id', 'name', 'importer', 'original_filename', 'rows_count', 'transactions_count', 'duplicates_count', 'errors_count', 'created_releases_count', 'created_tracks_count', 'total', 'errors', 'tags', 'replace_timestamp', 'replace_paid_timestamp']),
+                'metadata' => [...($dataImport->metadata ?? []), ...$cleanup],
                 'importer_name' => $importers->find($dataImport->importer)?->name() ?? RoyaltyTool::importerName($dataImport->importer) ?? $dataImport->importer,
                 'status' => $dataImport->status->value,
+                'stalled' => $dataImport->status === ImportStatus::Pending && $dataImport->created_at->lt(now()->subMinutes(10)),
+                // What is left to clean up now, not what was left at import.
+                'needs_cleanup' => $dataImport->status === ImportStatus::Imported && $cleanup['unassigned'] + $cleanup['unconverted'] > 0,
                 'default_timestamp' => $dataImport->default_timestamp?->toDateString(),
                 'default_paid_timestamp' => $dataImport->default_paid_timestamp?->toDateString(),
                 'created_at' => $dataImport->created_at->toIso8601String(),
@@ -253,6 +270,31 @@ class DataImportController extends Controller
             'unassignedItems' => Item::query()->where('data_import_id', $dataImport->id)->whereNull('release_id')->count(),
             'report' => IncomeReport::of(clone $transactions),
         ]);
+    }
+
+    /**
+     * Rename an import or change its tags.
+     */
+    public function update(Request $request, DataImport $dataImport): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'tags' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $dataImport->update(['name' => $validated['name'], 'tags' => $this->tags($validated['tags'] ?? null)]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Import saved.')]);
+
+        return back();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function tags(?string $tags): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', (string) $tags))));
     }
 
     public function destroy(DataImport $dataImport, ImportRunner $runner): RedirectResponse

@@ -61,7 +61,7 @@ export default function Dashboard({
         },
         attention.imports > 0 && {
             text: `${plural(attention.imports, 'import')} flagged for cleanup`,
-            href: imports(),
+            href: imports({ query: { status: 'needs_cleanup' } }),
         },
         attention.periods_due > 0 && {
             text: `${plural(attention.periods_due, 'period')} ended and not created yet`,

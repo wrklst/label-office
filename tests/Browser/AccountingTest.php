@@ -25,7 +25,8 @@ test('a statement file is uploaded, recognised and summarised', function () {
 
 test('the upload form explains a missing paid date instead of importing', function () {
     Storage::fake('local');
-    $this->actingAs(labelAdmin(Label::factory()->create()));
+    // A label that holds income until the invoice is paid needs no date for this source.
+    $this->actingAs(labelAdmin(Label::factory()->create(['hold_until_invoice_paid' => false])));
 
     visit('/data-imports/create')
         ->attach('#file input[type="file"]', base_path('tests/Fixtures/zebralution_2026q3_sample.csv'))
@@ -38,7 +39,7 @@ test('the upload form explains a missing paid date instead of importing', functi
 });
 
 test('choosing a source marks the paid date as required', function () {
-    $this->actingAs(labelAdmin(Label::factory()->create()));
+    $this->actingAs(labelAdmin(Label::factory()->create(['hold_until_invoice_paid' => false])));
 
     visit('/data-imports/create')
         ->assertAttributeMissing('#default_paid_timestamp', 'required')

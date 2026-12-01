@@ -65,7 +65,7 @@ test('every page of a label with data renders without browser errors', function 
         '/artists' => 'Example Artist',
         '/items' => '[Additionals]',
         '/contracts' => 'Example Deal',
-        "/contracts/{$scenario['contract']->id}" => 'Releases that follow this contract',
+        "/contracts/{$scenario['contract']->id}" => 'Releases with a track under this contract',
         "/contracts/{$scenario['contract']->id}/edit" => 'Save contract',
         '/payees' => 'Example Payee',
         "/payees/{$scenario['payee']->id}" => 'Ledger balances',
@@ -107,7 +107,7 @@ test('a payee only gets the statement portal and can read a published statement'
         ->assertDontSee('Not mine')
         ->click('2026 Q1')
         ->assertSee('Example Payee – 2026 Q1')
-        ->assertSee('Still payable')
+        ->assertSee('Still to pay')
         ->assertDontSee('Publish to payee')
         ->click('[role="tab"]:has-text("Income")')
         ->assertSee('Example Track')

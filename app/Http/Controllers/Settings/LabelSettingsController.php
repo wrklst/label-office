@@ -109,6 +109,19 @@ class LabelSettingsController extends Controller
     }
 
     /**
+     * Renaming a territory or changing its countries changes where its
+     * splits apply from now on; statements already generated keep their figures.
+     */
+    public function updateTerritory(TerritoryRequest $request, Territory $territory): RedirectResponse
+    {
+        $territory->update($request->validated());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Territory saved.')]);
+
+        return back();
+    }
+
+    /**
      * A territory that splits still refer to stays: without it they
      * would apply worldwide and pay out on every sale.
      */

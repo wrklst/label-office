@@ -153,6 +153,18 @@ export default function ShowArtist({
                     )}
                 </p>
             )}
+            {artist.spotify_id && (
+                <p className="text-sm">
+                    <a
+                        href={`https://open.spotify.com/artist/${encodeURIComponent(artist.spotify_id)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-4"
+                    >
+                        Spotify artist page
+                    </a>
+                </p>
+            )}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Stat
                     label="Income to date"

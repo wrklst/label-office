@@ -9,6 +9,7 @@ use App\Models\Payee;
 use App\Models\Release;
 use App\Models\Territory;
 use App\Models\Track;
+use App\Models\Transaction;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('the contract list shows each contract with its splits and where it is used', function () {
@@ -35,7 +36,7 @@ test('the contract list shows each contract with its splits and where it is used
             ->where('contracts.data.0.items_count', 0)
             ->where('contracts.data.0.children_count', 1)
             ->where('contracts.data.0.parents_count', 0)
-            ->where('contracts.data.0.splits', [['payee' => 'Example Payee', 'payee_id' => $payee->id, 'split_amount' => '0.250000000', 'ledger' => 'Example Ledger']])
+            ->where('contracts.data.0.splits', [['payee' => 'Example Payee', 'payee_id' => $payee->id, 'split_amount' => '0.250000000', 'ledger' => 'Example Ledger', 'territory' => null]])
             ->where('contracts.data.1.name', 'Example Sub Deal')
             ->where('contracts.data.1.parents_count', 1));
 });
@@ -52,7 +53,7 @@ test('searching the contract list matches part of the name', function () {
             ->where('contracts.data.0.name', 'Sample Licence'));
 });
 
-test('the unused filter hides contracts that a release, track, item or parent contract relies on', function () {
+test('the unused filter hides contracts that a release, track, item, parent contract or transaction relies on', function () {
     $label = Label::factory()->create();
     Contract::factory()->create(['label_id' => $label->id, 'name' => 'Unused Deal']);
     $onRelease = Contract::factory()->create(['label_id' => $label->id]);
@@ -64,6 +65,7 @@ test('the unused filter hides contracts that a release, track, item or parent co
     Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'contract_id' => $onTrack->id]);
     Item::factory()->create(['label_id' => $label->id, 'contract_id' => $onItem->id]);
     $onRelease->children()->attach($asChild, ['weight' => 1]);
+    Transaction::factory()->create(['label_id' => $label->id, 'contract_id' => Contract::factory()->create(['label_id' => $label->id])->id]);
 
     $this->actingAs(labelAdmin($label))
         ->get(route('contracts.index', ['unused' => 1]))

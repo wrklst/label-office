@@ -52,6 +52,7 @@ type Filters = {
     type?: string;
     release?: string;
     track?: string;
+    item?: string;
     retailer?: string;
     import?: string;
     from?: string;
@@ -189,6 +190,7 @@ export default function Transactions({
                     { name: 'unconverted', label: 'Unconverted' },
                 ]}
                 dates
+                keys={['item']}
             />
 
             {transactions.total === 0 ? (

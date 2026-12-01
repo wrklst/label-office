@@ -12,6 +12,7 @@ use App\Models\Statement;
 use App\Models\Track;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\Royalties\PayoutService;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -555,4 +556,130 @@ test('a period with payouts can be renamed but keeps its dates', function () {
 
     expect($period->refresh()->name)->toBe('First quarter')
         ->and($period->ends_on->toDateString())->toBe('2026-03-31');
+});
+
+test('publishing the drafts publishes only the newest draft of a payee', function () {
+    $label = Label::factory()->create();
+    $period = Period::factory()->create(['label_id' => $label->id]);
+    $payee = Payee::factory()->create(['label_id' => $label->id]);
+    $older = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $period->id, 'payee_id' => $payee->id]);
+    $newer = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $period->id, 'payee_id' => $payee->id, 'revision_of_id' => $older->id]);
+
+    $this->actingAs(labelAdmin($label))
+        ->post(route('periods.publish', $period))
+        ->assertInertiaFlash('toast.message', '1 statement published to its payee.');
+
+    expect($newer->refresh())->published_at->not->toBeNull()->archived->toBeFalse()
+        ->and($older->refresh())->published_at->toBeNull()->archived->toBeTrue();
+});
+
+test('all published statements of a period can be taken back to drafts in one go', function () {
+    $label = Label::factory()->create();
+    $period = Period::factory()->create(['label_id' => $label->id]);
+    $other = Period::factory()->create(['label_id' => $label->id, 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30']);
+    [$first, $second] = Payee::factory()->count(2)->create(['label_id' => $label->id]);
+    $one = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $period->id, 'payee_id' => $first->id, 'published_at' => now()]);
+    $two = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $period->id, 'payee_id' => $second->id, 'published_at' => now()]);
+    $elsewhere = Statement::factory()->create(['label_id' => $label->id, 'period_id' => $other->id, 'payee_id' => $first->id, 'published_at' => now()]);
+
+    $this->actingAs(labelAdmin($label))
+        ->post(route('periods.unpublish', $period))
+        ->assertInertiaFlash('toast.message', '2 statements taken back to drafts.');
+
+    expect($one->refresh()->published_at)->toBeNull()
+        ->and($two->refresh()->published_at)->toBeNull()
+        ->and($elsewhere->refresh()->published_at)->not->toBeNull();
+});
+
+test('a period with nothing to state is closed by publishing and no longer awaits publication', function () {
+    $label = Label::factory()->create();
+    $empty = Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31']);
+    $this->travelTo('2026-08-20 09:00:00');
+
+    $this->actingAs(labelAdmin($label))->get(route('periods.index'))->assertInertia(fn (Assert $page) => $page->where('unpublished', ['2026 Q1']));
+
+    $this->post(route('periods.publish-all'))
+        ->assertInertiaFlash('toast.message', '0 statements of 2026 Q1 published to their payees. 2026 Q1 had nothing to state and is closed.');
+
+    expect($empty->refresh()->closed_at)->not->toBeNull();
+    $this->get(route('periods.index'))->assertInertia(fn (Assert $page) => $page->where('unpublished', []));
+});
+
+test('a closed period is opened again once it has statements to state', function () {
+    $label = Label::factory()->create();
+    payeeEarningHalf($label, 'Example Artist', '100');
+    $period = Period::factory()->create(['label_id' => $label->id, 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31', 'closed_at' => now()]);
+
+    $this->actingAs(labelAdmin($label))->post(route('periods.statements', $period));
+
+    expect($period->refresh()->closed_at)->toBeNull();
+});
+
+test('an archived published statement does not block deleting a period', function () {
+    $label = Label::factory()->create();
+    $period = Period::factory()->create(['label_id' => $label->id]);
+    Statement::factory()->create(['label_id' => $label->id, 'period_id' => $period->id, 'archived' => true, 'published_at' => now()]);
+
+    $this->actingAs(labelAdmin($label))->delete(route('periods.destroy', $period->id));
+
+    $this->assertModelMissing($period);
+});
+
+test('the period page counts income waiting for a paid invoice and names who is settled on a later period', function () {
+    $label = Label::factory()->create();
+    $first = payeeEarningHalf($label, 'Example Artist', '100');
+    $second = payeeEarningHalf($label, 'Other Artist', '300');
+    $q1 = Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31']);
+    $q2 = Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q2', 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30']);
+    Transaction::factory()->count(2)->create(['label_id' => $label->id, 'type' => 'income', 'total' => '10', 'converted_total' => '10', 'paid_timestamp' => null]);
+    app(PayoutService::class)->record($q2, $first, '20', '2026-07-10');
+
+    $this->actingAs(labelAdmin($label))
+        ->get(route('periods.show', $q1))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('waiting.lines', 2)
+            ->where('waiting.total', '20.000000000000000')
+            ->where('payees', fn ($payees) => collect($payees)->firstWhere('payee_id', $first->id)['settled_on']['name'] === '2026 Q2'
+                && collect($payees)->firstWhere('payee_id', $second->id)['settled_on'] === null));
+});
+
+test('a payee already paid on a later period cannot be paid on this one', function () {
+    $label = Label::factory()->create();
+    $payee = payeeEarningHalf($label, 'Example Artist', '100');
+    $q1 = Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31']);
+    $q2 = Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q2', 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30']);
+    app(PayoutService::class)->record($q2, $payee, '20', '2026-07-10');
+
+    $this->actingAs(labelAdmin($label))
+        ->post(route('periods.payout', $q1), ['payee_id' => $payee->id, 'total' => '10', 'paid_on' => '2026-07-11'])
+        ->assertSessionHasErrors(['total' => 'Book it on 2026 Q2. Example Artist already has a payout there, which settles this period.']);
+
+    expect(Payout::query()->where('period_id', $q1->id)->exists())->toBeFalse();
+});
+
+test('all payouts of a period are booked in one go, leaving out payees settled on a later period', function () {
+    $label = Label::factory()->create();
+    $settled = payeeEarningHalf($label, 'Example Artist', '100');
+    $open = payeeEarningHalf($label, 'Other Artist', '300');
+    payeeEarningHalf($label, 'Third Artist', '0.01');
+    $q1 = Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31']);
+    $q2 = Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q2', 'starts_on' => '2026-04-01', 'ends_on' => '2026-06-30']);
+    app(PayoutService::class)->record($q2, $settled, '20', '2026-07-10');
+
+    $this->actingAs(labelAdmin($label))
+        ->post(route('periods.payout-all', $q1), ['paid_on' => '2026-07-15', 'memo' => 'Example batch'])
+        ->assertInertiaFlash('toast.message', '1 payout booked.');
+
+    $payout = Payout::query()->where('period_id', $q1->id)->sole();
+    expect($payout)->payee_id->toBe($open->id)->total->toEqual(150)->memo->toBe('Example batch')
+        ->and($payout->paid_on->toDateString())->toBe('2026-07-15');
+});
+
+test('booking all payouts needs a paid date', function () {
+    $label = Label::factory()->create();
+    $period = Period::factory()->create(['label_id' => $label->id]);
+
+    $this->actingAs(labelAdmin($label))
+        ->post(route('periods.payout-all', $period), [])
+        ->assertSessionHasErrors('paid_on');
 });

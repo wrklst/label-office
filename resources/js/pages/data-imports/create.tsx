@@ -23,6 +23,7 @@ type Importer = {
     name: string;
     description: string;
     requires_paid_date: boolean;
+    held: boolean;
 };
 
 const AUTO = 'auto';
@@ -30,12 +31,15 @@ const AUTO = 'auto';
 export default function CreateDataImport({
     sources,
     currency,
+    heldSources,
 }: {
     sources: Source[];
     currency: string;
+    heldSources: string[];
 }) {
+    const isHeld = (source: Source) => heldSources.includes(source.key);
     const needPaidDate = sources
-        .filter((source) => source.requires_paid_date)
+        .filter((source) => source.requires_paid_date && !isHeld(source))
         .map((source) => source.name);
     const importers: Importer[] = [
         {
@@ -44,6 +48,7 @@ export default function CreateDataImport({
             description:
                 "The source and layout are recognised from the columns of the file. A play count export, such as Spotify's Songs or Subvert's analytics, goes to Play counts; the dates and options below are not needed for it.",
             requires_paid_date: false,
+            held: false,
         },
         ...sources.map((source) => ({
             key: source.key,
@@ -52,7 +57,8 @@ export default function CreateDataImport({
                 source.versions.length === 1
                     ? source.versions[0].description
                     : `Layouts recognised: ${source.versions.map((version) => version.version).join('; ')}.`,
-            requires_paid_date: source.requires_paid_date,
+            requires_paid_date: source.requires_paid_date && !isHeld(source),
+            held: source.requires_paid_date && isHeld(source),
         })),
     ];
     const form = useForm({
@@ -232,10 +238,12 @@ export default function CreateDataImport({
                                 hint={
                                     importer?.requires_paid_date
                                         ? 'This source does not say when you were paid. Enter the day the money arrived.'
-                                        : form.data.importer === AUTO &&
-                                            needPaidDate.length > 0
-                                          ? `Required for ${needPaidDate.join(' and ')} files, which do not say when you were paid. Otherwise used for lines without a paid date.`
-                                          : 'Used for lines without a paid date.'
+                                        : importer?.held
+                                          ? 'Only used if you switch off Pay out only what the distributor has paid. Until its invoice is paid, the income is in no period.'
+                                          : form.data.importer === AUTO &&
+                                              needPaidDate.length > 0
+                                            ? `Required for ${needPaidDate.join(' and ')} files, which do not say when you were paid. Otherwise used for lines without a paid date.`
+                                            : 'Used for lines without a paid date.'
                                 }
                             >
                                 <Input

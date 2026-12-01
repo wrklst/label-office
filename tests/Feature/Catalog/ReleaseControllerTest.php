@@ -5,6 +5,7 @@ use App\Models\Contract;
 use App\Models\Item;
 use App\Models\Label;
 use App\Models\Release;
+use App\Models\ReleaseFile;
 use App\Models\Track;
 use App\Models\Transaction;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -432,4 +433,70 @@ test('a release of another label cannot be given a contract on its tracks', func
     $foreign = Release::factory()->create(['label_id' => Label::factory()]);
 
     $this->actingAs(labelAdmin($label))->put(route('releases.contract', $foreign->id), ['contract_id' => $contract->id])->assertNotFound();
+});
+
+test('the release page plays a track whose master was uploaded on another release of the recording', function () {
+    $label = Label::factory()->create();
+    $single = Release::factory()->create(['label_id' => $label->id]);
+    $album = Release::factory()->create(['label_id' => $label->id]);
+    $onSingle = Track::factory()->create(['label_id' => $label->id, 'release_id' => $single->id, 'isrc' => 'ZZEXA2600001']);
+    $onAlbum = Track::factory()->create(['label_id' => $label->id, 'release_id' => $album->id, 'isrc' => 'ZZEXA2600001']);
+    $master = ReleaseFile::factory()->create(['label_id' => $label->id, 'release_id' => $single->id, 'track_id' => $onSingle->id, 'kind' => 'audio', 'mime_type' => 'audio/mpeg']);
+
+    $this->actingAs(labelAdmin($label))
+        ->get(route('releases.show', $album))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('release.tracks.0.id', $onAlbum->id)
+            ->where('release.tracks.0.audio_file_id', $master->id));
+});
+
+test('a release with several discs lists its tracks by disc first, on the page and in the form', function () {
+    $label = Label::factory()->create();
+    $release = Release::factory()->create(['label_id' => $label->id]);
+    $first = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'name' => 'Disc one, track two', 'disc_number' => 1, 'track_number' => 2]);
+    $second = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'name' => 'Disc two, track one', 'disc_number' => 2, 'track_number' => 1]);
+    $third = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'name' => 'Disc one, track one', 'disc_number' => 1, 'track_number' => 1]);
+    $admin = labelAdmin($label);
+
+    $this->actingAs($admin)->get(route('releases.show', $release))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('release.tracks.0.id', $third->id)
+            ->where('release.tracks.1.id', $first->id)
+            ->where('release.tracks.2.id', $second->id)
+            ->where('release.tracks.2.disc_number', 2));
+    $this->actingAs($admin)->get(route('releases.edit', $release))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('release.tracks.0.id', $third->id)
+            ->where('release.tracks.1.id', $first->id)
+            ->where('release.tracks.2.id', $second->id));
+});
+
+test('AI declarations are set on the tracks of a release: only the empty ones, or all with replace, and an empty one is left alone', function () {
+    $label = Label::factory()->create();
+    $release = Release::factory()->create(['label_id' => $label->id]);
+    $bare = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'ai_recording' => null, 'ai_composition' => null, 'ai_lyrics' => null]);
+    $declared = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'ai_recording' => 'partly', 'ai_composition' => null, 'ai_lyrics' => 'all']);
+    $elsewhere = Track::factory()->create(['label_id' => $label->id, 'ai_recording' => null]);
+    $admin = labelAdmin($label);
+
+    $this->actingAs($admin)
+        ->put(route('releases.ai', $release), ['ai_recording' => 'none', 'ai_composition' => 'none', 'ai_lyrics' => ''])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.message', 'AI declarations set on 2 tracks.');
+
+    expect($bare->refresh()->only(['ai_recording', 'ai_composition', 'ai_lyrics']))->toBe(['ai_recording' => 'none', 'ai_composition' => 'none', 'ai_lyrics' => null])
+        ->and($declared->refresh()->only(['ai_recording', 'ai_composition', 'ai_lyrics']))->toBe(['ai_recording' => 'partly', 'ai_composition' => 'none', 'ai_lyrics' => 'all'])
+        ->and($elsewhere->refresh()->ai_recording)->toBeNull();
+
+    $this->actingAs($admin)->put(route('releases.ai', $release), ['ai_recording' => 'all', 'replace' => '1'])->assertSessionHasNoErrors();
+
+    expect($declared->refresh()->ai_recording)->toBe('all')->and($declared->ai_lyrics)->toBe('all');
+});
+
+test('an AI declaration must be one of the levels, and a release of another label is not found', function () {
+    $label = Label::factory()->create();
+    $release = Release::factory()->create(['label_id' => $label->id]);
+
+    $this->actingAs(labelAdmin($label))->put(route('releases.ai', $release), ['ai_recording' => 'some'])->assertSessionHasErrors('ai_recording');
+    $this->actingAs(labelAdmin($label))->put(route('releases.ai', Release::factory()->create(['label_id' => Label::factory()])), ['ai_recording' => 'none'])->assertNotFound();
 });

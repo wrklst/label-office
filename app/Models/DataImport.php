@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ImportStatus;
+use App\Enums\TransactionType;
 use App\Models\Concerns\BelongsToLabel;
 use App\Services\Imports\ImporterRegistry;
 use App\Services\Imports\Importers\Importer;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -104,12 +106,15 @@ class DataImport extends Model
     /**
      * Statements of a service that pays only against the label's invoice:
      * those imported with its layouts, and those migrated from Infinite
-     * Catalog under a source named after it.
+     * Catalog under a source named after it. A deleted statement is no
+     * statement to invoice.
      *
      * @param  Builder<DataImport>  $query
      */
     public function scopePaidOnInvoice(Builder $query): void
     {
+        $query->where('data_imports.status', ImportStatus::Imported);
+
         $importers = collect(app(ImporterRegistry::class)->all())
             ->filter(fn (Importer $importer): bool => in_array($importer->source(), Services::PAID_ON_INVOICE, true))
             ->map(fn (Importer $importer): string => $importer->key())->values()->all();
@@ -119,6 +124,48 @@ class DataImport extends Model
         $query->where(fn (Builder $query) => $query->whereIn('importer', $importers)
             ->orWhere(fn (Builder $query) => $query->where('importer', 'infinite-catalog')
                 ->where(fn (Builder $query) => collect($names)->each(fn (string $name) => $query->orWhere('metadata->source', 'like', "{$name}%")))));
+    }
+
+    /**
+     * Statements with a line still to clean up: not assigned to a release
+     * (a transfer needs none) or not converted to the label's currency.
+     *
+     * @param  Builder<DataImport>  $query
+     */
+    public function scopeNeedingCleanup(Builder $query): void
+    {
+        $query->whereExists(fn ($lines) => self::unfinishedLines($lines->from('transactions')->whereColumn('transactions.data_import_id', 'data_imports.id')));
+    }
+
+    /**
+     * Add has_cleanup, whether the statement needs cleanup as it stands now.
+     *
+     * @param  Builder<DataImport>  $query
+     */
+    public function scopeWithCleanup(Builder $query): void
+    {
+        $query->withExists(['transactions as has_cleanup' => fn (Builder $lines) => self::unfinishedLines($lines->getQuery())]);
+    }
+
+    /**
+     * How many lines of a statement are not assigned to a release, and how many are not converted.
+     *
+     * @return array{unassigned: int, unconverted: int}
+     */
+    public function cleanup(): array
+    {
+        $lines = DB::table('transactions')->where('data_import_id', $this->id);
+
+        return [
+            'unassigned' => $lines->clone()->whereNull('release_id')->where('type', '!=', TransactionType::Transfer->value)->count(),
+            'unconverted' => $lines->clone()->whereNull('converted_total')->count(),
+        ];
+    }
+
+    private static function unfinishedLines(QueryBuilder $lines): void
+    {
+        $lines->where(fn ($lines) => $lines->whereNull('converted_total')
+            ->orWhere(fn ($lines) => $lines->whereNull('release_id')->where('type', '!=', TransactionType::Transfer->value)));
     }
 
     /**
@@ -164,23 +211,26 @@ class DataImport extends Model
      * the day their money came. With hold_until_invoice_paid, a statement
      * counts from the day its last invoice was paid and has no paid date
      * before, so it is in no period and none of it is paid out; without,
-     * it counts from the paid date it was imported with. Income dated up
-     * to the end of the last period with payouts stays: it was paid out.
+     * it counts from the paid date it was imported with. Lines dated up
+     * to the end of the last period with payouts stay: they were paid out.
+     * The statement just imported has nothing paid out yet, whatever date
+     * its file carried.
      */
-    public static function syncPaidDates(Label $label): void
+    public static function syncPaidDates(Label $label, ?DataImport $imported = null): void
     {
-        $settledUntil = DB::table('payouts')->join('periods', 'periods.id', '=', 'payouts.period_id')
-            ->where('payouts.label_id', $label->id)->max('periods.ends_on');
+        $settledUntil = self::day(DB::table('payouts')->join('periods', 'periods.id', '=', 'payouts.period_id')
+            ->where('payouts.label_id', $label->id)->max('periods.ends_on'));
         $imports = self::query()->withoutGlobalScopes()->where('label_id', $label->id)
             ->where('status', ImportStatus::Imported)->paidOnInvoice()->withInvoicing()->get();
 
         foreach ($imports as $import) {
             $transactions = DB::table('transactions')->where('data_import_id', $import->id);
-            $current = self::day($transactions->clone()->max('paid_timestamp'));
 
-            if ($current !== null && $settledUntil !== null && $current <= self::day($settledUntil)) {
-                continue;
+            if ($settledUntil !== null && $import->id !== $imported?->id) {
+                $transactions->where(fn ($lines) => $lines->whereNull('paid_timestamp')->orWhereDate('paid_timestamp', '>', $settledUntil));
             }
+
+            $current = self::day($transactions->clone()->max('paid_timestamp'));
 
             // Kept on the import, so the date it was imported with comes back when the label stops holding.
             if ($import->default_paid_timestamp === null && $current !== null) {
@@ -194,9 +244,10 @@ class DataImport extends Model
                 default => null,
             };
 
-            if ($paidOn !== $current) {
-                $transactions->update(['paid_timestamp' => $paidOn]);
-            }
+            $transactions->where(fn ($lines) => $paidOn === null
+                ? $lines->whereNotNull('paid_timestamp')
+                : $lines->whereNull('paid_timestamp')->orWhereDate('paid_timestamp', '!=', $paidOn))
+                ->update(['paid_timestamp' => $paidOn]);
         }
     }
 

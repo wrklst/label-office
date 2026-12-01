@@ -23,6 +23,7 @@ type Template = {
     name: string;
     body: string;
     updated_at: string | null;
+    drafts_count: number;
 };
 
 type Example = { key: string; name: string; body: string };
@@ -168,7 +169,11 @@ export default function AgreementTemplates({
                                             template.id,
                                         )}
                                         title={`Delete ${template.name}?`}
-                                        description="The template is removed. Agreements already made from it keep their text."
+                                        description={
+                                            template.drafts_count > 0
+                                                ? `The template is removed. Sent and signed agreements keep their text. ${template.drafts_count} ${template.drafts_count === 1 ? 'draft loses its text' : 'drafts lose theirs'} until another template is chosen.`
+                                                : 'The template is removed. Sent and signed agreements keep their text.'
+                                        }
                                     />
                                 </span>
                             </li>

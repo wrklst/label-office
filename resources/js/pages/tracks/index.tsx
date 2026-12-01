@@ -7,7 +7,7 @@ import { Pagination } from '@/components/pagination';
 import { TrackActions } from '@/components/player/track-actions';
 import { RecordLink, recordLinkClass } from '@/components/record-link';
 import { SortableHead } from '@/components/sortable-head';
-import { TrackDialog } from '@/components/track-dialog';
+import { TrackDialog, trackDeleteDescription } from '@/components/track-dialog';
 import type { EditableTrack } from '@/components/track-fields';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -41,6 +41,8 @@ type Props = {
     filters: {
         search: string;
         release: number | null;
+        artist: number | null;
+        without_contract: boolean;
         sort: string | null;
         direction: SortDirection | null;
     };
@@ -50,7 +52,11 @@ type Props = {
 export default function Tracks({ tracks, filters, genreOptions }: Props) {
     const { apply } = useFilters(index.url(), filters);
     const sorter = serverSorter(filters, apply);
-    const filtered = filters.search !== '' || filters.release !== null;
+    const filtered =
+        filters.search !== '' ||
+        filters.release !== null ||
+        filters.artist !== null ||
+        filters.without_contract;
 
     return (
         <Page
@@ -69,6 +75,16 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
                         records: 'releases',
                         className: 'w-full sm:w-72',
                     },
+                    {
+                        name: 'artist',
+                        label: 'Artist',
+                        placeholder: 'All artists',
+                        records: 'artists',
+                        className: 'w-full sm:w-64',
+                    },
+                ]}
+                checks={[
+                    { name: 'without_contract', label: 'Without contract' },
                 ]}
             />
 
@@ -194,13 +210,18 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
                                             <TrackDialog
                                                 track={track}
                                                 genreOptions={genreOptions}
+                                                releaseId={
+                                                    filters.release ?? undefined
+                                                }
                                             />
                                             <DeleteButton
                                                 url={TrackController.destroy.url(
                                                     track.id,
                                                 )}
                                                 title={`Delete ${track.name}?`}
-                                                description="Its transactions stay on the release but lose the track and any track-level contract."
+                                                description={trackDeleteDescription(
+                                                    track.releases,
+                                                )}
                                             />
                                         </div>
                                     </TableCell>

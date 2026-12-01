@@ -405,7 +405,7 @@ export function StatementView({
                             }
                         />
                         <Stat
-                            label="Still payable"
+                            label="Still to pay"
                             value={
                                 <Amount
                                     value={totals.outstanding}

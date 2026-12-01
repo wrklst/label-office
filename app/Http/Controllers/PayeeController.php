@@ -46,8 +46,9 @@ class PayeeController extends Controller
         ], fn (Builder $query) => $query->orderBy('name'));
 
         $payees = Payee::query()
-            ->withCount(['splits', 'payouts', 'statements'])
-            ->when(trim(Filters::text($request, 'search')), fn ($query, string $search) => $query->where('name', 'like', "%{$search}%"))
+            ->withCount(['splits', 'payouts', 'statements' => fn (Builder $query) => $query->where('archived', false)])
+            ->when(trim(Filters::text($request, 'search')), fn ($query, string $search) => $query->where(fn ($query) => $query
+                ->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")->orWhere('tags', 'like', "%{$search}%")))
             ->tap($sorting)
             ->paginate(PageSize::MAIN)
             ->withQueryString()
@@ -140,7 +141,7 @@ class PayeeController extends Controller
                 ->paginate(PageSize::SECONDARY, pageName: 'payouts_page')->withQueryString()
                 ->through(fn (Payout $payout): array => [
                     'id' => $payout->id, 'total' => $payout->total, 'paid_on' => $payout->paid_on->toDateString(),
-                    'period' => $payout->period?->name, 'memo' => $payout->memo,
+                    'period' => $payout->period?->name, 'period_id' => $payout->period_id, 'memo' => $payout->memo,
                 ]),
             'statements' => Statement::query()->where('payee_id', $payee->id)->where('archived', false)->with('period:id,name')->tap($statementSorting)
                 ->paginate(PageSize::SECONDARY, pageName: 'statements_page')->withQueryString()
@@ -152,7 +153,7 @@ class PayeeController extends Controller
                 ->with(['release:id,name', 'ledger:id,name'])->tap($transferSorting)
                 ->paginate(PageSize::SECONDARY, pageName: 'transfers_page')->withQueryString()
                 ->through(fn (Transaction $transfer): array => [
-                    'id' => $transfer->id, 'paid_timestamp' => $transfer->paid_timestamp->toDateString(), 'total' => $transfer->total,
+                    'id' => $transfer->id, 'paid_timestamp' => $transfer->paid_timestamp?->toDateString(), 'total' => $transfer->total,
                     'converted_total' => $transfer->converted_total, 'currency' => $transfer->currency, 'category' => $transfer->category,
                     'memo' => $transfer->memo, 'release' => $transfer->release?->name, 'release_id' => $transfer->release_id, 'ledger' => $transfer->ledger?->name,
                 ]),
@@ -187,8 +188,10 @@ class PayeeController extends Controller
         }
 
         // A member linked to the payee goes back to being unlinked, not to an empty portal.
-        DB::table('label_user')->where('payee_id', $payee->id)->update(['payee_id' => null]);
-        $payee->delete();
+        DB::transaction(function () use ($payee): void {
+            DB::table('label_user')->where('payee_id', $payee->id)->update(['payee_id' => null]);
+            $payee->delete();
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Payee deleted.')]);
 

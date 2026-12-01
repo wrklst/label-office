@@ -3,9 +3,12 @@ import { Plus } from 'lucide-react';
 import { AgreementStatus } from '@/components/agreement-document';
 import AgreementController from '@/actions/App/Http/Controllers/AgreementController';
 import { FileDrop } from '@/components/file-drop';
+import { FilterBar } from '@/components/filter-bar';
 import { Notice } from '@/components/notice';
 import { EmptyState, Page, Panel } from '@/components/page';
 import { Pagination } from '@/components/pagination';
+import { RecordLink } from '@/components/record-link';
+import { SortableHead } from '@/components/sortable-head';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,6 +19,9 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useFilters } from '@/hooks/use-filters';
+import { serverSorter } from '@/hooks/use-table-sort';
+import type { SortDirection } from '@/hooks/use-table-sort';
 import { date } from '@/lib/format';
 import { index as templates } from '@/routes/agreement-templates';
 import { create, index, show } from '@/routes/agreements';
@@ -26,8 +32,12 @@ type Row = {
     name: string;
     status: string;
     payee: string | null;
+    payee_id: number | null;
     unmatched: boolean;
-    covers: { release: string; tracks: string[] }[];
+    covers: {
+        release: { id: number; name: string };
+        tracks: { id: number; name: string }[];
+    }[];
     sent_at: string | null;
     signed_at: string | null;
 };
@@ -36,11 +46,25 @@ export default function Agreements({
     agreements,
     hasTemplates,
     disclaimer,
+    filters,
 }: {
     agreements: Paginated<Row>;
     hasTemplates: boolean;
     disclaimer: string;
+    filters: {
+        search: string;
+        unmatched: boolean;
+        out: boolean;
+        sort: string | null;
+        direction: SortDirection | null;
+    };
 }) {
+    const { apply } = useFilters(index.url(), filters);
+    const sorter = serverSorter(filters, apply);
+    const filtered = Boolean(
+        filters.search || filters.unmatched || filters.out,
+    );
+
     return (
         <Page
             title="Agreements"
@@ -68,7 +92,18 @@ export default function Agreements({
                     label="Drop signed agreements here"
                 />
             </Panel>
-            {!hasTemplates && agreements.data.length === 0 ? (
+            {(agreements.total > 0 || filtered) && (
+                <FilterBar
+                    url={index.url()}
+                    filters={filters}
+                    search="Search agreements or payees…"
+                    checks={[
+                        { name: 'unmatched', label: 'To match' },
+                        { name: 'out', label: 'Out for signature' },
+                    ]}
+                />
+            )}
+            {!hasTemplates && agreements.data.length === 0 && !filtered ? (
                 <EmptyState
                     title="Start with a template"
                     description="An agreement is made from one of your templates."
@@ -80,20 +115,39 @@ export default function Agreements({
                 />
             ) : agreements.data.length === 0 ? (
                 <EmptyState
-                    title="No agreements yet"
-                    description="Draft one for a remix or a release before it comes out."
+                    title={
+                        filtered ? 'No agreement matches' : 'No agreements yet'
+                    }
+                    description={
+                        filtered
+                            ? undefined
+                            : 'Draft one for a remix or a release before it comes out.'
+                    }
                 />
             ) : (
                 <Panel flush>
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Name</TableHead>
-                                <TableHead>Payee</TableHead>
+                                <SortableHead column="name" sorter={sorter}>
+                                    Name
+                                </SortableHead>
+                                <SortableHead column="payee" sorter={sorter}>
+                                    Payee
+                                </SortableHead>
                                 <TableHead>Releases and tracks</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Sent</TableHead>
-                                <TableHead>Signed</TableHead>
+                                <SortableHead column="status" sorter={sorter}>
+                                    Status
+                                </SortableHead>
+                                <SortableHead column="sent_at" sorter={sorter}>
+                                    Sent
+                                </SortableHead>
+                                <SortableHead
+                                    column="signed_at"
+                                    sorter={sorter}
+                                >
+                                    Signed
+                                </SortableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -113,7 +167,12 @@ export default function Agreements({
                                                 To match
                                             </Badge>
                                         ) : (
-                                            agreement.payee
+                                            <RecordLink
+                                                to="payee"
+                                                id={agreement.payee_id}
+                                            >
+                                                {agreement.payee}
+                                            </RecordLink>
                                         )}
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
@@ -121,15 +180,36 @@ export default function Agreements({
                                             ? '–'
                                             : agreement.covers.map((cover) => (
                                                   <span
-                                                      key={cover.release}
+                                                      key={cover.release.id}
                                                       className="block"
                                                   >
-                                                      <span className="text-foreground">
-                                                          {cover.release}
-                                                      </span>
-                                                      {cover.tracks.length >
-                                                          0 &&
-                                                          `: ${cover.tracks.join(', ')}`}
+                                                      <RecordLink
+                                                          to="release"
+                                                          id={cover.release.id}
+                                                      >
+                                                          {cover.release.name}
+                                                      </RecordLink>
+                                                      {cover.tracks.map(
+                                                          (track, at) => (
+                                                              <span
+                                                                  key={track.id}
+                                                              >
+                                                                  {at === 0
+                                                                      ? ': '
+                                                                      : ', '}
+                                                                  <RecordLink
+                                                                      to="track"
+                                                                      id={
+                                                                          track.id
+                                                                      }
+                                                                  >
+                                                                      {
+                                                                          track.name
+                                                                      }
+                                                                  </RecordLink>
+                                                              </span>
+                                                          ),
+                                                      )}
                                                   </span>
                                               ))}
                                     </TableCell>

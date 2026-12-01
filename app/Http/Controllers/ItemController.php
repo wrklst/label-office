@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ItemAssignRequest;
 use App\Http\Requests\ItemRequest;
 use App\Models\Contract;
 use App\Models\Item;
@@ -73,8 +74,36 @@ class ItemController extends Controller
     {
         abort_if($item->is_additionals, 403, 'The [Additionals] item belongs to its release and cannot be reassigned.');
 
-        $attributes = $request->validated();
+        $moved = $this->assign($item, $request->validated());
 
+        Inertia::flash('toast', ['type' => 'success', 'message' => $moved > 0
+            ? __('Item saved and :count transactions moved with it.', ['count' => $moved])
+            : __('Item saved.')]);
+
+        return back();
+    }
+
+    /**
+     * Assign several items to one release, as a whole release, and move their transactions along.
+     * The track of an item does not follow it to another release; the [Additionals] items stay where they are.
+     */
+    public function assignMany(ItemAssignRequest $request): RedirectResponse
+    {
+        $items = Item::query()->whereKey($request->validated('ids'))->where('is_additionals', false)->get();
+        $moved = $items->sum(fn (Item $item): int => $this->assign($item, ['release_id' => $request->integer('release_id')]));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count item assigned.|:count items assigned.', $items->count()).($moved > 0 ? ' '.trans_choice(':count transaction moved with it.|:count transactions moved with them.', $moved) : '')]);
+
+        return back();
+    }
+
+    /**
+     * Update an item and move its transactions along when its release or track changed; returns how many moved.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function assign(Item $item, array $attributes): int
+    {
         if (! empty($attributes['track_id'])) {
             $attributes['release_id'] = Track::query()->whereKey($attributes['track_id'])->firstOrFail()->releaseFor($attributes['release_id'] ?? null);
         } elseif (array_key_exists('release_id', $attributes) && $attributes['release_id'] !== $item->release_id) {
@@ -82,7 +111,7 @@ class ItemController extends Controller
             $attributes['track_id'] = null;
         }
 
-        $moved = DB::transaction(function () use ($item, $attributes): int {
+        return DB::transaction(function () use ($item, $attributes): int {
             $item->update($attributes);
 
             if (! $item->wasChanged(['release_id', 'track_id'])) {
@@ -94,12 +123,6 @@ class ItemController extends Controller
                 'track_id' => $item->track_id,
             ]);
         });
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => $moved > 0
-            ? __('Item saved and :count transactions moved with it.', ['count' => $moved])
-            : __('Item saved.')]);
-
-        return back();
     }
 
     public function destroy(Item $item): RedirectResponse

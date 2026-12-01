@@ -77,7 +77,7 @@ class TransactionController extends Controller
                 'quantity' => Decimal::parse($summary->quantity ?? 0) ?? '0',
             ],
             'filters' => [
-                ...$request->only(['search', 'type', 'release', 'track', 'retailer', 'import', 'unassigned', 'unconverted']),
+                ...$request->only(['search', 'type', 'release', 'track', 'item', 'retailer', 'import', 'unassigned', 'unconverted']),
                 ...DateRange::fromRequest($request)->toArray(),
                 ...$sorting->toArray(),
             ],
@@ -179,6 +179,7 @@ class TransactionController extends Controller
             ->when(TransactionType::tryFrom(Filters::text($request, 'type')), fn ($query, TransactionType $type) => $query->where('type', $type))
             ->when($request->integer('release'), fn ($query, int $release) => $query->where('release_id', $release))
             ->when($request->integer('track'), fn ($query, int $track) => $query->whereIn('track_id', Track::query()->find($track)?->recordingIds() ?? [$track]))
+            ->when($request->integer('item'), fn ($query, int $item) => $query->where('item_id', $item))
             ->when($request->integer('import'), fn ($query, int $import) => $query->where('data_import_id', $import))
             ->when(Filters::text($request, 'retailer'), fn ($query, string $platform) => $this->onPlatform($query, $platform))
             ->when($request->boolean('unassigned'), fn ($query) => $query->whereNull('release_id')->where('type', '<>', 'transfer')

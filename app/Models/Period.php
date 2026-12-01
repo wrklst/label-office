@@ -58,13 +58,13 @@ class Period extends Model
     /**
      * Periods that have ended and none of whose current statements has
      * been published yet. One still running is left out: its figures are
-     * not complete.
+     * not complete, and so is one closed because it had nothing to state.
      *
      * @param  Builder<Period>  $query
      */
     public function scopeAwaitingPublication(Builder $query): void
     {
-        $query->where('ends_on', '<', today()->toDateString())->whereDoesntHave('statements', fn (Builder $query) => $query->where('archived', false)->whereNotNull('published_at'));
+        $query->where('ends_on', '<', today()->toDateString())->whereNull('closed_at')->whereDoesntHave('statements', fn (Builder $query) => $query->where('archived', false)->whereNotNull('published_at'));
     }
 
     /**
@@ -72,7 +72,7 @@ class Period extends Model
      */
     public function deleteBlock(): ?string
     {
-        return $this->payouts()->exists() || $this->statements()->whereNotNull('published_at')->exists()
+        return $this->payouts()->exists() || $this->statements()->where('archived', false)->whereNotNull('published_at')->exists()
             ? 'This period has payouts or published statements and cannot be deleted.'
             : null;
     }

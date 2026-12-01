@@ -497,8 +497,6 @@ test('the label accepts what was delivered or hands it back with a note, and the
     $item = $agreement->deliverables()->firstOrFail();
     $deliver = fn (string $name) => $this->actingAs($payeeUser)->post(route('my-agreements.deliver', [$agreement->id, $item->id]), ['file' => UploadedFile::fake()->create($name, 10, 'audio/wav')]);
 
-    $this->actingAs($admin)->post(route('agreements.deliverables.accept', [$agreement->id, $item->id]))->assertStatus(409);
-
     $deliver('first.wav')->assertSessionHasNoErrors();
     $first = $item->refresh()->release_file_id;
 
@@ -662,8 +660,8 @@ test('an agreement covers several releases, a whole release or only some of its 
 
     $this->actingAs($admin)->get(route('agreements.index'))
         ->assertInertia(fn (Assert $page) => $page->where('agreements.data.0.covers', [
-            ['release' => 'Whole Release', 'tracks' => []],
-            ['release' => 'Remix EP', 'tracks' => ['Remix One']],
+            ['release' => ['id' => $whole->id, 'name' => 'Whole Release'], 'tracks' => []],
+            ['release' => ['id' => $partly->id, 'name' => 'Remix EP'], 'tracks' => [['id' => $remixOne->id, 'name' => 'Remix One']]],
         ]));
 
     $agreement->send();
@@ -761,4 +759,92 @@ test('a track that is on two covered releases is ticked under both and saved onc
 
     expect($agreement->tracks()->pluck('tracks.id')->all())->toBe([$track->id])
         ->and($agreement->releases()->count())->toBe(2);
+});
+
+test('an item that came another way is marked as received, an accepted one is not accepted twice', function () {
+    ['signatory' => $admin, 'agreement' => $agreement] = signedAgreementWithDeliverables();
+    $item = $agreement->deliverables()->firstOrFail();
+    $accept = fn () => $this->actingAs($admin)->post(route('agreements.deliverables.accept', [$agreement->id, $item->id]));
+
+    $item->update(['status' => 'returned', 'returned_note' => 'Again.']);
+    $accept()->assertSessionHasNoErrors();
+
+    expect($item->refresh()->only(['status', 'returned_note']))->toBe(['status' => 'accepted', 'returned_note' => null]);
+    $accept()->assertStatus(409);
+});
+
+test('a sent agreement warns about a payee nobody can sign for and asks again only those who have not signed', function () {
+    Notification::fake();
+    ['label' => $label, 'signatory' => $admin, 'payee' => $payee, 'payeeUser' => $payeeUser, 'agreement' => $agreement] = agreementBetweenLabelAndPayee();
+    $label->users()->updateExistingPivot($payeeUser->id, ['payee_id' => null]);
+    $agreement->send();
+
+    $this->actingAs($admin)->get(route('agreements.show', $agreement->id))
+        ->assertInertia(fn (Assert $page) => $page->where('agreement.unlinked', ['Example Remixer']));
+
+    $label->users()->updateExistingPivot($payeeUser->id, ['payee_id' => $payee->id]);
+    $this->actingAs($admin)->get(route('agreements.show', $agreement->id))
+        ->assertInertia(fn (Assert $page) => $page->where('agreement.unlinked', []));
+
+    signAgreement($agreement, $admin, 'label');
+    Notification::fake();
+    $this->actingAs($admin)->post(route('agreements.resend', $agreement->id))->assertSessionHasNoErrors();
+
+    Notification::assertSentTo($payeeUser, AgreementToSign::class);
+    Notification::assertNotSentTo($admin, AgreementToSign::class);
+
+    ['signatory' => $other, 'agreement' => $draft] = agreementBetweenLabelAndPayee();
+    $this->actingAs($other)->post(route('agreements.resend', $draft->id))->assertStatus(409);
+});
+
+test('a withdrawn agreement is drafted again with its template, parties, terms and coverage', function () {
+    ['signatory' => $admin, 'agreement' => $agreement] = agreementBetweenLabelAndPayee();
+    $release = Release::factory()->create(['label_id' => $agreement->label_id]);
+    $agreement->cover([$release->id], []);
+    $agreement->send();
+
+    $this->actingAs($admin)->post(route('agreements.redraft', $agreement->id))->assertStatus(409);
+
+    $this->actingAs($admin)->post(route('agreements.void', $agreement->id));
+    $response = $this->actingAs($admin)->post(route('agreements.redraft', $agreement->id));
+
+    $draft = Agreement::query()->where('status', Agreement::DRAFT)->sole();
+    $response->assertRedirect(route('agreements.show', $draft->id));
+    expect($draft->only(['name', 'agreement_template_id', 'payee_id', 'terms']))->toBe($agreement->only(['name', 'agreement_template_id', 'payee_id', 'terms']))
+        ->and($draft->releases()->pluck('releases.id')->all())->toBe([$release->id])
+        ->and($agreement->refresh()->status)->toBe(Agreement::VOID);
+});
+
+test('the agreements list is searched by agreement and payee, sorted, and narrowed to those to match or out for signature', function () {
+    ['label' => $label, 'signatory' => $admin, 'agreement' => $sent] = agreementBetweenLabelAndPayee();
+    $sent->send();
+    $other = Payee::factory()->create(['label_id' => $label->id, 'name' => 'Example Artist']);
+    $draft = Agreement::factory()->create(['label_id' => $label->id, 'payee_id' => $other->id, 'name' => 'Album deal']);
+    $filed = Agreement::factory()->create(['label_id' => $label->id, 'payee_id' => null, 'name' => 'Old scan', 'status' => Agreement::SIGNED, 'signed_copy_path' => 'local:x.pdf']);
+    $names = fn (array $query) => collect($this->actingAs($admin)->get(route('agreements.index', $query))->viewData('page')['props']['agreements']['data'])->pluck('name')->all();
+
+    expect($names(['search' => 'Remixer']))->toBe(['Example remix deal'])
+        ->and($names(['search' => 'Album']))->toBe(['Album deal'])
+        ->and($names(['out' => 1]))->toBe(['Example remix deal'])
+        ->and($names(['unmatched' => 1]))->toBe(['Old scan'])
+        ->and($names(['sort' => 'name']))->toBe(['Album deal', 'Example remix deal', 'Old scan'])
+        ->and($names(['sort' => 'payee', 'direction' => 'asc']))->toBe(['Album deal', 'Example remix deal', 'Old scan']);
+});
+
+test('a template names how many drafts lose their text when it is deleted', function () {
+    ['label' => $label, 'signatory' => $admin, 'agreement' => $draft] = agreementBetweenLabelAndPayee();
+    Agreement::factory()->create(['label_id' => $label->id, 'agreement_template_id' => $draft->agreement_template_id, 'status' => Agreement::SIGNED]);
+
+    $this->actingAs($admin)->get(route('agreement-templates.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('templates.0.drafts_count', 1));
+});
+
+test('the page of a three-party agreement names the original artist', function () {
+    ['label' => $label, 'signatory' => $admin, 'agreement' => $agreement] = agreementBetweenLabelAndPayee();
+    $artist = Payee::factory()->create(['label_id' => $label->id, 'name' => 'Example Artist']);
+    $agreement->update(['artist_payee_id' => $artist->id]);
+
+    $this->actingAs($admin)->get(route('agreements.show', $agreement->id))
+        ->assertInertia(fn (Assert $page) => $page->where('agreement.artist', ['id' => $artist->id, 'name' => 'Example Artist'])
+            ->where('agreement.unlinked', ['Example Artist']));
 });

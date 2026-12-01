@@ -23,6 +23,7 @@ import { serverSorter } from '@/hooks/use-table-sort';
 import type { SortDirection } from '@/hooks/use-table-sort';
 import { index } from '@/routes/artists';
 import { index as releases } from '@/routes/releases';
+import { index as tracks } from '@/routes/tracks';
 import type { Paginated } from '@/types';
 import { count } from '@/lib/format';
 import { ArtistFields } from '@/components/artist-fields';
@@ -172,7 +173,22 @@ export default function Artists({
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {count(artist.tracks_count)}
+                                        {artist.tracks_count > 0 ? (
+                                            <Link
+                                                href={tracks({
+                                                    query: {
+                                                        artist: artist.id,
+                                                    },
+                                                })}
+                                                className={recordLinkClass}
+                                            >
+                                                {count(artist.tracks_count)}
+                                            </Link>
+                                        ) : (
+                                            <span className="text-muted-foreground">
+                                                0
+                                            </span>
+                                        )}
                                     </TableCell>
                                     <TableCell className="max-w-xs truncate text-muted-foreground">
                                         {artist.notes ?? '–'}

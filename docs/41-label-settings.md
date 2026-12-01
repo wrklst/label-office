@@ -15,11 +15,11 @@ Dropping a new file replaces the stored image. The bin removes it, after a confi
 
 ## Details
 
-| Field                   | What it does                                                                                                                                             |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Label name**          | Shown in the label switcher, on statements and in emails.                                                                                                |
-| **Accounting currency** | The currency all totals are shown in. Changing it does not convert existing transactions, so it can only be changed while the label has no transactions. |
-| **Contact email**       | The label's contact address. It starts as the address of whoever created the label.                                                                      |
+| Field                   | What it does                                                                                                                                                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Label name**          | Shown in the label switcher, on statements and in emails.                                                                                                                                    |
+| **Accounting currency** | The currency all totals are shown in. Changing it does not convert existing transactions, so it can only be changed while the label has no transactions.                                     |
+| **Contact email**       | The label's contact address: a reply to a mail the label sends (an invitation, an agreement to sign, a returned delivery) goes there. It starts as the address of whoever created the label. |
 
 ## Accounting features
 
@@ -71,7 +71,7 @@ Groups of countries for contract splits that only apply in part of the world. A 
 2. Enter the **Countries** as two-letter codes: `DE AT CH`.
 3. Choose **Add territory**.
 
-Separate the codes with spaces or commas. The bin next to a territory opens **Delete {name}?**. A territory that contract splits refer to cannot be deleted, and its bin is disabled with the reason: without it those splits would apply worldwide and pay out on every sale. Change the splits first. See [Contracts, payees and ledgers](30-contracts-payees-and-ledgers.md).
+Separate the codes with spaces or commas. The pencil next to a territory opens **Edit {name}** to rename it or change its countries: its splits apply in the new countries from now on, and statements already generated keep their figures. The bin opens **Delete {name}?**. A territory that contract splits refer to cannot be deleted, and its bin is disabled with the reason: without it those splits would apply worldwide and pay out on every sale. Change the splits first. See [Contracts, payees and ledgers](30-contracts-payees-and-ledgers.md).
 
 ## Other settings pages
 

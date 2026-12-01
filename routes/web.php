@@ -90,6 +90,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::delete('artists/{artist}/image', [ArtistImageController::class, 'destroy'])->name('artists.image.destroy');
             Route::resource('artists', ArtistController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
             Route::put('releases/{release}/contract', [ReleaseController::class, 'contract'])->name('releases.contract');
+            Route::put('releases/{release}/ai', [ReleaseController::class, 'ai'])->name('releases.ai');
             Route::resource('releases', ReleaseController::class);
 
             Route::post('platform-links', [PlatformLinkController::class, 'store'])->name('platform-links.store');
@@ -98,6 +99,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::delete('platform-links/{platform_link}', [PlatformLinkController::class, 'destroy'])->name('platform-links.destroy');
             Route::get('tracks/{track}/fields', [TrackController::class, 'fields'])->name('tracks.fields');
             Route::resource('tracks', TrackController::class)->only(['index', 'show', 'update', 'destroy']);
+            Route::put('items/assign', [ItemController::class, 'assignMany'])->name('items.assign');
             Route::resource('items', ItemController::class)->only(['index', 'update', 'destroy']);
             Route::resource('contracts', ContractController::class);
             Route::resource('payees', PayeeController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
@@ -116,7 +118,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::post('agreements/{agreement}/deliverables/{deliverable}/return', [AgreementController::class, 'return'])->name('agreements.deliverables.return');
                 Route::get('agreements/{agreement}/pdf', [AgreementController::class, 'pdf'])->name('agreements.pdf');
                 Route::post('agreements/{agreement}/send', [AgreementController::class, 'send'])->name('agreements.send');
+                Route::post('agreements/{agreement}/resend', [AgreementController::class, 'resend'])->name('agreements.resend');
                 Route::post('agreements/{agreement}/void', [AgreementController::class, 'void'])->name('agreements.void');
+                Route::post('agreements/{agreement}/redraft', [AgreementController::class, 'redraft'])->name('agreements.redraft');
                 Route::post('agreements/{agreement}/contract', [AgreementController::class, 'contract'])->name('agreements.contract');
                 Route::resource('agreement-templates', AgreementTemplateController::class)->only(['index', 'store', 'update', 'destroy']);
             });
@@ -134,7 +138,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             Route::get('data-imports/template', [DataImportController::class, 'template'])->name('data-imports.template');
             Route::post('data-imports/{data_import}/resolve', [DataImportController::class, 'resolve'])->name('data-imports.resolve');
-            Route::resource('data-imports', DataImportController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
+            Route::resource('data-imports', DataImportController::class)->only(['index', 'create', 'store', 'show', 'update', 'destroy']);
 
             Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
             Route::post('invoices', [InvoiceController::class, 'store'])->name('invoices.store');
@@ -153,18 +157,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('periods/{period}/payees/{payee}', [PeriodController::class, 'payee'])->name('periods.payee');
             Route::post('periods/{period}/statements', [PeriodController::class, 'statements'])->name('periods.statements');
             Route::post('periods/{period}/publish', [PeriodController::class, 'publish'])->name('periods.publish');
+            Route::post('periods/{period}/unpublish', [PeriodController::class, 'unpublish'])->name('periods.unpublish');
             Route::post('periods/{period}/payouts', [PeriodController::class, 'payout'])->name('periods.payout');
+            Route::post('periods/{period}/payouts/all', [PeriodController::class, 'payoutAll'])->name('periods.payout-all');
 
             Route::resource('statements', StatementController::class)->only(['index', 'show', 'destroy']);
             Route::post('statements/{statement}/publish', [StatementController::class, 'publish'])->name('statements.publish');
             Route::get('statements/{statement}/download', [StatementController::class, 'download'])->name('statements.download');
 
-            Route::resource('payouts', PayoutController::class)->only(['index', 'destroy']);
+            Route::resource('payouts', PayoutController::class)->only(['index', 'update', 'destroy']);
 
             Route::get('settings/label', [LabelSettingsController::class, 'edit'])->name('label-settings.edit');
             Route::put('settings/label', [LabelSettingsController::class, 'update'])->name('label-settings.update');
             Route::put('settings/label/legal', [LabelSettingsController::class, 'updateLegal'])->name('label-settings.legal');
             Route::post('settings/territories', [LabelSettingsController::class, 'storeTerritory'])->name('territories.store');
+            Route::put('settings/territories/{territory}', [LabelSettingsController::class, 'updateTerritory'])->name('territories.update');
             Route::delete('settings/territories/{territory}', [LabelSettingsController::class, 'destroyTerritory'])->name('territories.destroy');
 
             Route::get('settings/connections', [ConnectionsController::class, 'edit'])->name('connections.edit');

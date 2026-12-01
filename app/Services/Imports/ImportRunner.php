@@ -62,7 +62,7 @@ class ImportRunner
                 $this->settleDuplicates($import);
 
                 if ($import->invoicedService() !== null) {
-                    DataImport::syncPaidDates($label);
+                    DataImport::syncPaidDates($label, $import);
                 }
 
                 if ($importer instanceof RightzAudioImporter) {
@@ -272,7 +272,7 @@ class ImportRunner
             'errors_count' => $stats['errors'],
             'created_releases_count' => $matcher->createdReleases,
             'created_tracks_count' => $matcher->createdTracks,
-            'needs_cleanup' => $stats['unassigned'] > 0 || $stats['unconverted'] > 0 || $stats['errors'] > 0,
+            'needs_cleanup' => $stats['unassigned'] > 0 || $stats['unconverted'] > 0,
             'total' => $total,
             'errors' => $errors,
             'metadata' => [
@@ -336,7 +336,11 @@ class ImportRunner
             Transaction::query()->where('data_import_id', $import->id)->delete();
             // ponytail: plays someone added links or notes to stay, with the amount as imported.
             Airplay::query()->where('data_import_id', $import->id)->whereNull('links')->whereNull('notes')->delete();
-            $import->update(['status' => ImportStatus::Deleted, 'needs_cleanup' => false]);
+            // Its invoices bill nothing of it any more.
+            $import->invoices()->detach();
+            $import->update(['status' => ImportStatus::Deleted, 'needs_cleanup' => false, 'transactions_count' => 0, 'total' => 0]);
         });
+
+        DataImport::syncPaidDates($import->label()->firstOrFail());
     }
 }

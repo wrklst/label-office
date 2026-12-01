@@ -87,7 +87,8 @@ class OptionsController extends Controller
                 $contracts ? fn (Builder $tracks) => $tracks->whereIn('contract_id', $contracts) : null,
                 $excluded,
             ),
-            'artists' => Artist::query()->orderBy('name')->orderBy('id'),
+            // With main_only, only artists that are not an alias: what an alias can be set to.
+            'artists' => Artist::query()->when($filtered && $request->boolean('main_only'), fn (Builder $artists) => $artists->whereNull('alias_of_id'))->orderBy('name')->orderBy('id'),
             'payees' => Payee::query()->orderBy('name')->orderBy('id'),
             // First the contracts a payee has a split on.
             'contracts' => $this->narrowed(

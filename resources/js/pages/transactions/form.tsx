@@ -2,6 +2,7 @@ import { Link, setLayoutProps, useForm, usePage } from '@inertiajs/react';
 import TransactionController from '@/actions/App/Http/Controllers/TransactionController';
 import { CheckField, Field, SelectInput } from '@/components/field';
 import { Page, Panel } from '@/components/page';
+import { RecordLink } from '@/components/record-link';
 import { RecordSelect } from '@/components/record-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -110,7 +111,10 @@ export default function TransactionForm({
         return_to: returnTo ?? '',
         type: initialType,
         timestamp: transaction?.timestamp ?? today(),
-        paid_timestamp: transaction?.paid_timestamp ?? today(),
+        // A transaction without a paid date is held, in no period: editing it must not date it.
+        paid_timestamp: transaction
+            ? (transaction.paid_timestamp ?? '')
+            : today(),
         total: trim(transaction?.total),
         refund: transaction?.refund ?? false,
         currency: transaction?.currency ?? labelCurrency,
@@ -313,8 +317,12 @@ export default function TransactionForm({
                             label="Paid date"
                             htmlFor="paid_timestamp"
                             error={errors.paid_timestamp}
-                            required
-                            hint="Decides which period the transaction counts in."
+                            required={!transaction}
+                            hint={
+                                transaction
+                                    ? 'Decides which period the transaction counts in. Empty means not paid yet: it is in no period.'
+                                    : 'Decides which period the transaction counts in.'
+                            }
                         >
                             <Input
                                 id="paid_timestamp"
@@ -326,7 +334,7 @@ export default function TransactionForm({
                                         event.target.value,
                                     )
                                 }
-                                required
+                                required={!transaction}
                             />
                         </Field>
                         <Field
@@ -671,6 +679,16 @@ export default function TransactionForm({
                         </Field>
                     </div>
                 </Panel>
+
+                {transaction?.data_import_id && (
+                    <p className="text-sm text-muted-foreground">
+                        Imported with{' '}
+                        <RecordLink to="import" id={transaction.data_import_id}>
+                            its statement
+                        </RecordLink>
+                        .
+                    </p>
+                )}
 
                 {transaction?.raw_data &&
                     Object.keys(transaction.raw_data).length > 0 && (

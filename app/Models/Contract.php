@@ -81,4 +81,14 @@ class Contract extends Model
     {
         return $this->hasMany(Item::class);
     }
+
+    /**
+     * The transactions that name this contract themselves, over that of their track.
+     *
+     * @return HasMany<Transaction, $this>
+     */
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(Transaction::class);
+    }
 }

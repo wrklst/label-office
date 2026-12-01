@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Agreement;
+use App\Models\Label;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -33,10 +34,10 @@ class AgreementToSign extends Notification implements ShouldQueue
      */
     public function toMail(User $notifiable): MailMessage
     {
-        return (new MailMessage)
+        return Label::answeredAt((new MailMessage)
             ->subject(__('An agreement with :label is waiting for your signature', ['label' => $this->labelName]))
             ->line(__('An agreement is ready for you to read and sign.'))
             ->action(__('Read the agreement'), route('my-agreements.show', $this->agreement->id))
-            ->line(__('Nothing is agreed until every party has signed. If you did not expect this, you can ignore this email.'));
+            ->line(__('Nothing is agreed until every party has signed. If you did not expect this, you can ignore this email.')), $this->agreement->label_id);
     }
 }

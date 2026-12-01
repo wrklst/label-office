@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { Link2 } from 'lucide-react';
 import { useState } from 'react';
 import ItemController from '@/actions/App/Http/Controllers/ItemController';
@@ -7,7 +8,7 @@ import { DeleteButton } from '@/components/delete-button';
 import { Field } from '@/components/field';
 import { RecordSelect } from '@/components/record-select';
 import { FormDialog } from '@/components/form-dialog';
-import { RecordLink } from '@/components/record-link';
+import { RecordLink, recordLinkClass } from '@/components/record-link';
 import { EmptyState, Notice, Page, Panel } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { SortableHead } from '@/components/sortable-head';
@@ -25,6 +26,7 @@ import { useFilters } from '@/hooks/use-filters';
 import { serverSorter } from '@/hooks/use-table-sort';
 import type { SortDirection } from '@/hooks/use-table-sort';
 import { index } from '@/routes/items';
+import { index as transactions } from '@/routes/transactions';
 import type { Option, Paginated } from '@/types';
 import { count, plural } from '@/lib/format';
 
@@ -141,6 +143,16 @@ function AssignFields({
 export default function Items({ items, filters, unassignedCount }: Props) {
     const { apply } = useFilters(index.url(), filters);
     const sorter = serverSorter(filters, apply);
+    const [selection, setSelection] = useState<number[]>([]);
+    const assignable = items.data.filter((item) => !item.is_additionals);
+    const selected = assignable
+        .filter((item) => selection.includes(item.id))
+        .map((item) => item.id);
+    const toggle = (ids: number[], on: boolean) =>
+        setSelection((current) => [
+            ...current.filter((id) => !ids.includes(id)),
+            ...(on ? ids : []),
+        ]);
     const filtered =
         filters.search !== '' || filters.unassigned || filters.release !== null;
 
@@ -184,6 +196,47 @@ export default function Items({ items, filters, unassignedCount }: Props) {
                 checks={[{ name: 'unassigned', label: 'Unassigned' }]}
             />
 
+            {selected.length > 0 && (
+                <FormDialog
+                    title="Assign selected items"
+                    description={`${plural(selected.length, 'item')} will be assigned to the release you choose, as the whole release, and their transactions follow.`}
+                    form={ItemController.assignMany.form()}
+                    submitLabel="Assign"
+                    trigger={
+                        <Button variant="outline" className="self-start">
+                            <Link2 />
+                            Assign selected to release…
+                        </Button>
+                    }
+                >
+                    {(errors) => (
+                        <>
+                            {selected.map((id) => (
+                                <input
+                                    key={id}
+                                    type="hidden"
+                                    name="ids[]"
+                                    value={id}
+                                />
+                            ))}
+                            <Field
+                                label="Release"
+                                htmlFor="release_id"
+                                error={errors.release_id ?? errors.ids}
+                            >
+                                <RecordSelect
+                                    id="release_id"
+                                    name="release_id"
+                                    records="releases"
+                                    placeholder="Choose a release"
+                                    required
+                                />
+                            </Field>
+                        </>
+                    )}
+                </FormDialog>
+            )}
+
             {items.total === 0 ? (
                 <EmptyState
                     title={
@@ -204,6 +257,26 @@ export default function Items({ items, filters, unassignedCount }: Props) {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead className="w-10">
+                                    <input
+                                        type="checkbox"
+                                        aria-label="Select all items on this page"
+                                        className="size-4 rounded border-input accent-primary"
+                                        checked={
+                                            assignable.length > 0 &&
+                                            selected.length ===
+                                                assignable.length
+                                        }
+                                        onChange={(event) =>
+                                            toggle(
+                                                assignable.map(
+                                                    (item) => item.id,
+                                                ),
+                                                event.target.checked,
+                                            )
+                                        }
+                                    />
+                                </TableHead>
                                 <SortableHead column="name" sorter={sorter}>
                                     Item
                                 </SortableHead>
@@ -245,6 +318,24 @@ export default function Items({ items, filters, unassignedCount }: Props) {
                             {items.data.map((item) => (
                                 <TableRow key={item.id}>
                                     <TableCell>
+                                        {!item.is_additionals && (
+                                            <input
+                                                type="checkbox"
+                                                aria-label={`Select ${item.name}`}
+                                                className="size-4 rounded border-input accent-primary"
+                                                checked={selected.includes(
+                                                    item.id,
+                                                )}
+                                                onChange={(event) =>
+                                                    toggle(
+                                                        [item.id],
+                                                        event.target.checked,
+                                                    )
+                                                }
+                                            />
+                                        )}
+                                    </TableCell>
+                                    <TableCell>
                                         <span
                                             className={
                                                 item.is_additionals
@@ -276,6 +367,16 @@ export default function Items({ items, filters, unassignedCount }: Props) {
                                                 Unassigned
                                             </Badge>
                                         )}
+                                        {item.track && (
+                                            <span className="block text-xs text-muted-foreground">
+                                                <RecordLink
+                                                    to="track"
+                                                    id={item.track.id}
+                                                >
+                                                    {item.track.name}
+                                                </RecordLink>
+                                            </span>
+                                        )}
                                     </TableCell>
                                     <TableCell className="font-mono text-xs text-muted-foreground">
                                         {item.isrc ?? item.upc ?? '–'}
@@ -293,7 +394,18 @@ export default function Items({ items, filters, unassignedCount }: Props) {
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {count(item.transactions_count)}
+                                        {item.transactions_count > 0 ? (
+                                            <Link
+                                                href={transactions({
+                                                    query: { item: item.id },
+                                                })}
+                                                className={recordLinkClass}
+                                            >
+                                                {count(item.transactions_count)}
+                                            </Link>
+                                        ) : (
+                                            0
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <Amount value={item.total} />

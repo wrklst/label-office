@@ -30,6 +30,7 @@ class StatementGenerator
         $report = $this->calculator->forPeriod($period);
 
         return DB::transaction(function () use ($period, $payeeIds, $report): Collection {
+            /** @var EloquentCollection<int, Statement> $statements */
             $statements = new EloquentCollection;
 
             foreach ($report['payees'] as $payee) {
@@ -79,6 +80,10 @@ class StatementGenerator
                 ->whereNotIn('id', $statements->modelKeys())
                 ->when($payeeIds !== null, fn ($query) => $query->whereIn('payee_id', $payeeIds))
                 ->update(['archived' => true]);
+
+            if ($statements->isNotEmpty() && $period->closed_at !== null) {
+                $period->update(['closed_at' => null]);
+            }
 
             return $statements;
         });

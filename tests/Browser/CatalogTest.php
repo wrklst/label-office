@@ -112,12 +112,12 @@ test('deleting asks for confirmation and says what is affected', function () {
 
     visit('/ledgers')
         ->click('[aria-label="Delete Album advance?"]')
-        ->assertSeeIn('[role="dialog"]', 'move to the primary ledger')
+        ->assertSeeIn('[role="dialog"]', 'primary ledger')
         ->click('[role="dialog"] button:has-text("Cancel")')
         ->assertMissing('[role="dialog"]')
         ->assertSeeIn('[data-slot="table"]', 'Album advance')
         ->click('[aria-label="Delete Album advance?"]')
-        ->assertSeeIn('[role="dialog"]', 'move to the primary ledger')
+        ->assertSeeIn('[role="dialog"]', 'primary ledger')
         ->click('[role="dialog"] button:has-text("Delete")')
         ->assertSee('Only the primary ledgers so far');
 

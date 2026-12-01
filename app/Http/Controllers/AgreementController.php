@@ -10,12 +10,16 @@ use App\Models\Contract;
 use App\Models\Payee;
 use App\Models\Release;
 use App\Models\Track;
+use App\Models\User;
 use App\Notifications\AgreementToSign;
 use App\Notifications\DeliverableReturned;
 use App\Support\AgreementExamples;
 use App\Support\CurrentLabel;
+use App\Support\Filters;
 use App\Support\IncomingFile;
 use App\Support\PageSize;
+use App\Support\Sorting;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,24 +34,41 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AgreementController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $sorting = Sorting::for($request, [
+            'name' => 'name',
+            'payee' => Sorting::related(Payee::class, 'payee_id'),
+            'status' => 'status',
+            'sent_at' => Sorting::nullsLast('sent_at'),
+            'signed_at' => Sorting::nullsLast('signed_at'),
+        ], fn (Builder $query) => $query->latest('id'));
+
         return Inertia::render('agreements/index', [
-            'agreements' => Agreement::query()->with(['payee:id,name', 'releases:id,name', 'tracks:id,name', 'tracks.releases:id'])->latest('id')->paginate(PageSize::MAIN)
+            'agreements' => Agreement::query()->with(['payee:id,name', 'releases:id,name', 'tracks:id,name', 'tracks.releases:id'])
+                ->when(trim(Filters::text($request, 'search')), fn (Builder $query, string $search) => $query->where(fn (Builder $query) => $query
+                    ->where('name', 'like', "%{$search}%")->orWhereHas('payee', fn (Builder $payee) => $payee->where('name', 'like', "%{$search}%"))))
+                ->when($request->boolean('unmatched'), fn (Builder $query) => $query->whereNull('payee_id')->whereNull('body')->whereNotNull('signed_copy_path'))
+                ->when($request->boolean('out'), fn (Builder $query) => $query->where('status', Agreement::SENT))
+                ->tap($sorting)
+                ->paginate(PageSize::MAIN)
+                ->withQueryString()
                 ->through(fn (Agreement $agreement): array => [
                     ...$agreement->only(['id', 'name', 'status']),
                     'payee' => $agreement->payee?->name,
+                    'payee_id' => $agreement->payee_id,
                     'unmatched' => $agreement->isFiled() && $agreement->payee_id === null,
                     // Each release with the tracks chosen from it; without any, the whole release.
                     'covers' => $agreement->releases->map(fn (Release $release): array => [
-                        'release' => $release->name,
-                        'tracks' => $agreement->tracks->filter(fn (Track $track): bool => $track->releases->contains('id', $release->id))->pluck('name')->values()->all(),
+                        'release' => $release->only(['id', 'name']),
+                        'tracks' => $agreement->tracks->filter(fn (Track $track): bool => $track->releases->contains('id', $release->id))->map(fn (Track $track): array => $track->only(['id', 'name']))->values()->all(),
                     ])->values()->all(),
                     'sent_at' => $agreement->sent_at?->toDateString(),
                     'signed_at' => $agreement->signed_at?->toDateString(),
                 ]),
             'hasTemplates' => AgreementTemplate::query()->exists(),
             'disclaimer' => AgreementExamples::DISCLAIMER,
+            'filters' => ['search' => Filters::text($request, 'search'), 'unmatched' => $request->boolean('unmatched'), 'out' => $request->boolean('out'), ...$sorting->toArray()],
         ]);
     }
 
@@ -68,7 +89,7 @@ class AgreementController extends Controller
 
     public function show(Request $request, Agreement $agreement): Response
     {
-        $agreement->load(['template', 'signatures', 'payee:id,name', 'deliverables.file']);
+        $agreement->load(['template', 'signatures', 'payee:id,name', 'artistPayee:id,name', 'deliverables.file']);
         $parties = $agreement->parties ?? $agreement->currentParties();
 
         return Inertia::render('agreements/show', [
@@ -77,6 +98,8 @@ class AgreementController extends Controller
                 'contract' => $agreement->contract_id ? Contract::query()->find($agreement->contract_id)?->name : null,
                 'share' => $agreement->terms['share'] ?? null,
                 'payee' => $agreement->payee?->name,
+                'artist' => $agreement->artistPayee ? $agreement->artistPayee->only(['id', 'name']) : null,
+                'unlinked' => in_array($agreement->status, [Agreement::DRAFT, Agreement::SENT]) ? $agreement->payeesWithoutAccount() : [],
                 'template' => $agreement->template?->name,
                 'text' => $agreement->text(),
                 'sent_at' => $agreement->sent_at?->toIso8601String(),
@@ -143,6 +166,30 @@ class AgreementController extends Controller
         Notification::send($agreement->people(), new AgreementToSign($agreement, (string) $currentLabel->get()?->name));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Sent for signature. The text can no longer be changed.')]);
+
+        return back();
+    }
+
+    /**
+     * Ask again those who have not signed yet, with the mail the first
+     * request was.
+     */
+    public function resend(Agreement $agreement, CurrentLabel $currentLabel): RedirectResponse
+    {
+        abort_unless($agreement->status === Agreement::SENT, 409, 'Only an agreement that is out for signature can be sent again.');
+
+        $agreement->load('signatures');
+        $waiting = $agreement->people()->reject(fn (User $user): bool => $agreement->signatures->contains('user_id', $user->id));
+
+        if ($waiting->isEmpty()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Nobody with an account is left to ask.')]);
+
+            return back();
+        }
+
+        Notification::send($waiting, new AgreementToSign($agreement, (string) $currentLabel->get()?->name));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Sent again to :names.', ['names' => $waiting->pluck('name')->implode(', ')])]);
 
         return back();
     }
@@ -251,11 +298,12 @@ class AgreementController extends Controller
     }
 
     /**
-     * Take what was delivered, or hand it back with a reason.
+     * Take what was delivered, or mark an item as received that came
+     * another way, such as a master sent by email.
      */
     public function accept(Agreement $agreement, AgreementDeliverable $deliverable): RedirectResponse
     {
-        abort_unless($deliverable->agreement_id === $agreement->id && $deliverable->status === AgreementDeliverable::DELIVERED, 409, 'Only something that was delivered can be accepted.');
+        abort_unless($deliverable->agreement_id === $agreement->id && in_array($deliverable->status, [AgreementDeliverable::OPEN, AgreementDeliverable::DELIVERED, AgreementDeliverable::RETURNED]), 409, 'Only something not accepted yet can be accepted.');
 
         $deliverable->update(['status' => AgreementDeliverable::ACCEPTED, 'accepted_at' => now(), 'returned_note' => null]);
 
@@ -319,6 +367,26 @@ class AgreementController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Agreement withdrawn. It can no longer be signed.')]);
 
         return back();
+    }
+
+    /**
+     * Draft a withdrawn agreement again: a new draft with the same
+     * template, parties, terms and coverage, to be changed and sent anew.
+     */
+    public function redraft(Agreement $agreement): RedirectResponse
+    {
+        abort_unless($agreement->status === Agreement::VOID, 409, 'Only a withdrawn agreement can be drafted again.');
+
+        $draft = DB::transaction(function () use ($agreement): Agreement {
+            $draft = Agreement::query()->create($agreement->only(['name', 'agreement_template_id', 'licensor', 'payee_id', 'artist_payee_id', 'terms']));
+            $draft->cover(array_values($agreement->releases->map(fn (Release $release): int => $release->id)->all()), array_values($agreement->tracks->map(fn (Track $track): int => $track->id)->all()));
+
+            return $draft;
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Drafted again. Change what needs changing and send it.')]);
+
+        return to_route('agreements.show', $draft->id);
     }
 
     /**

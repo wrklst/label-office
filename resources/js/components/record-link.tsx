@@ -5,6 +5,7 @@ import { show as showArtist } from '@/routes/artists';
 import { show as showContract } from '@/routes/contracts';
 import { show as showImport } from '@/routes/data-imports';
 import { show as showPayee } from '@/routes/payees';
+import { show as showPeriod } from '@/routes/periods';
 import { show as showRelease } from '@/routes/releases';
 import { show as showTrack } from '@/routes/tracks';
 
@@ -17,6 +18,7 @@ const PAGES = {
     contract: showContract,
     import: showImport,
     payee: showPayee,
+    period: showPeriod,
     release: showRelease,
     track: showTrack,
 };

@@ -48,7 +48,7 @@ A split is a percentage of **net income**: income minus the recoupable expenses 
 
 The form shows the sum as you type, for example "Payees get 60% worldwide, the label keeps 40%." A contract whose splits add up to more than 100% is refused. A contract without splits is allowed: the label keeps everything booked on it.
 
-The contract list shows **Splits**, **Label keeps** and **Used by** for every contract. Search by name (**Search contracts…**), sort by **Contract** or **Used by**, or tick **Unused** to find contracts that no release, track, item or prorated contract relies on. The list pages 50 at a time. A bar shows how the splits divide the contract; a contract without splits shows **no splits**, one that pays out more than 100% shows **over 100%**, and a prorated contract shows **prorated · N contracts** and takes its splits **From child contracts**.
+The contract list shows **Splits**, **Label keeps** and **Used by** for every contract. Search by name (**Search contracts…**), sort by **Contract** or **Used by**, or tick **Unused** to find contracts that no release, track, item, prorated contract or transaction relies on. The list pages 50 at a time. A bar shows how the splits divide the contract; a contract without splits shows **no splits**, one whose worldwide splits pay out more than 100% shows **over 100%**, a split for a territory is listed as **+10% in GSA** because it comes on top of the worldwide splits there, and a prorated contract shows **prorated · N contracts** and takes its splits **From child contracts**.
 
 Click a contract name, here or anywhere a contract is named, to open its page. It shows the terms (name and memo), the splits with payee, share, ledger and territory, the contracts a prorated contract is made of or is part of, and the **Releases** (those with a track under the contract) and **Tracks** the contract applies to, 25 to a page each and sortable. **Edit** in the header opens the form; after you save you return to the page you came from, the contract's own page when there is none. **Delete** opens **Delete {contract name}?**, which says that the contract's splits go with it and that tracks and items fall back to the next contract up the chain.
 
@@ -115,7 +115,7 @@ balance = previous balance + share earned + transfers − payouts
 
 Every payee has a primary ledger automatically: everything they earn goes in, advances and payouts come out. It is not listed under **Deals → Ledgers**, and nothing needs connecting for it. An extra ledger keeps one deal apart, so an advance is paid back only from the release it was paid for. Without such an advance a label needs no ledger there.
 
-A ledger reaches a payee through a split: what the split earns goes to the ledger instead of the payee's primary ledger. **New ledger** asks for a **Name** and the **Splits that book to it**, every split of the label as payee · contract · share, with the ledger a split books to now. **Edit** (the pencil) changes both; a split no longer ticked books to the primary ledger again. The same choice is the **Ledger** column of a split on the contract (**Deals → Contracts**, **Edit**, **Splits**). The list shows each ledger's **Payees** and where it is **Used in contracts**, sortable, and **Not used yet** while no split books to it. **How a ledger works** at the top of the page repeats the steps below with an example.
+A ledger reaches a payee through a split: what the split earns goes to the ledger instead of the payee's primary ledger. **New ledger** asks for a **Name** and the **Splits that book to it**, every split of the label as payee · contract · share, with the ledger a split books to now. **Edit** (the pencil) changes both; a split no longer ticked books to the primary ledger again. The same choice is the **Ledger** column of a split on the contract (**Deals → Contracts**, **Edit**, **Splits**). The list shows each ledger's **Payees**, linked to their pages, with what each has on the ledger at the end of the latest period and an **unrecouped** badge while that is below zero, and the contracts it is **Used in**, linked as well. A ledger no split books to reads **Not used yet**, or names the transfers booked to it by hand. **How a ledger works** at the top of the page repeats the steps below with an example.
 
 Three rules apply to every ledger:
 
@@ -138,7 +138,7 @@ Territories are created under **Settings → Label**, in the **Territories** sec
 2. Enter the **Countries** as two-letter codes separated by spaces or commas, for example `DE AT CH`.
 3. Choose **Add territory**.
 
-A split with a territory only earns from transactions whose **Country** is one of those codes. A split without a territory applies everywhere.
+The pencil next to a territory renames it or changes its countries. A split with a territory only earns from transactions whose **Country** is one of those codes. A split without a territory applies everywhere.
 
 The 100% rule looks at each country: the worldwide splits plus all territory splits that cover one country may not exceed 100%.
 

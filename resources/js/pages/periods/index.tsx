@@ -7,6 +7,7 @@ import { Field, SelectInput } from '@/components/field';
 import { FormDialog } from '@/components/form-dialog';
 import { EmptyState, Notice, Page, Panel } from '@/components/page';
 import { Pagination } from '@/components/pagination';
+import { recordLinkClass } from '@/components/record-link';
 import { SortableHead } from '@/components/sortable-head';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,7 +22,9 @@ import { useFilters } from '@/hooks/use-filters';
 import { serverSorter } from '@/hooks/use-table-sort';
 import type { SortDirection } from '@/hooks/use-table-sort';
 import { count, date } from '@/lib/format';
+import { index as payouts } from '@/routes/payouts';
 import { index, show } from '@/routes/periods';
+import { index as statements } from '@/routes/statements';
 import type { Paginated } from '@/types';
 
 type Period = {
@@ -226,21 +229,22 @@ export default function Periods({
                                     : `${count(unpublished.length)} periods are not published to your payees yet`
                             }
                             action={
-                                <Button
-                                    size="sm"
-                                    onClick={() =>
-                                        router.post(
-                                            PeriodController.publishAll.url(),
-                                            {},
-                                            { preserveScroll: true },
-                                        )
+                                <FormDialog
+                                    title={`Publish ${unpublished.join(', ')}?`}
+                                    description="Statements are generated from the figures as they are now and shown to every payee with something to state, under My statements. A period with nothing to state is closed instead. Published statements can be taken back on each period's page."
+                                    form={PeriodController.publishAll.form()}
+                                    submitLabel="Publish"
+                                    trigger={
+                                        <Button size="sm">
+                                            <Send />
+                                            {unpublished.length === 1
+                                                ? `Publish ${unpublished[0]}`
+                                                : `Publish ${count(unpublished.length)} periods`}
+                                        </Button>
                                     }
                                 >
-                                    <Send />
-                                    {unpublished.length === 1
-                                        ? `Publish ${unpublished[0]}`
-                                        : `Publish ${count(unpublished.length)} periods`}
-                                </Button>
+                                    {() => null}
+                                </FormDialog>
                             }
                         >
                             <p>
@@ -318,10 +322,40 @@ export default function Periods({
                                             {date(period.ends_on)}
                                         </TableCell>
                                         <TableCell className="text-right tabular-nums">
-                                            {count(period.statements_count)}
+                                            {period.statements_count > 0 ? (
+                                                <Link
+                                                    href={statements({
+                                                        query: {
+                                                            period: period.id,
+                                                        },
+                                                    })}
+                                                    className={recordLinkClass}
+                                                >
+                                                    {count(
+                                                        period.statements_count,
+                                                    )}
+                                                </Link>
+                                            ) : (
+                                                count(period.statements_count)
+                                            )}
                                         </TableCell>
                                         <TableCell className="text-right tabular-nums">
-                                            {count(period.payouts_count)}
+                                            {period.payouts_count > 0 ? (
+                                                <Link
+                                                    href={payouts({
+                                                        query: {
+                                                            period: period.id,
+                                                        },
+                                                    })}
+                                                    className={recordLinkClass}
+                                                >
+                                                    {count(
+                                                        period.payouts_count,
+                                                    )}
+                                                </Link>
+                                            ) : (
+                                                count(period.payouts_count)
+                                            )}
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <Amount value={period.paid} />

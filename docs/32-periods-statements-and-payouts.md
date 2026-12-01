@@ -34,7 +34,7 @@ When one or more periods of your rhythm have ended since your latest period, **A
 - At most 24 periods are created at a time. If more are due, the notice shows the next ones afterwards.
 - Without any period nothing is due: the first one is yours to choose, with its rhythm.
 
-The list shows **Period**, **From**, **To**, **Statements**, **Payouts** and **Paid out**, every column sortable, 50 periods to a page.
+The list shows **Period**, **From**, **To**, **Statements**, **Payouts** and **Paid out**, every column sortable, 50 periods to a page. The counts of **Statements** and **Payouts** open the lists of Accounting → Statements and Payouts narrowed to that period.
 
 Rules:
 
@@ -48,12 +48,12 @@ Rules:
 
 The period page is a live calculation. Its heading shows how many transactions were paid in the period, and four figures summarise it:
 
-| Figure           | Meaning                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------ |
-| **Income**       | Income paid in the period. Below it: **Expenses**, the recoupable ones.                          |
-| **Payee share**  | What all payees earned in the period. Below it: **Label keeps**, after the label's own costs.    |
-| **Payable**      | What you owe payees in total, including positive balances **carried over** from earlier periods. |
-| **Still to pay** | Payable minus the payouts recorded for this period. Below it: **Paid**.                          |
+| Figure           | Meaning                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Income**       | Income paid in the period. Below it: **Expenses**, the recoupable ones.                                      |
+| **Payee share**  | What all payees earned in the period. Below it: **Label keeps**, after the label's own costs.                |
+| **Payable**      | What you owe payees in total, including positive balances **carried over** from earlier periods.             |
+| **Still to pay** | Payable minus the payouts recorded for this period. Below it: **Paid**, a link to the payouts of the period. |
 
 The panel **1. Check the data** lists anything that earns nothing for payees until it is fixed:
 
@@ -63,7 +63,7 @@ The panel **1. Check the data** lists anything that earns nothing for payees unt
 | "… transactions have no conversion rate to EUR and are left out."                     | Transactions in another currency without a rate. They are not counted at all.                                                                       | **Show them**, then enter the rate on each.                                                                              |
 | "… transactions are on releases without a contract, so the label keeps them in full." | The release is known, but no contract is set on the transaction, item, track or release. Up to twelve of the releases are listed with their totals. | **Assign contracts** opens the catalog manager. See [Contracts, payees and ledgers](30-contracts-payees-and-ledgers.md). |
 
-When all is well it says "Everything is assigned to a release, covered by a contract and converted." An empty period says "No transactions were paid in this period."
+When all is well it says "Everything is assigned to a release, covered by a contract and converted." An empty period says "No transactions were paid in this period." Above it, a line says when income lines are waiting for a paid invoice: how many and what they add up to. They are in no period yet and count once the invoice is paid; **Open Invoices** leads to it.
 
 These are warnings, not locks. You can generate statements with open issues, but the amounts concerned stay with the label.
 
@@ -108,15 +108,15 @@ In detail:
 
 The columns of the payee table under **2. Statements and payouts** add up the ledgers of each payee. Every column except the last sorts the table:
 
-| Column           | Meaning                                                                                        |
-| ---------------- | ---------------------------------------------------------------------------------------------- |
-| **Carried over** | Sum of the ledgers that were above zero before the period. Unrecouped ledgers count as 0 here. |
-| **Share**        | Earned in the period, on all ledgers.                                                          |
-| **Transfers**    | Transfers paid in the period.                                                                  |
-| **Payable**      | For each ledger, brought forward + share + transfers; only ledgers above zero are added up.    |
-| **Paid**         | Payouts recorded for this period.                                                              |
-| **Still to pay** | Sum of the ledgers above zero after payouts.                                                   |
-| **Statement**    | **–** (none), or a link reading **Draft** or **Published**.                                    |
+| Column           | Meaning                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Carried over** | Sum of the ledgers that were above zero before the period. Unrecouped ledgers count as 0 here.                                                 |
+| **Share**        | Earned in the period, on all ledgers.                                                                                                          |
+| **Transfers**    | Transfers paid in the period.                                                                                                                  |
+| **Payable**      | For each ledger, brought forward + share + transfers; only ledgers above zero are added up.                                                    |
+| **Paid**         | Payouts recorded for this period.                                                                                                              |
+| **Still to pay** | Sum of the ledgers above zero after payouts. For a payee already paid on a later period it reads "settled on {period}", a link to that period. |
+| **Statement**    | **–** (none), or a link reading **Draft** or **Published**.                                                                                    |
 
 A payee with a ledger below zero is marked **unrecouped ledger**.
 
@@ -124,7 +124,7 @@ A payee with a ledger below zero is marked **unrecouped ledger**.
 
 Click a payee's name in the table to open their breakdown for the period. It shows the same content as a statement, but live:
 
-- **Summary**: **Brought forward**, **Share this period**, **Paid out**, **Still payable**, and a table of all ledgers.
+- **Summary**: **Brought forward**, **Share this period**, **Paid out**, **Still to pay**, and a table of all ledgers.
 - One panel per ledger, marked **Unrecouped** when it is below zero: earnings per release and track with **Contract**, **Split**, **Income**, **Expenses**, **Net** and **Share**, followed by how the ledger got from **Balance brought forward** to its **Balance**.
 - **Income**: grouped by release, track and format, with units.
 - **Expenses**: the recoupable costs and the payee's part of each.
@@ -150,7 +150,7 @@ Generating again creates a new revision instead of changing the old statement:
 - A statement that replaced an earlier one is marked **Revised** in the list.
 - **Regenerate all statements** also archives the draft of a payee who no longer has anything to state.
 
-**Accounting → Statements** lists the current statements with **Payee**, **Period**, **Status** (**Draft**, **Published**, **Archived**), **Generated**, **Balance** and **Payable**, 50 to a page; all columns but **Status** sort. Choose a **Period** or a **Payee** to narrow the list, and tick **Archived** to include the history. **Clear filters** resets them. An archived revision cannot be published. A statement's page also shows who it is visible to (**Published to payee**, **Draft – not visible to the payee**, **Archived revision**) and links to its **previous revision**.
+**Accounting → Statements** lists the current statements with **Payee**, **Period**, **Status** (**Draft**, **Published**, **Archived**), **Generated**, **Balance** and **Still to pay**, 50 to a page; the payee and the period are links to their pages and the **Generated** date opens the statement; all columns but **Status** sort. Choose a **Period** or a **Payee** to narrow the list, and tick **Archived** to include the history. **Clear filters** resets them. An archived revision cannot be published. A statement's page also shows who it is visible to (**Published to payee**, **Draft – not visible to the payee**, **Archived revision**) and links to its **previous revision**.
 
 The button **My statements** above the list opens what payees see, see [My statements for an admin](#my-statements-for-an-admin).
 
@@ -158,7 +158,9 @@ The button **My statements** above the list opens what payees see, see [My state
 
 **Publish … drafts** on the period page, next to **Regenerate all statements**, publishes every draft of the period at once. It appears as soon as the period has a draft. To publish a single one, open the statement and choose **Publish to payee**. From then on the payee sees it under **My statements**, in the section of your label (a payee of several labels reads them all on that page, each label in its own currency, without switching labels), see [Team, roles and sign-in](40-team-roles-and-sign-in.md). **Unpublish** on the statement takes it back, one statement at a time. Publishing a revision, alone or with the others, archives the statement it replaces.
 
-**Several periods at once.** While periods that have ended have no published statement, **Accounting → Periods** says so and offers **Publish … periods**. For each of them, oldest first, it generates the statements anew from the figures as they are now, so a draft made before later imports or invoices is never sent, and publishes them. A period with a statement already published is left out: revise it on its own page. A period still running is left out too. Check the data of each period first, as **1. Check the data** shows it.
+**Taking statements back.** **Unpublish all** on the period page, after a confirmation, takes every current statement of the period back from its payees; they stay as drafts. **Publish … drafts** publishes only the newest draft of each payee, so an older draft never replaces it.
+
+**Several periods at once.** While periods that have ended have no published statement, **Accounting → Periods** says so and offers **Publish … periods**, after a confirmation that names them. For each of them, oldest first, it generates the statements anew from the figures as they are now, so a draft made before later imports or invoices is never sent, and publishes them. A period with a statement already published is left out: revise it on its own page. A period still running is left out too. A period with nothing to state, no payee with earnings, transfers or a balance, is closed instead and no longer reported; generating statements for it later opens it again. Check the data of each period first, as **1. Check the data** shows it.
 
 Publishing sends no email. Tell your payees yourself.
 
@@ -177,7 +179,7 @@ Amounts in the file are rounded to four decimals. Payees can download the same f
 
 **My statements** in the sidebar (and the button on **Accounting → Statements**) is the payees' own area. What you see depends on who you are:
 
-- **Someone who runs the label and is not a payee anywhere** sees **What payees can see**: every published, current statement of the label, 25 to a page, with **Payee**, **Period**, **Published**, **Balance** and **Payable** (all sortable) and the filters **Period** and **Payee**. Each payee only gets their own.
+- **Someone who runs the label and is not a payee anywhere** sees **What payees can see**: every published, current statement of the label, 25 to a page, with **Payee**, **Period**, **Published**, **Balance** and **Still to pay** (all sortable) and the filters **Period** and **Payee**. Each payee only gets their own.
 - **Someone who is only a payee** sees their own statements, overview and payouts, grouped by label.
 - **Someone who runs a label and is also a payee of another one** sees both on the same page: first **Your statements as a payee**, then **What the payees of {label} see**. In the sidebar the first sits in the group **As a payee**, below the label's groups.
 - **An account that has the role but is not connected to a payee** reads **Your access is not linked to a payee yet**, until you link it under **Settings → Team**.
@@ -197,17 +199,18 @@ Rules:
 - **A payout cannot exceed what is payable.** The form shows "Up to … is payable." A higher amount is refused. Amounts have at most two decimals.
 - **A payout is deducted in the period it settles**, which is the period you record it on, not the period of its **Paid date**. A payment made in April for the first quarter is recorded on the first-quarter period and reduces that period's **Still to pay**.
 - It is booked against the payee's ledgers, largest balance first. Unrecouped ledgers are never touched.
-- An amount already paid on a later period cannot be paid again on an earlier one.
+- A payee who already has a payout on a later period cannot be paid on an earlier one: the form says "Book it on {period}", and the payee's row on the earlier period reads "settled on {period}" instead of offering the payout.
+- **Book all payouts** on the period page records, in one dialog (**Paid date**, **Memo**), a payout of the full amount still to pay for every payee who has something to pay, each rounded down to whole cents. Payees settled on a later period are left out. It says how many payouts it booked.
 
-**Accounting → Payouts** lists all payouts with **Paid date**, **Payee**, **Period**, the ledgers they were **Booked to**, **Memo**, **Recorded by** and **Amount**, 50 to a page; every column but **Booked to** sorts. Choose a **Period** or a **Payee** to narrow the list; **Clear filters** resets it.
+**Accounting → Payouts** lists all payouts with **Paid date**, **Payee**, **Period**, the ledgers they were **Booked to**, **Memo**, **Recorded by** and **Amount**, 50 to a page; every column but **Booked to** sorts. The pencil on a row changes its **Paid date** and **Memo**; the amount stays, delete the payout and book it again to change that. Choose a **Period** or a **Payee** to narrow the list; **Clear filters** resets it.
 
 ## Deleting
 
-| What                                                                    | Effect                                                                                              | Limits                                                                                                              |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| A payout (**Accounting → Payouts**, **Delete payout to {payee}?**)      | The amount becomes payable again.                                                                   | Statements already generated keep showing it until you regenerate them.                                             |
-| A statement (**Delete** on the statement, **Delete {statement name}?**) | The payee loses access to it. Transactions and payouts are not affected; you can generate it again. | None. Published statements can be deleted too.                                                                      |
-| A period (**Delete** on the period page, **Delete {period name}?**)     | Its statements are deleted with it. Transactions are not touched.                                   | Not possible while the period has payouts or published statements: the button is disabled and its tooltip says why. |
+| What                                                                    | Effect                                                                                              | Limits                                                                                                                       |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| A payout (**Accounting → Payouts**, **Delete payout to {payee}?**)      | The amount becomes payable again.                                                                   | Statements already generated keep showing it until you regenerate them.                                                      |
+| A statement (**Delete** on the statement, **Delete {statement name}?**) | The payee loses access to it. Transactions and payouts are not affected; you can generate it again. | None. Published statements can be deleted too.                                                                               |
+| A period (**Delete** on the period page, **Delete {period name}?**)     | Its statements are deleted with it. Transactions are not touched.                                   | Not possible while the period has payouts or a current published statement: the button is disabled and its tooltip says why. |
 
 ## Worked example: an advance recouped over two periods
 
@@ -266,5 +269,5 @@ In the next period Example Artist starts with 50 carried over and Second Payee w
 - A transaction whose paid date lies in a gap between two periods appears in no period's income and in none of the checks, but it still flows into the balance brought forward of every later period. Keep periods contiguous.
 - Transactions without a conversion rate are missing from every figure on this page until they have one.
 - The check counts transactions paid in this period only. Unassigned income from earlier periods is not listed again.
-- Periods are not locked or closed. Nothing stops you from changing transactions of a period you have already paid out; regenerating its statements will then show different figures.
+- Periods are not locked. A period is only closed when publishing found nothing to state in it. Nothing stops you from changing transactions of a period you have already paid out; regenerating its statements will then show different figures.
 - Statements are plain CSV. There is no PDF or Excel export and no email delivery.

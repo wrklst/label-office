@@ -34,22 +34,23 @@ class ContractController extends Controller
         ], fn (Builder $query) => $query->orderBy('name'));
 
         $contracts = Contract::query()
-            ->with(['splits.payee:id,name', 'splits.ledger:id,name'])
-            ->withCount(['tracks', 'items', 'children', 'parents'])
+            ->with(['splits.payee:id,name', 'splits.ledger:id,name', 'splits.territory:id,name'])
+            ->withCount(['tracks', 'items', 'children', 'parents', 'transactions'])
             ->addSelect(['releases_count' => DB::table('release_track')->join('tracks', 'tracks.id', '=', 'release_track.track_id')
                 ->whereColumn('tracks.contract_id', 'contracts.id')->selectRaw('count(distinct release_track.release_id)')])
             ->when(trim(Filters::text($request, 'search')), fn ($query, string $search) => $query->where('name', 'like', "%{$search}%"))
-            ->when($request->boolean('unused'), fn ($query) => $query->doesntHave('tracks')->doesntHave('items')->doesntHave('parents'))
+            ->when($request->boolean('unused'), fn ($query) => $query->doesntHave('tracks')->doesntHave('items')->doesntHave('parents')->doesntHave('transactions'))
             ->tap($sorting)
             ->paginate(PageSize::MAIN)
             ->withQueryString()
             ->through(fn (Contract $contract): array => [
-                ...$contract->only(['id', 'name', 'memo', 'releases_count', 'tracks_count', 'items_count', 'children_count', 'parents_count']),
+                ...$contract->only(['id', 'name', 'memo', 'releases_count', 'tracks_count', 'items_count', 'children_count', 'parents_count', 'transactions_count']),
                 'splits' => $contract->splits->map(fn ($split): array => [
                     'payee' => $split->payee?->name,
                     'payee_id' => $split->payee_id,
                     'split_amount' => $split->split_amount,
                     'ledger' => $split->ledger?->name,
+                    'territory' => $split->territory?->name,
                 ]),
             ]);
 
@@ -108,6 +109,7 @@ class ContractController extends Controller
                 ]),
                 'parents' => $contract->parents->map->only(['id', 'name']),
                 'items_count' => $contract->items()->count(),
+                'transactions_count' => $contract->transactions()->count(),
             ],
             'releases' => $contract->releasesQuery()->tap($releaseSorting)->paginate(PageSize::SECONDARY, ['id', 'name', 'catalog_number'], 'releases_page')->withQueryString(),
             'tracks' => $contract->tracks()->with('release:id,name')->tap($trackSorting)->paginate(PageSize::SECONDARY, ['id', 'name', 'release_id'], 'tracks_page')->withQueryString()

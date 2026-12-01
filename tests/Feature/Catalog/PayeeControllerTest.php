@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\LabelRole;
+use App\Models\Agreement;
 use App\Models\Contract;
 use App\Models\ContractSplit;
 use App\Models\Label;
@@ -241,6 +242,16 @@ test('a payee is updated', function () {
         ->and($payee->notes)->toBe('Updated.');
 });
 
+test('searching the payee list also matches the email and a tag', function (string $search) {
+    $label = Label::factory()->create();
+    Payee::factory()->create(['label_id' => $label->id, 'name' => 'Example Payee', 'email' => 'accounts@example.com', 'tags' => ['remixer']]);
+    Payee::factory()->create(['label_id' => $label->id, 'name' => 'Sample Publisher', 'email' => 'office@example.org', 'tags' => ['publisher']]);
+
+    $this->actingAs(labelAdmin($label))
+        ->get(route('payees.index', ['search' => $search]))
+        ->assertInertia(fn (Assert $page) => $page->has('payees.data', 1)->where('payees.data.0.name', 'Example Payee'));
+})->with(['the email' => ['accounts@'], 'a tag' => ['remix']]);
+
 test('a payee keeps who they are as a party to an agreement', function () {
     $label = Label::factory()->create();
     $payee = Payee::factory()->create(['label_id' => $label->id, 'name' => 'Example Artist']);
@@ -272,6 +283,22 @@ test('a payee with payouts or statements is not deleted', function (string $mode
     'a payout' => [Payout::class],
     'a statement' => [Statement::class],
 ]);
+
+test('a payee who is a party to an agreement is not deleted and their member stays linked', function (string $side) {
+    $label = Label::factory()->create();
+    $payee = Payee::factory()->create(['label_id' => $label->id]);
+    Agreement::factory()->create(['label_id' => $label->id, $side => $payee->id]);
+    $member = User::factory()->create();
+    $label->users()->attach($member, ['role' => LabelRole::Payee->value, 'payee_id' => $payee->id]);
+
+    $this->actingAs(labelAdmin($label))
+        ->from(route('payees.show', $payee->id))
+        ->delete(route('payees.destroy', $payee->id))
+        ->assertRedirect(route('payees.show', $payee->id));
+
+    $this->assertModelExists($payee);
+    $this->assertDatabaseHas('label_user', ['user_id' => $member->id, 'payee_id' => $payee->id]);
+})->with(['the payee' => ['payee_id'], 'the original artist' => ['artist_payee_id']]);
 
 test('a payee without payouts or statements is deleted together with its splits', function () {
     $label = Label::factory()->create();

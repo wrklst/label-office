@@ -5,6 +5,8 @@ use App\Models\ContractSplit;
 use App\Models\Label;
 use App\Models\Ledger;
 use App\Models\Payee;
+use App\Models\Period;
+use App\Models\Transaction;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('the ledger list names the payees and contracts that book to each ledger once', function () {
@@ -29,8 +31,9 @@ test('the ledger list names the payees and contracts that book to each ledger on
                 'id' => $ledger->id,
                 'name' => 'Example Ledger',
                 'splits_count' => 2,
-                'payees' => ['Example Payee'],
-                'contracts' => ['Example Deal', 'Sample Licence'],
+                'transfers_count' => 0,
+                'payees' => [['id' => $payee->id, 'name' => 'Example Payee', 'balance' => null]],
+                'contracts' => [['id' => $firstContract->id, 'name' => 'Example Deal'], ['id' => $secondContract->id, 'name' => 'Sample Licence']],
                 'split_ids' => [$first->id, $second->id],
             ])
             // The label's splits to choose from, not another label's.
@@ -42,6 +45,22 @@ test('the ledger list names the payees and contracts that book to each ledger on
             ->where('ledgers.1.splits_count', 0)
             ->where('ledgers.1.payees', [])
             ->where('ledgers.1.contracts', []));
+});
+
+test('a ledger with only an advance booked to it by hand shows the payee and what they owe on it', function () {
+    $label = Label::factory()->create();
+    $ledger = Ledger::factory()->create(['label_id' => $label->id, 'name' => 'Example Advance']);
+    $payee = Payee::factory()->create(['label_id' => $label->id, 'name' => 'Example Artist']);
+    Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31']);
+    Transaction::factory()->create(['label_id' => $label->id, 'type' => 'transfer', 'payee_id' => $payee->id, 'ledger_id' => $ledger->id, 'total' => '-500', 'converted_total' => '-500', 'paid_timestamp' => '2026-02-01']);
+
+    $this->actingAs(labelAdmin($label))
+        ->get(route('ledgers.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('balanceAt', '2026 Q1')
+            ->where('ledgers.0.transfers_count', 1)
+            ->where('ledgers.0.payees.0.name', 'Example Artist')
+            ->where('ledgers.0.payees.0.balance', fn (string $balance) => (float) $balance === -500.0));
 });
 
 test('a ledger is created in the current label', function () {

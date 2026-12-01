@@ -54,6 +54,19 @@ class PayoutController extends Controller
         ]);
     }
 
+    /**
+     * Correct the date or memo of a payout. The amount stays: delete the
+     * payout and book it again to change that.
+     */
+    public function update(Request $request, Payout $payout): RedirectResponse
+    {
+        $payout->update($request->validate(['paid_on' => ['required', 'date'], 'memo' => ['nullable', 'string', 'max:1000']]));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Payout saved.')]);
+
+        return back();
+    }
+
     public function destroy(Payout $payout): RedirectResponse
     {
         $payout->delete();

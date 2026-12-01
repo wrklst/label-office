@@ -225,7 +225,7 @@ Example Release.zip
 ```
 
 - The name of the ZIP is the release name, with the version in brackets. Subvert uses it as the release title.
-- Each track is sent with one file. A lossless file (WAV, AIFF or FLAC) is preferred over an MP3; among equals, the most recent upload is used. The format is judged by the file ending.
+- Each track is sent with one file. Audio belongs to the recording: a track without audio on this release is sent with the audio of the same recording (the same ISRC) from another release, such as the single. A lossless file (WAV, AIFF or FLAC) is preferred over an MP3; among equals, the most recent upload is used. The format is judged by the file ending.
 - Files are numbered by track number. If a track has no number, or two tracks of a disc share one, all tracks are numbered by their position instead.
 - When the release has more than one disc, the disc number comes first: `1-01 Opening.wav`.
 - Pricing, credits and rights are not part of the ZIP. Enter them on Subvert's form.

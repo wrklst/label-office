@@ -7,6 +7,7 @@ use App\Models\Label;
 use App\Models\Payee;
 use App\Models\Territory;
 use App\Models\User;
+use App\Notifications\LabelInvitation;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('the label settings page shows the stored settings and territories', function () {
@@ -127,6 +128,20 @@ test('a territory is stored with its country codes split, upper-cased and dedupl
     expect($territory->label_id)->toBe($label->id)
         ->and($territory->name)->toBe('GSA')
         ->and($territory->countries)->toBe(['DE', 'AT', 'CH']);
+});
+
+test('a territory is renamed and given other countries, but only one of the label', function () {
+    $label = Label::factory()->create();
+    $territory = Territory::factory()->create(['label_id' => $label->id, 'name' => 'GSA', 'countries' => ['DE', 'AT']]);
+    $foreign = Territory::factory()->create(['name' => 'Elsewhere']);
+
+    $this->actingAs(labelAdmin($label))
+        ->put(route('territories.update', $territory->id), ['name' => 'DACH', 'countries' => 'de at ch li'])
+        ->assertSessionHasNoErrors();
+
+    expect($territory->refresh()->only(['name', 'countries']))->toBe(['name' => 'DACH', 'countries' => ['DE', 'AT', 'CH', 'LI']]);
+
+    $this->put(route('territories.update', $foreign->id), ['name' => 'Taken', 'countries' => 'de'])->assertNotFound();
 });
 
 test('a territory with invalid input is rejected', function (array $input, string $error) {
@@ -251,3 +266,14 @@ test('only an admin of the label can be made to sign for it', function () {
 
     expect($label->signatories()->count())->toBe(0);
 });
+
+test('a mail the label sends is answered to its contact email, when it has one', function (?string $email, array $replyTo) {
+    $label = Label::factory()->create(['contact_email' => $email]);
+
+    $mail = (new LabelInvitation($label))->toMail(User::factory()->create());
+
+    expect(array_column($mail->replyTo, 0))->toBe($replyTo);
+})->with([
+    'with a contact email' => ['office@example.com', ['office@example.com']],
+    'without one' => [null, []],
+]);

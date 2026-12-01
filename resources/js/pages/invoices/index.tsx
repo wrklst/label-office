@@ -9,7 +9,9 @@ import { FormDialog } from '@/components/form-dialog';
 import { InvoiceStatusBadge, StatementInvoicing } from '@/components/invoicing';
 import type { InvoiceStatus, StatementState } from '@/components/invoicing';
 import { EmptyState, Notice, Page, Panel } from '@/components/page';
+import { Pagination } from '@/components/pagination';
 import { recordLinkClass } from '@/components/record-link';
+import { SortableHead } from '@/components/sortable-head';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -22,10 +24,13 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { useFilters } from '@/hooks/use-filters';
+import { serverSorter } from '@/hooks/use-table-sort';
 import { date, money } from '@/lib/format';
 import { show as showImport } from '@/routes/data-imports';
 import { edit as connections } from '@/routes/connections';
 import { index } from '@/routes/invoices';
+import type { Paginated } from '@/types';
 
 type Statement = {
     id: number;
@@ -76,7 +81,8 @@ type Found = {
 
 type Props = {
     open: Statement[];
-    invoices: Invoice[];
+    invoices: Paginated<Invoice>;
+    filters: Record<string, string | null>;
     currency: string;
     lexware: {
         connected: boolean;
@@ -328,7 +334,7 @@ function ToInvoice({
     return (
         <Panel
             title="To invoice"
-            description="Statements the distributor pays only once you have invoiced them. Choose one or several for one invoice; to split a statement over two invoices, lower its amount."
+            description="Distributor statements the distributor pays only once you have invoiced them. Choose one or several for one invoice; to split a statement over two invoices, lower its amount."
             actions={
                 <div className="flex flex-wrap gap-2">
                     <RecordDialog amounts={chosen} currency={currency} />
@@ -350,14 +356,17 @@ function ToInvoice({
             flush
         >
             {open.length === 0 ? (
-                <EmptyState compact title="Every statement is invoiced." />
+                <EmptyState
+                    compact
+                    title="Every distributor statement is invoiced."
+                />
             ) : (
                 <Table>
                     <TableHeader>
                         <TableRow>
                             <TableHead className="w-10" />
-                            <TableHead>Statement</TableHead>
-                            <TableHead>Booked as paid on</TableHead>
+                            <TableHead>Distributor statement</TableHead>
+                            <TableHead>Statement date</TableHead>
                             <TableHead className="text-right">Total</TableHead>
                             <TableHead className="text-right">
                                 To invoice
@@ -611,7 +620,14 @@ function InLexware({
     );
 }
 
-function MarkPaidDialog({ invoice }: { invoice: Invoice }) {
+function MarkPaidDialog({
+    invoice,
+    paidOnly,
+}: {
+    invoice: Invoice;
+    /** An invoice from Lexware Office, of which only the day it was paid is missing. */
+    paidOnly: boolean;
+}) {
     return (
         <FormDialog
             trigger={
@@ -624,33 +640,43 @@ function MarkPaidDialog({ invoice }: { invoice: Invoice }) {
         >
             {(errors) => (
                 <>
-                    <Field
-                        label="Invoice number"
-                        htmlFor={`number-${invoice.id}`}
-                        error={errors.number}
-                    >
-                        <Input
-                            id={`number-${invoice.id}`}
-                            name="number"
-                            defaultValue={invoice.number ?? ''}
-                        />
-                    </Field>
-                    <Field
-                        label="Invoice date"
-                        htmlFor={`issued-${invoice.id}`}
-                        error={errors.issued_on}
-                    >
-                        <Input
-                            id={`issued-${invoice.id}`}
-                            name="issued_on"
-                            type="date"
-                            defaultValue={invoice.issued_on ?? ''}
-                        />
-                    </Field>
+                    {!paidOnly && (
+                        <>
+                            <Field
+                                label="Invoice number"
+                                htmlFor={`number-${invoice.id}`}
+                                error={errors.number}
+                            >
+                                <Input
+                                    id={`number-${invoice.id}`}
+                                    name="number"
+                                    defaultValue={invoice.number ?? ''}
+                                />
+                            </Field>
+                            <Field
+                                label="Invoice date"
+                                htmlFor={`issued-${invoice.id}`}
+                                error={errors.issued_on}
+                            >
+                                <Input
+                                    id={`issued-${invoice.id}`}
+                                    name="issued_on"
+                                    type="date"
+                                    defaultValue={invoice.issued_on ?? ''}
+                                />
+                            </Field>
+                        </>
+                    )}
                     <Field
                         label="Paid on"
                         htmlFor={`paid-${invoice.id}`}
                         error={errors.paid_on}
+                        hint={
+                            paidOnly
+                                ? 'Lexware Office reports it paid without the day. Without it the income is in no period.'
+                                : undefined
+                        }
+                        required={paidOnly}
                     >
                         <Input
                             id={`paid-${invoice.id}`}
@@ -667,131 +693,181 @@ function MarkPaidDialog({ invoice }: { invoice: Invoice }) {
 
 function Invoices({
     invoices,
+    filters,
     currency,
+    lexwareConnected,
 }: {
-    invoices: Invoice[];
+    invoices: Paginated<Invoice>;
+    filters: Record<string, string | null>;
     currency: string;
+    lexwareConnected: boolean;
 }) {
+    const { apply } = useFilters(index.url(), filters);
+    const sorter = serverSorter(filters, apply, 'invoices');
+
     return (
         <Panel
             title="Invoices"
-            description="Every invoice recorded here, with the statements it bills."
+            description="Every invoice recorded here, with the distributor statements it bills."
             flush
         >
-            {invoices.length === 0 ? (
+            {invoices.total === 0 ? (
                 <EmptyState compact title="No invoices yet." />
             ) : (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Invoice</TableHead>
-                            <TableHead>Date</TableHead>
-                            <TableHead>Bills</TableHead>
-                            <TableHead className="text-right">Net</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead>Paid on</TableHead>
-                            <TableHead className="w-12" />
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {invoices.map((invoice) => (
-                            <TableRow key={invoice.id}>
-                                <TableCell>
-                                    <div className="font-medium">
-                                        {invoice.number ??
-                                            (invoice.lexware_url
-                                                ? 'Draft'
-                                                : '–')}
-                                    </div>
-                                    {invoice.recipient && (
-                                        <div className="text-xs text-muted-foreground">
-                                            {invoice.recipient}
-                                        </div>
-                                    )}
-                                    {invoice.error && (
-                                        <div className="text-xs text-red-600">
-                                            {invoice.error}
-                                        </div>
-                                    )}
-                                </TableCell>
-                                <TableCell className="whitespace-nowrap">
-                                    {date(invoice.issued_on)}
-                                </TableCell>
-                                <TableCell>
-                                    <ul className="space-y-0.5">
-                                        {invoice.statements.map((statement) => (
-                                            <li key={statement.id}>
-                                                <Link
-                                                    href={showImport(
-                                                        statement.id,
-                                                    )}
-                                                    className={recordLinkClass}
-                                                >
-                                                    {statement.label}
-                                                </Link>{' '}
-                                                <span className="text-xs text-muted-foreground">
-                                                    {money(
-                                                        statement.amount,
-                                                        currency,
-                                                    )}
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    <Amount
-                                        value={invoice.net_total}
-                                        currency={currency}
-                                    />
-                                </TableCell>
-                                <TableCell>
-                                    <InvoiceStatusBadge
-                                        status={invoice.status}
-                                    />
-                                </TableCell>
-                                <TableCell className="whitespace-nowrap">
-                                    {date(invoice.paid_on)}
-                                </TableCell>
-                                <TableCell>
-                                    <div className="flex items-center justify-end gap-1">
-                                        {invoice.lexware_url ? (
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                asChild
-                                            >
-                                                <a
-                                                    href={invoice.lexware_url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                >
-                                                    Lexware <ExternalLink />
-                                                </a>
-                                            </Button>
-                                        ) : (
-                                            <MarkPaidDialog invoice={invoice} />
-                                        )}
-                                        <DeleteButton
-                                            url={InvoiceController.destroy.url(
-                                                invoice.id,
-                                            )}
-                                            title={`Delete invoice ${invoice.number ?? ''}?`.replace(
-                                                ' ?',
-                                                '?',
-                                            )}
-                                            description={
-                                                invoice.lexware_url
-                                                    ? 'Its statements count as not invoiced by it any more. Lexware Office keeps the invoice; void or delete it there if it should not exist.'
-                                                    : 'Its statements count as not invoiced by it any more.'
-                                            }
-                                        />
-                                    </div>
-                                </TableCell>
+                <>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Invoice</TableHead>
+                                <SortableHead
+                                    column="issued_on"
+                                    sorter={sorter}
+                                >
+                                    Date
+                                </SortableHead>
+                                <TableHead>Bills</TableHead>
+                                <TableHead className="text-right">
+                                    Net
+                                </TableHead>
+                                <SortableHead column="status" sorter={sorter}>
+                                    Status
+                                </SortableHead>
+                                <SortableHead column="paid_on" sorter={sorter}>
+                                    Paid on
+                                </SortableHead>
+                                <TableHead className="w-12" />
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
+                        </TableHeader>
+                        <TableBody>
+                            {invoices.data.map((invoice) => (
+                                <TableRow key={invoice.id}>
+                                    <TableCell>
+                                        <div className="font-medium">
+                                            {invoice.number ??
+                                                (invoice.lexware_url
+                                                    ? 'Draft'
+                                                    : '–')}
+                                        </div>
+                                        {invoice.recipient && (
+                                            <div className="text-xs text-muted-foreground">
+                                                {invoice.recipient}
+                                            </div>
+                                        )}
+                                        {invoice.error && (
+                                            <div className="text-xs text-red-600">
+                                                {invoice.error}
+                                            </div>
+                                        )}
+                                        {invoice.status === 'failed' && (
+                                            <div className="text-xs text-muted-foreground">
+                                                If the draft exists in Lexware
+                                                Office, delete this record: that
+                                                frees its statements, and the
+                                                draft can be linked under In
+                                                Lexware Office.
+                                            </div>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="whitespace-nowrap">
+                                        {date(invoice.issued_on)}
+                                    </TableCell>
+                                    <TableCell>
+                                        <ul className="space-y-0.5">
+                                            {invoice.statements.map(
+                                                (statement) => (
+                                                    <li key={statement.id}>
+                                                        <Link
+                                                            href={showImport(
+                                                                statement.id,
+                                                            )}
+                                                            className={
+                                                                recordLinkClass
+                                                            }
+                                                        >
+                                                            {statement.label}
+                                                        </Link>{' '}
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {money(
+                                                                statement.amount,
+                                                                currency,
+                                                            )}
+                                                        </span>
+                                                    </li>
+                                                ),
+                                            )}
+                                        </ul>
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <Amount
+                                            value={invoice.net_total}
+                                            currency={currency}
+                                        />
+                                    </TableCell>
+                                    <TableCell>
+                                        <InvoiceStatusBadge
+                                            status={invoice.status}
+                                        />
+                                    </TableCell>
+                                    <TableCell className="whitespace-nowrap">
+                                        {date(invoice.paid_on)}
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center justify-end gap-1">
+                                            {invoice.lexware_url && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    asChild
+                                                >
+                                                    <a
+                                                        href={
+                                                            invoice.lexware_url
+                                                        }
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                    >
+                                                        Lexware <ExternalLink />
+                                                    </a>
+                                                </Button>
+                                            )}
+                                            {(!invoice.lexware_url ||
+                                                !lexwareConnected ||
+                                                (invoice.status === 'paid' &&
+                                                    !invoice.paid_on)) && (
+                                                <MarkPaidDialog
+                                                    invoice={invoice}
+                                                    paidOnly={
+                                                        !!invoice.lexware_url &&
+                                                        lexwareConnected
+                                                    }
+                                                />
+                                            )}
+                                            <DeleteButton
+                                                url={InvoiceController.destroy.url(
+                                                    invoice.id,
+                                                )}
+                                                title={`Delete invoice ${invoice.number ?? ''}?`.replace(
+                                                    ' ?',
+                                                    '?',
+                                                )}
+                                                description={`Its distributor statements count as not invoiced by it any more.${
+                                                    invoice.status === 'paid'
+                                                        ? ' It is paid: the income of those statements goes out of its period again.'
+                                                        : ''
+                                                }${
+                                                    invoice.lexware_url
+                                                        ? ' Lexware Office keeps the invoice; void or delete it there if it should not exist.'
+                                                        : ''
+                                                }`}
+                                            />
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                    <Pagination page={invoices} noun="invoices" />
+                </>
             )}
         </Panel>
     );
@@ -800,6 +876,7 @@ function Invoices({
 export default function InvoicesPage({
     open,
     invoices,
+    filters,
     currency,
     lexware,
     found,
@@ -869,7 +946,12 @@ export default function InvoicesPage({
                     currency={currency}
                 />
             )}
-            <Invoices invoices={invoices} currency={currency} />
+            <Invoices
+                invoices={invoices}
+                filters={filters}
+                currency={currency}
+                lexwareConnected={lexware.connected}
+            />
         </Page>
     );
 }

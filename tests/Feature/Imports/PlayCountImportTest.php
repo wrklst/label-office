@@ -232,3 +232,22 @@ test('the page shows what Spotify did not pay since its minimum, valued at what 
         ->where('spotifyMinimum.tracks_under', 1)
         ->where('spotifyMinimum.tracks', [['id' => $small->id, 'name' => 'Small Track', 'plays_last_year' => 450, 'unpaid' => 400, 'lost' => 1.2]]));
 });
+
+test('an export without dates is not held against a month of Spotify statements, and counts are booked in the month they end', function () {
+    $this->travelTo('2026-02-10 12:00:00');
+    $label = Label::factory()->create(['currency' => 'EUR']);
+    $track = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track']);
+    Transaction::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'type' => 'income', 'retailer' => 'Spotify', 'timestamp' => '2026-02-10', 'quantity' => 90, 'total' => '1', 'converted_total' => '1']);
+
+    // The whole total of the track up to the day it was uploaded.
+    $this->actingAs(labelAdmin($label))->post(route('data-imports.store'), ['importer' => 'auto',
+        'file' => playCountFile("song,listeners,streams\nExample Track,40,5000\n", 'spotify-songs.csv'),
+    ])->assertRedirect(route('play-counts.index'));
+
+    $this->get(route('play-counts.index'))->assertInertia(fn (Assert $page) => $page->where('spotifyMinimum', null));
+
+    // A count from late January to early February is February's, as in the play report.
+    PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'period_start' => '2026-01-20', 'period_end' => '2026-02-05', 'plays' => 100]);
+
+    $this->get(route('play-counts.index'))->assertInertia(fn (Assert $page) => $page->where('spotifyMinimum.after.from', '2026-02')->where('spotifyMinimum.after.counted', 100));
+});

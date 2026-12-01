@@ -30,7 +30,8 @@ class TransactionRequest extends LabelFormRequest
         return [
             'type' => ['required', Rule::enum(TransactionType::class)],
             'timestamp' => ['required', 'date'],
-            'paid_timestamp' => ['required', 'date'],
+            // A transaction held until its invoice is paid has no paid date and keeps none when edited; a new one needs it.
+            'paid_timestamp' => [$this->route('transaction') === null ? 'required' : 'nullable', 'date'],
             // An expense is typed as a positive amount and stored negative; a refund or credit is stored positive.
             'total' => ['required', 'numeric', 'decimal:0,15', 'between:-999999999999,999999999999', ...($this->input('type') === TransactionType::Expense->value ? ['min:0'] : [])],
             'refund' => ['boolean'],

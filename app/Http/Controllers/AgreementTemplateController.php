@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AgreementTemplateRequest;
+use App\Models\Agreement;
 use App\Models\AgreementTemplate;
 use App\Support\AgreementExamples;
 use Illuminate\Http\RedirectResponse;
@@ -14,8 +15,8 @@ class AgreementTemplateController extends Controller
     public function index(): Response
     {
         return Inertia::render('agreement-templates/index', [
-            'templates' => AgreementTemplate::query()->orderBy('name')->get()->map(fn (AgreementTemplate $template): array => [
-                ...$template->only(['id', 'name', 'body']),
+            'templates' => AgreementTemplate::query()->withCount(['agreements as drafts_count' => fn ($drafts) => $drafts->where('status', Agreement::DRAFT)])->orderBy('name')->get()->map(fn (AgreementTemplate $template): array => [
+                ...$template->only(['id', 'name', 'body', 'drafts_count']),
                 'updated_at' => $template->updated_at?->toDateString(),
             ]),
             'examples' => array_values(AgreementExamples::all()),

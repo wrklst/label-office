@@ -386,3 +386,41 @@ test('a sync only writes to its own label', function () {
         ->and(DB::table('transactions')->where('label_id', $other->id)->pluck('id')->all())->toBe([$foreign->id])
         ->and(DB::table('releases')->where('label_id', $other->id)->count())->toBe(0);
 });
+
+test('lines left out on a duplicate review, and those of a deleted review, are not fetched again', function () {
+    $this->travelTo('2026-02-10 12:00:00');
+    $connection = connectedLabel('2026-02-01');
+    $label = Label::query()->findOrFail($connection->label_id);
+    $release = Release::factory()->create(['label_id' => $label->id, 'name' => 'Example Album', 'upc' => '4000000000017']);
+    // A booking entered by hand for the same release and month, which the sale looks like a duplicate of.
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'type' => 'income', 'format' => 'Download Album', 'paid_timestamp' => '2026-02-04', 'total' => '8.42', 'converted_total' => '8.42', 'data_import_id' => null, 'importer_source' => null]);
+    fakeBandcampSales(['2026-02-01 00:00:00' => [bandcampSale()]]);
+
+    expect(fn () => app(BandcampSync::class)->run($connection))->toThrow(BandcampException::class);
+
+    $review = DataImport::query()->sole();
+    expect($review->status)->toBe(ImportStatus::Review);
+
+    // Deleting the review leaves the sale out of the next sync, which then has nothing to import.
+    $review->update(['status' => ImportStatus::Deleted]);
+    $result = app(BandcampSync::class)->run($connection->refresh());
+
+    expect($result->imports)->toBe(0)->and(DataImport::query()->count())->toBe(1);
+});
+
+test('a sale left out on a duplicate review stays out of later syncs', function () {
+    $this->travelTo('2026-02-10 12:00:00');
+    $connection = connectedLabel('2026-02-01');
+    $label = Label::query()->findOrFail($connection->label_id);
+    $release = Release::factory()->create(['label_id' => $label->id, 'name' => 'Example Album', 'upc' => '4000000000017']);
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'type' => 'income', 'format' => 'Download Album', 'paid_timestamp' => '2026-02-04', 'total' => '8.42', 'converted_total' => '8.42', 'data_import_id' => null, 'importer_source' => null]);
+    fakeBandcampSales(['2026-02-01 00:00:00' => [bandcampSale()]]);
+    expect(fn () => app(BandcampSync::class)->run($connection))->toThrow(BandcampException::class);
+    $review = DataImport::query()->sole();
+
+    $this->actingAs(labelAdmin($label))->post(route('data-imports.resolve', $review->id), ['decisions' => [$review->metadata['duplicates'][0]['key'] => 'skip']])->assertSessionHasNoErrors();
+    $result = app(BandcampSync::class)->run($connection->refresh());
+
+    expect($review->refresh()->status)->toBe(ImportStatus::Imported)
+        ->and($result->imports)->toBe(0)->and(DataImport::query()->count())->toBe(1);
+});

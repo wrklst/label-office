@@ -4,7 +4,7 @@ import { Amount } from '@/components/amount';
 import { DateRange } from '@/components/date-range';
 import { Field } from '@/components/field';
 import { EmptyState, Notice, Page, Panel, Stat } from '@/components/page';
-import { RecordLink } from '@/components/record-link';
+import { RecordLink, recordLinkClass } from '@/components/record-link';
 import { SortableHead } from '@/components/sortable-head';
 import {
     CreateTransactions,
@@ -28,6 +28,7 @@ import type { SortDirection } from '@/hooks/use-table-sort';
 import { today } from '@/lib/format';
 import type { Paginated } from '@/types';
 import { index as items } from '@/routes/items';
+import { index as releases } from '@/routes/releases';
 import { index } from '@/routes/royalty-tools/reserves';
 
 type Row = {
@@ -110,8 +111,12 @@ export default function Reserves({
                 <div className="grid max-w-3xl gap-2 text-sm text-muted-foreground">
                     <p>
                         The reserve of a release is its physical income paid in
-                        the range × the “Reserves %” set on the release. Returns
-                        in the range lower it.
+                        the range × the “Reserves %” set on the release form,
+                        under{' '}
+                        <Link href={releases()} className={recordLinkClass}>
+                            Releases
+                        </Link>
+                        . Returns in the range lower it.
                     </p>
                     <p>
                         Creating the transactions books two lines per release on
@@ -250,6 +255,19 @@ export default function Reserves({
                             <EmptyState
                                 compact
                                 title="No physical income was paid in this range on a release that has a reserves rate."
+                                description={
+                                    <>
+                                        Set the rate on the release, in its
+                                        form, under{' '}
+                                        <Link
+                                            href={releases()}
+                                            className={recordLinkClass}
+                                        >
+                                            Releases
+                                        </Link>
+                                        .
+                                    </>
+                                }
                             />
                         ) : (
                             <Table>

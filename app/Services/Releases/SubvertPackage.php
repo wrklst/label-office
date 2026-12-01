@@ -251,9 +251,16 @@ class SubvertPackage
      */
     private function audioFiles(Release $release, Track $track): Collection
     {
-        return $release->files
-            ->filter(fn (ReleaseFile $file): bool => $file->kind === ReleaseFileKind::Audio && $file->track_id === $track->id)
-            ->sortByDesc(fn (ReleaseFile $file): array => [$file->created_at?->getTimestamp() ?? 0, $file->id])
+        $own = $release->files->filter(fn (ReleaseFile $file): bool => $file->kind === ReleaseFileKind::Audio && $file->track_id === $track->id);
+
+        // Audio belongs to the recording: without any on this release, its master from another release is used,
+        // whether that is the same track there or another entry of the same recording (label and ISRC), as the player does.
+        $files = $own->isNotEmpty() ? $own : ReleaseFile::query()->where('kind', ReleaseFileKind::Audio)
+            ->where(fn ($query) => $query->where('track_id', $track->id)->when($track->isrc !== null, fn ($query) => $query
+                ->orWhereIn('track_id', Track::query()->where('label_id', $track->label_id)->where('isrc', $track->isrc)->select('id'))))
+            ->get();
+
+        return $files->sortByDesc(fn (ReleaseFile $file): array => [$file->created_at?->getTimestamp() ?? 0, $file->id])
             ->values();
     }
 

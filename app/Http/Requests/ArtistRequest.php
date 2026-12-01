@@ -35,6 +35,7 @@ class ArtistRequest extends LabelFormRequest
             'spotify_id' => ['nullable', 'string', 'max:255'],
             'discogs_search_name' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'move_credits' => ['boolean'],
         ];
     }
 

@@ -90,3 +90,13 @@ export function TrackDialog({
         </FormDialog>
     );
 }
+
+/** What deleting a track says; a track on several releases is deleted from all of them. */
+export function trackDeleteDescription(releases: { name: string }[]): string {
+    const base =
+        'Its transactions stay on the release but lose the track and any track-level contract.';
+
+    return releases.length > 1
+        ? `${base} It is on ${releases.map((release) => release.name).join(', ')} and is removed from all of them. To take it off one release only, remove its row in that release's edit form.`
+        : base;
+}

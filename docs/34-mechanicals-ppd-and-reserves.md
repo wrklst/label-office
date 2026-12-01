@@ -170,7 +170,7 @@ A reserve holds back part of physical income for a while, because physical sales
 reserve of a release = physical income paid in the range × Reserves %
 ```
 
-**Reserves %** is set on the release form (25 means 25%). Only releases with a percentage take part. Physical income is income with a format of the Physical group, see [Transactions](31-transactions.md). Returns in the range are negative lines and lower the reserve; when returns outweigh sales, nothing is held.
+**Reserves %** is set on the release form, under Releases, which the tool page links to (25 means 25%). Only releases with a percentage take part. Physical income is income with a format of the Physical group, see [Transactions](31-transactions.md). Returns in the range are negative lines and lower the reserve; when returns outweigh sales, nothing is held.
 
 ### What a run creates
 

@@ -270,3 +270,30 @@ test('a package is removed from the server once it was sent', function (string $
 
     expect(file_exists($path))->toBeFalse();
 })->with(['releases.subvert-package', 'releases.bandcamp-package', 'releases.package']);
+
+test('a track that is on two releases is sent with the audio uploaded on the other one', function () {
+    $single = Release::factory()->create(['label_id' => $this->label->id, 'name' => 'Example Single']);
+    $track = subvertTrack($this->release, ['name' => 'Opening', 'track_number' => 1, 'isrc' => null]);
+    subvertFile($this->release, 'front.jpg', ['kind' => 'cover', 'mime_type' => 'image/jpeg']);
+    subvertFile($single, 'single master.wav', ['track_id' => $track->id]);
+
+    expect(zipContents($this->get(route('releases.subvert-package', $this->release))->assertOk()))->toMatchArray(['01 Opening.wav' => 'contents of single master.wav']);
+});
+
+test('a track without audio on this release is sent with the audio of its recording from another release', function () {
+    $single = Release::factory()->create(['label_id' => $this->label->id, 'name' => 'Example Single']);
+    $onSingle = subvertTrack($single, ['name' => 'Opening', 'isrc' => 'ZZEXA2600001']);
+    $onAlbum = subvertTrack($this->release, ['name' => 'Opening', 'track_number' => 1, 'isrc' => 'ZZEXA2600001']);
+    $other = subvertTrack($this->release, ['name' => 'Closing', 'track_number' => 2, 'isrc' => 'ZZEXA2600002']);
+    subvertFile($this->release, 'front.jpg', ['kind' => 'cover', 'mime_type' => 'image/jpeg']);
+    subvertFile($single, 'single master.wav', ['track_id' => $onSingle->id]);
+
+    $this->get(route('releases.subvert-package', $this->release))
+        ->assertRedirect(route('releases.show', $this->release))
+        ->assertSessionHasErrors(['subvert_package' => 'Track 2 “Closing” has no audio file.']);
+
+    subvertFile($this->release, 'closing.wav', ['track_id' => $other->id]);
+
+    expect(zipContents($this->get(route('releases.subvert-package', $this->release))->assertOk()))->toMatchArray(['01 Opening.wav' => 'contents of single master.wav']);
+    expect($onAlbum->refresh()->files)->toHaveCount(0);
+});

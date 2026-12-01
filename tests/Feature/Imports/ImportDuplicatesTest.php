@@ -50,6 +50,7 @@ test('an import whose lines add up to an existing booking of the release is held
             'existing' => [['id' => $booking->id, 'paid' => '2026-03-31', 'total' => '11.39', 'memo' => 'Entered by hand', 'source' => 'manual']],
             'existing_total' => '11.39',
             'imported' => ['count' => 2, 'total' => '11.39', 'tracks' => []],
+            'items' => [],
         ]);
 });
 

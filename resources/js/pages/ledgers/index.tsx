@@ -1,11 +1,14 @@
 import { Link } from '@inertiajs/react';
 import { Pencil, Plus } from 'lucide-react';
 import LedgerController from '@/actions/App/Http/Controllers/LedgerController';
+import { Amount } from '@/components/amount';
 import { DeleteButton } from '@/components/delete-button';
 import { CheckField, Field } from '@/components/field';
 import { FormDialog } from '@/components/form-dialog';
 import { EmptyState, Page, Panel } from '@/components/page';
+import { RecordLink } from '@/components/record-link';
 import { SortableHead } from '@/components/sortable-head';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -25,8 +28,9 @@ type Ledger = {
     id: number;
     name: string;
     splits_count: number;
-    payees: string[];
-    contracts: string[];
+    transfers_count: number;
+    payees: { id: number; name: string; balance: string | null }[];
+    contracts: { id: number; name: string }[];
     split_ids: number[];
 };
 
@@ -35,6 +39,7 @@ type Split = {
     payee: string | null;
     contract: string | null;
     share: string;
+    territory: string | null;
     ledger_id: number | null;
 };
 
@@ -88,7 +93,7 @@ function LedgerFields({
                                     ledger !== undefined &&
                                     split.ledger_id === ledger.id
                                 }
-                                label={`${split.payee ?? 'Unknown payee'} · ${split.contract ?? 'Unknown contract'} · ${percent(split.share, 2)}`}
+                                label={`${split.payee ?? 'Unknown payee'} · ${split.contract ?? 'Unknown contract'} · ${percent(split.share, 2)}${split.territory ? ` in ${split.territory}` : ''}`}
                                 hint={
                                     split.ledger_id !== null &&
                                     split.ledger_id !== ledger?.id
@@ -149,16 +154,19 @@ function HowItWorks() {
 
 const SORT_COLUMNS = {
     name: (row: Ledger) => row.name,
-    payees: (row: Ledger) => row.payees.join(', '),
-    contracts: (row: Ledger) => row.contracts.join(', '),
+    payees: (row: Ledger) => row.payees.map(({ name }) => name).join(', '),
+    contracts: (row: Ledger) =>
+        row.contracts.map(({ name }) => name).join(', '),
 };
 
 export default function Ledgers({
     ledgers,
     splits,
+    balanceAt,
 }: {
     ledgers: Ledger[];
     splits: Split[];
+    balanceAt: string | null;
 }) {
     const { rows, sorter } = useTableSort(ledgers, SORT_COLUMNS);
 
@@ -203,7 +211,9 @@ export default function Ledgers({
                                     Name
                                 </SortableHead>
                                 <SortableHead column="payees" sorter={sorter}>
-                                    Payees
+                                    {balanceAt
+                                        ? `Payees and what they have on it, end of ${balanceAt}`
+                                        : 'Payees'}
                                 </SortableHead>
                                 <SortableHead
                                     column="contracts"
@@ -220,12 +230,57 @@ export default function Ledgers({
                                     <TableCell className="font-medium">
                                         {ledger.name}
                                     </TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {ledger.payees.join(', ') || '–'}
+                                    <TableCell>
+                                        {ledger.payees.length === 0
+                                            ? '–'
+                                            : ledger.payees.map((payee) => (
+                                                  <div
+                                                      key={payee.id}
+                                                      className="flex items-baseline gap-2"
+                                                  >
+                                                      <RecordLink
+                                                          to="payee"
+                                                          id={payee.id}
+                                                      >
+                                                          {payee.name}
+                                                      </RecordLink>
+                                                      {payee.balance !==
+                                                          null && (
+                                                          <Amount
+                                                              value={
+                                                                  payee.balance
+                                                              }
+                                                          />
+                                                      )}
+                                                      {payee.balance !== null &&
+                                                          Number(
+                                                              payee.balance,
+                                                          ) < 0 && (
+                                                              <Badge variant="warning">
+                                                                  unrecouped
+                                                              </Badge>
+                                                          )}
+                                                  </div>
+                                              ))}
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
-                                        {ledger.contracts.join(', ') ||
-                                            'Not used yet: tick a split under Edit'}
+                                        {ledger.contracts.length > 0
+                                            ? ledger.contracts.map(
+                                                  (contract, position) => (
+                                                      <span key={contract.id}>
+                                                          {position > 0 && ', '}
+                                                          <RecordLink
+                                                              to="contract"
+                                                              id={contract.id}
+                                                          >
+                                                              {contract.name}
+                                                          </RecordLink>
+                                                      </span>
+                                                  ),
+                                              )
+                                            : ledger.transfers_count > 0
+                                              ? `No split books to it; ${plural(ledger.transfers_count, 'transfer')} booked by hand`
+                                              : 'Not used yet: tick a split under Edit'}
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex justify-end">
@@ -258,7 +313,7 @@ export default function Ledgers({
                                                     ledger.id,
                                                 )}
                                                 title={`Delete ${ledger.name}?`}
-                                                description={`${plural(ledger.splits_count, 'split')} and any payouts booked to this ledger move to the primary ledger. Balances will change.`}
+                                                description={`${plural(ledger.splits_count, 'split')}, ${plural(ledger.transfers_count, 'transfer')} and any payouts booked to this ledger move to the payee's primary ledger. Balances will change.`}
                                             />
                                         </div>
                                     </TableCell>

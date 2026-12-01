@@ -705,6 +705,20 @@ class Agreement extends Model
     }
 
     /**
+     * The names of the payees of the agreement that no member's account
+     * is linked to: nobody can sign for them.
+     *
+     * @return list<string>
+     */
+    public function payeesWithoutAccount(): array
+    {
+        $payeeIds = array_filter([$this->payee_id, $this->artist_payee_id]);
+        $linked = DB::table('label_user')->where('label_id', $this->label_id)->whereIn('payee_id', $payeeIds)->pluck('payee_id')->all();
+
+        return array_values(Payee::query()->withoutGlobalScope('label')->whereIn('id', array_diff($payeeIds, $linked))->orderBy('id')->pluck('name')->all());
+    }
+
+    /**
      * Whether the user runs the label of this agreement.
      */
     public function isRunBy(User $user): bool

@@ -1,6 +1,6 @@
 import { Form, Link } from '@inertiajs/react';
 import { useState } from 'react';
-import { Download, Pencil, PenLine, Send } from 'lucide-react';
+import { Download, Pencil, PenLine, RotateCcw, Send } from 'lucide-react';
 import AgreementController from '@/actions/App/Http/Controllers/AgreementController';
 import {
     AgreementDocument,
@@ -38,6 +38,8 @@ type Agreement = {
     payee_id: number | null;
     share: string | null;
     payee: string | null;
+    artist: { id: number; name: string } | null;
+    unlinked: string[];
     template: string | null;
     text: string;
     sent_at: string | null;
@@ -187,22 +189,61 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
                                 )}
                             </FormDialog>
                             <Form
-                                {...AgreementController.void.form(agreement.id)}
+                                {...AgreementController.resend.form(
+                                    agreement.id,
+                                )}
+                                options={{ preserveScroll: true }}
                             >
                                 {({ processing }) => (
                                     <Button
                                         variant="outline"
                                         disabled={processing}
                                     >
-                                        Withdraw
+                                        Send again
                                     </Button>
                                 )}
                             </Form>
+                            <FormDialog
+                                title={`Withdraw ${agreement.name}?`}
+                                description="The agreement can no longer be signed, and signatures already given are void. You can draft it again afterwards."
+                                form={AgreementController.void.form(
+                                    agreement.id,
+                                )}
+                                submitLabel="Withdraw"
+                                trigger={
+                                    <Button variant="outline">Withdraw</Button>
+                                }
+                            >
+                                {() => null}
+                            </FormDialog>
                         </>
+                    )}
+                    {agreement.status === 'void' && (
+                        <Form
+                            {...AgreementController.redraft.form(agreement.id)}
+                        >
+                            {({ processing }) => (
+                                <Button variant="outline" disabled={processing}>
+                                    <RotateCcw />
+                                    Draft again
+                                </Button>
+                            )}
+                        </Form>
                     )}
                 </>
             }
         >
+            {agreement.unlinked.length > 0 && (
+                <p className="text-sm text-red-600">
+                    {agreement.unlinked
+                        .map(
+                            (name) =>
+                                `No account is linked to ${name}. Link a member to them under Settings → Team, or close the agreement with Signed elsewhere.`,
+                        )
+                        .join(' ')}
+                </p>
+            )}
+
             {draft && (
                 <Panel
                     title="Send for signature"
@@ -248,7 +289,7 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
 
             {agreement.status === 'signed' && agreement.has_text && (
                 <Panel
-                    title="Royalty contract"
+                    title="Contract"
                     description="The agreement is the signed document; the contract is what statements are calculated from."
                 >
                     {agreement.contract_id ? (
@@ -257,6 +298,11 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
                                 Open the contract
                             </Link>
                         </Button>
+                    ) : agreement.share === null || agreement.share === '' ? (
+                        <p className="text-sm text-muted-foreground">
+                            This agreement names no share, so no contract can be
+                            made from it.
+                        </p>
                     ) : (
                         <Form
                             {...AgreementController.contract.form(agreement.id)}
@@ -303,8 +349,8 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
                     title="Deliverables"
                     description={
                         agreement.status === 'signed'
-                            ? 'What the payee hands in under My agreements. A file is filed with the release as soon as it arrives; accepting it says it is what was agreed.'
-                            : 'The payee can deliver once everyone has signed.'
+                            ? 'What the payee hands in under My agreements. A file is filed with the release as soon as it arrives; accepting it says it is what was agreed. An item that came another way, such as a master by email, is marked as received.'
+                            : 'The payee can deliver once everyone has signed. An item that came another way can be marked as received now.'
                     }
                 >
                     <DeliverableList
@@ -318,27 +364,31 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
                             </a>
                         )}
                     >
-                        {(deliverable) =>
-                            (deliverable.status === 'delivered' ||
-                                deliverable.status === 'accepted') && (
-                                <div className="flex gap-2">
-                                    {deliverable.status === 'delivered' && (
-                                        <Form
-                                            {...AgreementController.accept.form(
-                                                [agreement.id, deliverable.id],
-                                            )}
-                                            options={{ preserveScroll: true }}
-                                        >
-                                            {({ processing }) => (
-                                                <Button
-                                                    size="sm"
-                                                    disabled={processing}
-                                                >
-                                                    Accept
-                                                </Button>
-                                            )}
-                                        </Form>
-                                    )}
+                        {(deliverable) => (
+                            <div className="flex gap-2">
+                                {deliverable.status !== 'accepted' && (
+                                    <Form
+                                        {...AgreementController.accept.form([
+                                            agreement.id,
+                                            deliverable.id,
+                                        ])}
+                                        options={{ preserveScroll: true }}
+                                    >
+                                        {({ processing }) => (
+                                            <Button
+                                                size="sm"
+                                                disabled={processing}
+                                            >
+                                                {deliverable.status ===
+                                                'delivered'
+                                                    ? 'Accept'
+                                                    : 'Mark as received'}
+                                            </Button>
+                                        )}
+                                    </Form>
+                                )}
+                                {(deliverable.status === 'delivered' ||
+                                    deliverable.status === 'accepted') && (
                                     <FormDialog
                                         title={`Hand back: ${deliverable.title}`}
                                         description="The payee is emailed your note and can deliver again."
@@ -369,9 +419,9 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
                                             </Field>
                                         )}
                                     </FormDialog>
-                                </div>
-                            )
-                        }
+                                )}
+                            </div>
+                        )}
                     </DeliverableList>
                 </Panel>
             )}
@@ -385,6 +435,7 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
             )}
 
             {(agreement.payee_id !== null ||
+                agreement.artist !== null ||
                 agreement.contract_id !== null ||
                 agreement.coverage.length > 0) && (
                 <Panel title="Linked to">
@@ -400,6 +451,21 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
                                         id={agreement.payee_id}
                                     >
                                         {agreement.payee}
+                                    </RecordLink>
+                                </dd>
+                            </div>
+                        )}
+                        {agreement.artist !== null && (
+                            <div className="flex gap-2">
+                                <dt className="w-20 text-muted-foreground">
+                                    Artist
+                                </dt>
+                                <dd>
+                                    <RecordLink
+                                        to="payee"
+                                        id={agreement.artist.id}
+                                    >
+                                        {agreement.artist.name}
                                     </RecordLink>
                                 </dd>
                             </div>

@@ -199,3 +199,58 @@ test('an item without transactions is deleted', function () {
 
     $this->assertModelMissing($item);
 });
+
+test('several items are assigned to a release at once, their transactions move along and additionals stay', function () {
+    $label = Label::factory()->create();
+    $release = Release::factory()->create(['label_id' => $label->id]);
+    $other = Release::factory()->create(['label_id' => $label->id]);
+    $track = Track::factory()->create(['label_id' => $label->id, 'release_id' => $other->id]);
+    $first = Item::factory()->create(['label_id' => $label->id, 'name' => 'First Item']);
+    $second = Item::factory()->create(['label_id' => $label->id, 'name' => 'Second Item', 'release_id' => $other->id, 'track_id' => $track->id]);
+    $additionals = Item::query()->where('release_id', $other->id)->where('is_additionals', true)->sole();
+    $transaction = Transaction::factory()->create(['label_id' => $label->id, 'item_id' => $second->id, 'release_id' => $other->id, 'track_id' => $track->id]);
+
+    $this->actingAs(labelAdmin($label))
+        ->put(route('items.assign'), ['ids' => [$first->id, $second->id, $additionals->id], 'release_id' => $release->id])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.message', '2 items assigned. 1 transaction moved with it.');
+
+    expect($first->refresh()->release_id)->toBe($release->id)
+        ->and($second->refresh()->only(['release_id', 'track_id']))->toBe(['release_id' => $release->id, 'track_id' => null])
+        ->and($transaction->refresh()->only(['release_id', 'track_id']))->toBe(['release_id' => $release->id, 'track_id' => null])
+        ->and($additionals->refresh()->release_id)->toBe($other->id);
+});
+
+test('items and the release of another label cannot be assigned in bulk', function () {
+    $label = Label::factory()->create();
+    $release = Release::factory()->create(['label_id' => $label->id]);
+    $foreignItem = Item::factory()->create(['label_id' => Label::factory()]);
+    $foreignRelease = Release::factory()->create(['label_id' => Label::factory()]);
+    $item = Item::factory()->create(['label_id' => $label->id]);
+    $admin = labelAdmin($label);
+
+    $this->actingAs($admin)->put(route('items.assign'), ['ids' => [$foreignItem->id], 'release_id' => $release->id])->assertSessionHasErrors('ids.0');
+    $this->actingAs($admin)->put(route('items.assign'), ['ids' => [$item->id], 'release_id' => $foreignRelease->id])->assertSessionHasErrors('release_id');
+    $this->actingAs($admin)->put(route('items.assign'), ['release_id' => $release->id])->assertSessionHasErrors('ids');
+
+    expect($item->refresh()->release_id)->toBeNull();
+});
+
+test('the item list names the track an item is booked on, and the transaction list can be narrowed to one item', function () {
+    $label = Label::factory()->create();
+    $release = Release::factory()->create(['label_id' => $label->id]);
+    $track = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'name' => 'Example Track']);
+    $item = Item::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'track_id' => $track->id]);
+    $other = Item::factory()->create(['label_id' => $label->id, 'release_id' => $release->id]);
+    $booked = Transaction::factory()->create(['label_id' => $label->id, 'item_id' => $item->id, 'release_id' => $release->id]);
+    Transaction::factory()->create(['label_id' => $label->id, 'item_id' => $other->id, 'release_id' => $release->id]);
+    $admin = labelAdmin($label);
+
+    $this->actingAs($admin)->get(route('items.index', ['release' => $release->id, 'search' => $item->name]))
+        ->assertInertia(fn (Assert $page) => $page->where('items.data.0.track.name', 'Example Track'));
+    $this->actingAs($admin)->get(route('transactions.index', ['item' => $item->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('transactions.data', 1)
+            ->where('transactions.data.0.id', $booked->id)
+            ->where('filters.item', (string) $item->id));
+});

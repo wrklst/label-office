@@ -6,6 +6,7 @@ use App\Enums\ArtistRole;
 use App\Enums\ReleaseFileKind;
 use App\Enums\ReleaseStatus;
 use App\Enums\ReleaseType;
+use App\Http\Requests\ReleaseAiRequest;
 use App\Http\Requests\ReleaseContractRequest;
 use App\Http\Requests\ReleaseRequest;
 use App\Models\Agreement;
@@ -141,7 +142,8 @@ class ReleaseController extends Controller
             'artist:id,name', 'artists:id,name', 'tracks.artist:id,name', 'tracks.artists:id,name', 'tracks.contract:id,name',
             'files.track:id,name',
         ]);
-        $audioByTrack = $release->files->where('kind', ReleaseFileKind::Audio)->whereNotNull('track_id')->groupBy('track_id');
+        // Audio belongs to the recording: a master uploaded on another release of the track plays here too.
+        $audioByTrack = PlayableAudio::forTracks($release->tracks);
 
         $incomeByTrack = Transaction::query()->where('release_id', $release->id)->where('type', 'income')
             ->selectRaw('track_id, SUM(converted_total) as total, SUM(quantity) as quantity')->groupBy('track_id')->get()->keyBy('track_id');
@@ -175,10 +177,10 @@ class ReleaseController extends Controller
                     'is_image' => $file->isImage(),
                     'uploaded_at' => $file->created_at?->toDateString(),
                 ]),
-                'tracks' => $release->tracks->sortBy([['track_number', 'asc'], ['id', 'asc']])->values()->map(fn (Track $track): array => [
+                'tracks' => $release->tracks->sortBy([['disc_number', 'asc'], ['track_number', 'asc'], ['id', 'asc']])->values()->map(fn (Track $track): array => [
                     ...TrackController::editable($track),
                     'artist' => ArtistCredits::display($track),
-                    'audio_file_id' => PlayableAudio::pick($audioByTrack->get($track->id))?->id,
+                    'audio_file_id' => $audioByTrack->get($track->id)?->id,
                     'contract' => $track->contract?->only(['id', 'name']),
                     'income' => (string) ($incomeByTrack[$track->id]->total ?? '0'),
                     'quantity' => (string) ($incomeByTrack[$track->id]->quantity ?? '0'),
@@ -229,7 +231,7 @@ class ReleaseController extends Controller
                 'blocked_services' => $release->blocked_services ?? [],
                 'blocked_territories' => $release->blocked_territories ?? [],
                 'artists' => $release->artists->map(fn (Artist $artist): array => ['artist_id' => $artist->id, 'role' => $artist->pivot->role])->values(),
-                'tracks' => $release->tracks->sortBy([['track_number', 'asc'], ['id', 'asc']])->values()
+                'tracks' => $release->tracks->sortBy([['disc_number', 'asc'], ['track_number', 'asc'], ['id', 'asc']])->values()
                     ->map->only(['id', 'name', 'artist_id', 'contract_id', 'isrc', 'iswc', 'track_number', 'duration', 'version']),
             ],
             ...$this->options(),
@@ -268,6 +270,35 @@ class ReleaseController extends Controller
         $kept = $tracks->count() - $set->count();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $kept > 0 ? $message.' '.trans_choice(':count track kept its own.|:count tracks kept their own.', $kept) : $message]);
+
+        return back();
+    }
+
+    /**
+     * Write the AI declarations on the tracks of a release. A declaration
+     * left empty is not touched; without "replace" one only fills the
+     * tracks that have not declared it yet.
+     */
+    public function ai(ReleaseAiRequest $request, Release $release): RedirectResponse
+    {
+        $tracks = $release->tracks()->get();
+        $changed = [];
+
+        foreach (['ai_recording', 'ai_composition', 'ai_lyrics'] as $field) {
+            $value = $request->validated($field);
+
+            if ($value === null) {
+                continue;
+            }
+
+            $set = $request->boolean('replace') ? $tracks : $tracks->whereNull($field);
+            Track::query()->whereKey($set->modelKeys())->update([$field => $value]);
+            $changed = [...$changed, ...$set->modelKeys()];
+        }
+
+        $count = count(array_unique($changed));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('AI declarations set on :count track.|AI declarations set on :count tracks.', $count)]);
 
         return back();
     }

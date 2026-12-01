@@ -43,12 +43,13 @@ class DuplicateFinder
      *     existing_total: string,
      *     imported: array{count: int, total: string, tracks: list<string>},
      *     imported_ids: list<int>,
+     *     items: list<string>,
      * }>
      */
     public function find(DataImport $import): array
     {
         $columns = ['id', 'release_id', 'track_id', 'type', 'format', 'paid_timestamp', 'total', 'converted_total', 'memo', 'importer_source', 'source'];
-        $imported = DB::table('transactions')->where('data_import_id', $import->id)->whereNotNull('release_id')->get($columns);
+        $imported = DB::table('transactions')->where('data_import_id', $import->id)->whereNotNull('release_id')->get([...$columns, 'external_id', 'raw_data']);
 
         if ($imported->isEmpty()) {
             return [];
@@ -163,6 +164,7 @@ class DuplicateFinder
      *     existing_total: string,
      *     imported: array{count: int, total: string, tracks: list<string>},
      *     imported_ids: list<int>,
+     *     items: list<string>,
      * }
      */
     private function proposal(string $kind, Collection $bookings, Collection $lines): array
@@ -188,7 +190,30 @@ class DuplicateFinder
                 'tracks' => array_values(array_map(strval(...), DB::table('tracks')->whereIn('id', $lines->pluck('track_id')->filter()->unique()->take(5))->orderBy('name')->pluck('name')->all())),
             ],
             'imported_ids' => array_values($lines->map(fn (stdClass $line): int => (int) $line->id)->all()),
+            'items' => $this->itemKeys($lines),
         ];
+    }
+
+    /**
+     * Bandcamp's order and item ids of the lines, "order:item", so a sync
+     * can leave out the lines that were decided against.
+     *
+     * @param  Collection<int, stdClass>  $lines
+     * @return list<string>
+     */
+    private function itemKeys(Collection $lines): array
+    {
+        $keys = [];
+
+        foreach ($lines as $line) {
+            foreach ((array) json_decode((string) $line->raw_data, true) as $column => $value) {
+                if (Row::normalize((string) $column) === 'bandcamp transaction item id' && is_scalar($value) && (string) $value !== '') {
+                    $keys[] = "{$line->external_id}:{$value}";
+                }
+            }
+        }
+
+        return $keys;
     }
 
     /**

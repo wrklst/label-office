@@ -7,6 +7,7 @@ use App\Models\Payout;
 use App\Models\Period;
 use App\Models\User;
 use App\Support\Decimal;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,7 +34,10 @@ class PayoutService
                 ->values();
 
             $outstanding = $ledgers->reduce(fn (string $sum, array $ledger): string => Decimal::add($sum, $ledger['balance']), '0');
-            $outstanding = Decimal::max('0', Decimal::sub($outstanding, $this->paidOnLaterPeriods($period, $payee)));
+
+            if ($later = $this->laterPayoutPeriods($period, $payee->id)->get($payee->id)) {
+                throw ValidationException::withMessages(['total' => "Book it on {$later['name']}. {$payee->name} already has a payout there, which settles this period."]);
+            }
 
             if (Decimal::cmp($total, Decimal::add(Decimal::round($outstanding, 2), '0.005')) > 0) {
                 throw ValidationException::withMessages([
@@ -69,18 +73,22 @@ class PayoutService
     }
 
     /**
-     * What the payee was already paid on later periods. Those periods
-     * carry this period's balance forward, so a payout booked there has
-     * settled it, although this period's own figures cannot show that.
+     * The latest period after this one on which each payee has a payout.
+     * Those periods carry this period's balance forward, so a payout
+     * booked there has settled it, although this period's own figures
+     * cannot show that, and a payout here would book on the wrong ledgers.
+     *
+     * @return Collection<int, array{id: int, name: string}> keyed by payee id
      */
-    private function paidOnLaterPeriods(Period $period, Payee $payee): string
+    public function laterPayoutPeriods(Period $period, ?int $payeeId = null): Collection
     {
         return DB::table('payouts as p')
             ->join('periods as pp', 'pp.id', '=', 'p.period_id')
             ->where('p.label_id', $period->label_id)
-            ->where('p.payee_id', $payee->id)
+            ->when($payeeId, fn ($query) => $query->where('p.payee_id', $payeeId))
             ->where('pp.starts_on', '>', $period->ends_on->toDateString())
-            ->pluck('p.total')
-            ->reduce(fn (string $sum, mixed $paid): string => Decimal::add($sum, (string) $paid), '0');
+            ->orderBy('pp.starts_on')
+            ->get(['p.payee_id', 'pp.id as period_id', 'pp.name'])
+            ->mapWithKeys(fn (object $row): array => [(int) $row->payee_id => ['id' => (int) $row->period_id, 'name' => (string) $row->name]]);
     }
 }

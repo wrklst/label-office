@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\TransactionType;
 use App\Http\Requests\PayoutRequest;
 use App\Http\Requests\PeriodRequest;
 use App\Models\Payee;
@@ -20,6 +21,7 @@ use App\Support\Sorting;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -81,9 +83,11 @@ class PeriodController extends Controller
         return $periods->count() === 1 ? to_route('periods.show', $periods->sole()) : to_route('periods.index');
     }
 
-    public function show(Period $period, RoyaltyCalculator $calculator): Response
+    public function show(Period $period, RoyaltyCalculator $calculator, PayoutService $payouts): Response
     {
         $report = $calculator->forPeriod($period);
+        $settledLater = $payouts->laterPayoutPeriods($period);
+        $waiting = Transaction::query()->where('type', TransactionType::Income->value)->whereNull('paid_timestamp')->selectRaw('COUNT(*) as lines, SUM(converted_total) as total')->first();
         $statements = Statement::query()->where('period_id', $period->id)->where('archived', false)->get()->keyBy('payee_id');
 
         return Inertia::render('periods/show', [
@@ -93,11 +97,13 @@ class PeriodController extends Controller
             'flow' => MoneyFlow::of(Transaction::query()->whereBetween('paid_timestamp', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])),
             'report' => IncomeReport::of(Transaction::query()->whereBetween('paid_timestamp', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])),
             'audit' => $report['audit'],
+            'waiting' => ['lines' => (int) $waiting?->getAttribute('lines'), 'total' => Decimal::parse($waiting?->getAttribute('total')) ?? '0'],
             'payees' => collect($report['payees'])->map(fn (array $payee): array => [
                 'payee_id' => $payee['payee_id'],
                 'payee_name' => $payee['payee_name'],
                 'totals' => $payee['totals'],
                 'unrecouped' => collect($payee['ledgers'])->contains('unrecouped', true),
+                'settled_on' => $settledLater->get($payee['payee_id']),
                 'statement' => isset($statements[$payee['payee_id']]) ? [
                     'id' => $statements[$payee['payee_id']]->id,
                     'published' => $statements[$payee['payee_id']]->published_at !== null,
@@ -166,17 +172,35 @@ class PeriodController extends Controller
     }
 
     /**
-     * Publish every draft of the period to its payee.
+     * Publish the newest draft of every payee. Publishing one archives the
+     * other statements of its payee, so older drafts must not follow it.
      */
     public function publish(Period $period): RedirectResponse
     {
-        $drafts = $period->statements()->where('archived', false)->whereNull('published_at')->get();
+        $drafts = $period->statements()->where('archived', false)->whereNull('published_at')->latest('id')->get()->unique('payee_id');
 
         foreach ($drafts as $draft) {
             $draft->publish();
         }
 
+        if ($drafts->isEmpty() && ! $period->statements()->where('archived', false)->exists()) {
+            $period->update(['closed_at' => now()]);
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count statement published to its payee.|:count statements published to their payees.', $drafts->count())]);
+
+        return back();
+    }
+
+    /**
+     * Take every current statement of the period back from its payees. They
+     * stay as drafts and can be revised or published again.
+     */
+    public function unpublish(Period $period): RedirectResponse
+    {
+        $count = $period->statements()->where('archived', false)->whereNotNull('published_at')->update(['published_at' => null]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count statement taken back to a draft.|:count statements taken back to drafts.', $count)]);
 
         return back();
     }
@@ -190,15 +214,23 @@ class PeriodController extends Controller
     {
         $periods = Period::query()->awaitingPublication()->orderBy('starts_on')->get();
         $published = 0;
+        $closed = [];
 
         foreach ($periods as $period) {
-            foreach ($generator->generate($period) as $statement) {
+            $statements = $generator->generate($period);
+
+            foreach ($statements as $statement) {
                 $statement->publish();
                 $published++;
             }
+
+            if ($statements->isEmpty()) {
+                $period->update(['closed_at' => now()]);
+                $closed[] = $period->name;
+            }
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count statement of :periods published to its payee.|:count statements of :periods published to their payees.', $published, ['periods' => $periods->pluck('name')->join(', ', ' and ')])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count statement of :periods published to its payee.|:count statements of :periods published to their payees.', $published, ['periods' => $periods->pluck('name')->join(', ', ' and ')]).($closed === [] ? '' : ' '.collect($closed)->join(', ', ' and ').' had nothing to state and is closed.')]);
 
         return back();
     }
@@ -215,6 +247,42 @@ class PeriodController extends Controller
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Payout booked.')]);
+
+        return back();
+    }
+
+    /**
+     * Pay every payee what is still to pay in one go, as separate payouts
+     * dated and noted the same. A payee settled on a later period is left out.
+     */
+    public function payoutAll(Request $request, Period $period, RoyaltyCalculator $calculator, PayoutService $payouts): RedirectResponse
+    {
+        $validated = $request->validate(['paid_on' => ['required', 'date'], 'memo' => ['nullable', 'string', 'max:1000']]);
+        $settledLater = $payouts->laterPayoutPeriods($period);
+
+        // All or nothing: a payout refused for one payee must not leave the others booked beside an error.
+        $booked = DB::transaction(function () use ($calculator, $payouts, $period, $settledLater, $validated, $request): int {
+            $booked = 0;
+
+            foreach ($calculator->forPeriod($period)['payees'] as $row) {
+                $amount = Decimal::round($row['totals']['outstanding'], 2);
+
+                if (Decimal::cmp($amount, $row['totals']['outstanding']) > 0) {
+                    $amount = Decimal::sub($amount, '0.01');
+                }
+
+                if ($settledLater->has($row['payee_id']) || ! Decimal::isPositive($amount)) {
+                    continue;
+                }
+
+                $payouts->record($period, Payee::query()->findOrFail($row['payee_id']), $amount, $validated['paid_on'], $validated['memo'] ?? null, $request->user());
+                $booked++;
+            }
+
+            return $booked;
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count payout booked.|:count payouts booked.', $booked)]);
 
         return back();
     }

@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -72,6 +73,13 @@ class TrackController extends Controller
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('aliases', 'like', "%{$search}%")
                 ->orWhere('isrc', 'like', '%'.str_replace('-', '', $search).'%')))
+            ->when($request->integer('artist'), fn ($query, int $artist) => $query->where(fn ($query) => $query
+                ->where('tracks.artist_id', $artist)
+                ->orWhereExists(fn ($query) => $query->from('artist_track')->whereColumn('artist_track.track_id', 'tracks.id')->where('artist_track.artist_id', $artist))))
+            // A track of a recording that is without a contract on one of its releases counts, as the list marks it.
+            ->when($request->boolean('without_contract'), fn ($query) => $query->where(fn ($query) => $query
+                ->whereNull('tracks.contract_id')
+                ->orWhereExists(fn ($query) => $query->from('tracks as entries')->whereColumn('entries.label_id', 'tracks.label_id')->whereColumn('entries.isrc', 'tracks.isrc')->whereNull('entries.contract_id'))))
             // A recording on several releases is listed once, by its first entry;
             // within one release every entry of that release is listed.
             ->when($request->integer('release'), fn ($query, int $release) => $query->onRelease($release), fn ($query) => $query
@@ -84,8 +92,13 @@ class TrackController extends Controller
             ->whereIn('isrc', $tracks->getCollection()->pluck('isrc')->filter())
             ->with(['release:id,name', 'releases:id,name'])->orderBy('id')->get()->groupBy('isrc');
 
+        // Within one release a track has its own number there.
+        $numbers = $request->integer('release') ? DB::table('release_track')->where('release_id', $request->integer('release'))
+            ->whereIn('track_id', $tracks->getCollection()->modelKeys())->get()->keyBy('track_id') : collect();
+
         $tracks = $tracks->through(fn (Track $track): array => [
             ...self::editable($track, withText: false),
+            ...($numbers->has($track->id) ? ['track_number' => $numbers[$track->id]->track_number, 'disc_number' => $numbers[$track->id]->disc_number] : []),
             ...$track->only(['mechanicals_rate', 'ppd_rate', 'release_id']),
             'artist' => $track->artist?->name,
             'release' => $track->release?->only(['id', 'name', 'catalog_number']),
@@ -102,7 +115,10 @@ class TrackController extends Controller
 
         return Inertia::render('tracks/index', [
             'tracks' => $tracks,
-            'filters' => ['search' => Filters::text($request, 'search'), 'release' => $request->integer('release') ?: null, ...$sorting->toArray()],
+            'filters' => ['search' => Filters::text($request, 'search'), 'release' => $request->integer('release') ?: null,
+                'artist' => $request->integer('artist') ?: null,
+                'without_contract' => $request->boolean('without_contract'),
+                ...$sorting->toArray()],
             'genreOptions' => Options::genres(),
         ]);
     }

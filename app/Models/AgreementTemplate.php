@@ -8,6 +8,7 @@ use Database\Factories\AgreementTemplateFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * The label's own text for a kind of agreement. The label answers for
@@ -65,5 +66,13 @@ class AgreementTemplate extends Model
         preg_match_all('/\{\{\s*(.*?)\s*\}\}/s', $body, $matches);
 
         return array_values(array_unique(array_diff($matches[1], array_keys(self::FIELDS))));
+    }
+
+    /**
+     * @return HasMany<Agreement, $this>
+     */
+    public function agreements(): HasMany
+    {
+        return $this->hasMany(Agreement::class);
     }
 }

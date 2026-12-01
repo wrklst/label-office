@@ -7,13 +7,16 @@ import { Amount } from '@/components/amount';
 import { IncomeReport } from '@/components/income-report';
 import type { Report } from '@/components/income-report';
 import { DeleteButton } from '@/components/delete-button';
-import { SelectInput } from '@/components/field';
+import { Field, SelectInput } from '@/components/field';
+import { FormDialog } from '@/components/form-dialog';
 import InputError from '@/components/input-error';
 import { EmptyState, Notice, Page, Panel, Stat } from '@/components/page';
 import { InvoiceStatusBadge, StatementInvoicing } from '@/components/invoicing';
 import type { InvoiceStatus, StatementState } from '@/components/invoicing';
 import { SortableHead } from '@/components/sortable-head';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
     Table,
     TableBody,
@@ -28,7 +31,7 @@ import { create, index } from '@/routes/data-imports';
 import { index as invoices } from '@/routes/invoices';
 import { index as items } from '@/routes/items';
 import { index as transactions } from '@/routes/transactions';
-import { ImportStatusBadge } from './index';
+import { deleteDescription, ImportStatusBadge } from './index';
 
 type Props = {
     import: {
@@ -37,6 +40,9 @@ type Props = {
         importer_name: string;
         original_filename: string | null;
         status: 'pending' | 'imported' | 'review' | 'failed' | 'deleted';
+        /** Still pending long after it was started: the run died. */
+        stalled: boolean;
+        tags: string[] | null;
         rows_count: number;
         transactions_count: number;
         duplicates_count: number;
@@ -208,6 +214,47 @@ const ERROR_COLUMNS = {
 
 const NO_ERRORS: { line: number | null; message: string }[] = [];
 
+function EditDialog({ dataImport }: { dataImport: Props['import'] }) {
+    return (
+        <FormDialog
+            trigger={<Button variant="outline">Edit</Button>}
+            title="Edit import"
+            description="Its name and tags, which the list of imports can be searched by."
+            form={DataImportController.update.form(dataImport.id)}
+        >
+            {(errors) => (
+                <>
+                    <Field
+                        label="Name"
+                        htmlFor="name"
+                        error={errors.name}
+                        required
+                    >
+                        <Input
+                            id="name"
+                            name="name"
+                            defaultValue={dataImport.name}
+                            required
+                        />
+                    </Field>
+                    <Field
+                        label="Tags"
+                        htmlFor="tags"
+                        error={errors.tags}
+                        hint="Separated by commas."
+                    >
+                        <Input
+                            id="tags"
+                            name="tags"
+                            defaultValue={(dataImport.tags ?? []).join(', ')}
+                        />
+                    </Field>
+                </>
+            )}
+        </FormDialog>
+    );
+}
+
 export default function ShowDataImport({
     import: dataImport,
     unassignedItems,
@@ -221,6 +268,8 @@ export default function ShowDataImport({
         ERROR_COLUMNS,
     );
     const failed = dataImport.status === 'failed';
+    const stalled = dataImport.stalled;
+    const deleted = dataImport.status === 'deleted';
     const review = dataImport.status === 'review';
     const resolved = dataImport.metadata?.resolved_duplicates ?? [];
     const skipped = dataImport.metadata?.skipped ?? 0;
@@ -248,14 +297,20 @@ export default function ShowDataImport({
                         dataImport.original_filename,
                         `uploaded ${date(dataImport.created_at)}${dataImport.user ? ` by ${dataImport.user}` : ''}`,
                         dataImport.default_paid_timestamp &&
-                            `paid ${date(dataImport.default_paid_timestamp)}`,
+                            `statement date ${date(dataImport.default_paid_timestamp)}`,
                     ]
                         .filter(Boolean)
                         .join(' · ')}
+                    {(dataImport.tags ?? []).map((tag) => (
+                        <Badge key={tag} variant="outline">
+                            {tag}
+                        </Badge>
+                    ))}
                 </span>
             }
             actions={
                 <>
+                    {!deleted && <EditDialog dataImport={dataImport} />}
                     {dataImport.status === 'imported' && (
                         <Button variant="outline" asChild>
                             <Link
@@ -267,7 +322,7 @@ export default function ShowDataImport({
                             </Link>
                         </Button>
                     )}
-                    {dataImport.status !== 'deleted' && (
+                    {!deleted && (
                         <DeleteButton
                             url={DataImportController.destroy.url(
                                 dataImport.id,
@@ -275,16 +330,26 @@ export default function ShowDataImport({
                             label="Delete import"
                             confirmLabel="Delete import and transactions"
                             title={`Delete ${dataImport.name}?`}
-                            description={`${plural(dataImport.transactions_count, 'transaction')} from this file ${dataImport.transactions_count === 1 ? 'is' : 'are'} deleted. Releases and tracks it created stay in the catalog. Statements already generated keep their figures.`}
+                            description={deleteDescription(
+                                dataImport.transactions_count,
+                            )}
                         />
                     )}
                 </>
             }
         >
-            {failed && (
+            {(failed || stalled) && (
                 <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
-                    <p className="font-medium">Nothing was imported.</p>
-                    <p className="mt-1">{dataImport.errors?.[0]?.message}</p>
+                    <p className="font-medium">
+                        {stalled
+                            ? 'The import did not finish. Nothing was saved.'
+                            : 'Nothing was imported.'}
+                    </p>
+                    {failed && (
+                        <p className="mt-1">
+                            {dataImport.errors?.[0]?.message}
+                        </p>
+                    )}
                     <Button
                         variant="outline"
                         size="sm"
@@ -323,7 +388,14 @@ export default function ShowDataImport({
                 </Panel>
             )}
 
-            {!failed && !review && (
+            {deleted && (
+                <p className="text-sm text-muted-foreground">
+                    This import was deleted. Its transactions are gone and no
+                    invoice bills it.
+                </p>
+            )}
+
+            {!failed && !stalled && !review && !deleted && (
                 <>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <Stat

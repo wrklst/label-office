@@ -36,6 +36,7 @@ type Props = {
         children: { id: number; name: string; weight: string }[];
         parents: Option[];
         items_count: number;
+        transactions_count: number;
     };
     releases: Paginated<{
         id: number;
@@ -96,7 +97,7 @@ export default function ShowContract({
                         url={ContractController.destroy.url(contract.id)}
                         label="Delete"
                         title={`Delete ${contract.name}?`}
-                        description="Its splits and its links to prorated contracts are removed. Releases, tracks and items using this contract fall back to the next contract up the chain, or to no contract at all. Past statements keep their figures."
+                        description={`Its splits and its links to prorated contracts are removed. Tracks and items with this contract are left without one${contract.transactions_count > 0 ? `, and the ${plural(contract.transactions_count, 'transaction')} that name it follow the contract of their track again` : ''}. Past statements keep their figures.`}
                     />
                 </>
             }
@@ -206,14 +207,14 @@ export default function ShowContract({
 
             <Panel
                 title="Releases"
-                description="Releases that follow this contract."
+                description="Releases with a track under this contract."
                 flush
             >
                 {releases.total === 0 ? (
                     <EmptyState
                         compact
                         title="No release uses this contract."
-                        description="Pick it on a release, or use the catalog manager to assign many at once."
+                        description="Set it on the tracks of a release, on the release page or in the catalog manager."
                     />
                 ) : (
                     <>
@@ -259,7 +260,7 @@ export default function ShowContract({
 
             <Panel
                 title="Tracks"
-                description="Tracks with this contract of their own, whatever their release follows."
+                description="Tracks under this contract, on every release they are on."
                 flush
             >
                 {tracks.total === 0 ? (
@@ -318,6 +319,12 @@ export default function ShowContract({
                 <p className="text-sm text-muted-foreground">
                     {plural(contract.items_count, 'item')} on statements also
                     follow this contract.
+                </p>
+            )}
+            {contract.transactions_count > 0 && (
+                <p className="text-sm text-muted-foreground">
+                    {plural(contract.transactions_count, 'transaction')} name
+                    this contract themselves, over the contract of their track.
                 </p>
             )}
             <AgreementLinks />

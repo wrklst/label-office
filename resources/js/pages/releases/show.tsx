@@ -16,7 +16,7 @@ import {
     ReleaseActions,
     TrackActions,
 } from '@/components/player/track-actions';
-import { RecordLink } from '@/components/record-link';
+import { RecordLink, recordLinkClass } from '@/components/record-link';
 import { RecordSelect } from '@/components/record-select';
 import {
     assignTrackContract,
@@ -43,13 +43,16 @@ import { useFilters } from '@/hooks/use-filters';
 import { serverSorter, useTableSort } from '@/hooks/use-table-sort';
 import { count, country, date, duration, quantity } from '@/lib/format';
 import { show as showFile } from '@/routes/release-files';
+import { index as itemsIndex } from '@/routes/items';
 import { edit, index, show } from '@/routes/releases';
 import {
     create as createTransaction,
     index as transactions,
 } from '@/routes/transactions';
 import type { Option, Paginated } from '@/types';
-import { AI_LEVELS } from '@/components/ai-field';
+import { AI_LEVELS, AiField } from '@/components/ai-field';
+import { CheckField } from '@/components/field';
+import { FormDialog } from '@/components/form-dialog';
 
 type Track = EditableTrack & {
     artist: string | null;
@@ -152,7 +155,10 @@ function Detail({
 }
 
 const TRACK_COLUMNS = {
-    track_number: (row: Track) => row.track_number,
+    track_number: (row: Track) =>
+        row.track_number === null
+            ? null
+            : (row.disc_number ?? 1) * 1000 + row.track_number,
     name: (row: Track) => row.name,
     artist: (row: Track) => row.artist,
     isrc: (row: Track) => row.isrc,
@@ -161,6 +167,52 @@ const TRACK_COLUMNS = {
     quantity: (row: Track) => row.quantity,
     income: (row: Track) => row.income,
 };
+
+/** Writes the AI declarations on the tracks of a release: on the empty ones, or on all of them. */
+function SetAiDialog({ releaseId }: { releaseId: number }) {
+    return (
+        <FormDialog
+            title="Set AI declarations on all tracks"
+            description="Distributors want every track to declare how much of it AI made. This writes the declarations you choose on the tracks of this release; a declaration left on Not declared is not changed."
+            form={ReleaseController.ai.form(releaseId)}
+            submitLabel="Set declarations"
+            trigger={
+                <Button type="button" variant="outline" size="sm">
+                    Set AI declarations on all tracks
+                </Button>
+            }
+        >
+            {(errors) => (
+                <>
+                    <AiField
+                        label="AI in the recording"
+                        name="ai_recording"
+                        error={errors.ai_recording}
+                        defaultValue=""
+                    />
+                    <AiField
+                        label="AI in the composition"
+                        name="ai_composition"
+                        error={errors.ai_composition}
+                        defaultValue=""
+                    />
+                    <AiField
+                        label="AI in the lyrics"
+                        name="ai_lyrics"
+                        error={errors.ai_lyrics}
+                        defaultValue=""
+                    />
+                    <CheckField
+                        name="replace"
+                        value="1"
+                        label="Also replace the declarations tracks already have"
+                        hint="Without it, tracks that have declared something keep it."
+                    />
+                </>
+            )}
+        </FormDialog>
+    );
+}
 
 export default function ShowRelease({
     platformLinks,
@@ -181,6 +233,8 @@ export default function ShowRelease({
         release.tracks,
         TRACK_COLUMNS,
     );
+    const severalDiscs =
+        new Set(release.tracks.map((track) => track.disc_number ?? 1)).size > 1;
     const title = release.version
         ? `${release.name} (${release.version})`
         : release.name;
@@ -341,7 +395,10 @@ export default function ShowRelease({
                     <div className="flex flex-wrap items-center gap-2">
                         <ReleaseActions tracks={playableTracks} />
                         {release.tracks.length > 0 && (
-                            <SetContractDialog releaseId={release.id} />
+                            <>
+                                <SetContractDialog releaseId={release.id} />
+                                <SetAiDialog releaseId={release.id} />
+                            </>
                         )}
                         <Button variant="outline" size="sm" asChild>
                             <Link
@@ -356,7 +413,19 @@ export default function ShowRelease({
                 }
             >
                 {release.tracks.length === 0 ? (
-                    <EmptyState compact title="No tracks on this release." />
+                    <>
+                        <EmptyState
+                            compact
+                            title="No tracks on this release."
+                        />
+                        {Number(totals.release_level_income) !== 0 && (
+                            <div className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
+                                Booked on the release as a whole (album sales,
+                                additionals)
+                                <Amount value={totals.release_level_income} />
+                            </div>
+                        )}
+                    </>
                 ) : (
                     <Table>
                         <TableHeader>
@@ -364,7 +433,7 @@ export default function ShowRelease({
                                 <SortableHead
                                     column="track_number"
                                     sorter={sorter}
-                                    className="w-10"
+                                    className={severalDiscs ? 'w-14' : 'w-10'}
                                 >
                                     #
                                 </SortableHead>
@@ -411,7 +480,9 @@ export default function ShowRelease({
                             {trackRows.map((track) => (
                                 <TableRow key={track.id}>
                                     <TableCell className="text-muted-foreground tabular-nums">
-                                        {track.track_number ?? '–'}
+                                        {severalDiscs
+                                            ? `${track.disc_number ?? 1}-${track.track_number ?? '–'}`
+                                            : (track.track_number ?? '–')}
                                     </TableCell>
                                     <TableCell className="font-medium">
                                         <RecordLink to="track" id={track.id}>
@@ -633,6 +704,17 @@ export default function ShowRelease({
                     title="Items"
                     description="Every name a statement, platform or manual entry used for this release or one of its tracks. A line with that name is booked on the track shown, and counts for that track's contract."
                     flush
+                    actions={
+                        <Button variant="outline" size="sm" asChild>
+                            <Link
+                                href={itemsIndex({
+                                    query: { release: release.id },
+                                })}
+                            >
+                                Manage items
+                            </Link>
+                        </Button>
+                    }
                 >
                     <Table>
                         <TableHeader>
@@ -702,7 +784,18 @@ export default function ShowRelease({
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right tabular-nums">
-                                        {item.transactions}
+                                        {item.transactions > 0 ? (
+                                            <Link
+                                                href={transactions({
+                                                    query: { item: item.id },
+                                                })}
+                                                className={recordLinkClass}
+                                            >
+                                                {item.transactions}
+                                            </Link>
+                                        ) : (
+                                            0
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <Amount value={item.total} />
@@ -715,7 +808,13 @@ export default function ShowRelease({
                 </Panel>
             </div>
 
-            {release.notes && <Panel title="Notes">{release.notes}</Panel>}
+            {release.notes && (
+                <Panel title="Notes">
+                    <p className="text-sm whitespace-pre-wrap">
+                        {release.notes}
+                    </p>
+                </Panel>
+            )}
             <AgreementLinks />
         </Page>
     );

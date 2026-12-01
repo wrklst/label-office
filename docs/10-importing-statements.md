@@ -26,7 +26,7 @@ Zebralution, Bandcamp and Rightz Audio are services the label can switch off und
 1. Open **Importing → Data imports** and choose **Import a file**.
 2. In the panel **1. Where is the file from?** leave it on **Detect automatically**, or pick the source. The layout is recognised by the columns of the file, so the two Zebralution layouts are one entry.
 3. In **2. File** drop the file on the field or click **browse**. It is sent when you choose **Import**. The name of the import defaults to the file name.
-4. In **3. Dates** enter the **Paid date**: the day the money reached your bank account. It decides which accounting period the lines count in. For sources that carry no payment date it is required; for the others it is used for lines without one. Tick **Use this paid date for every line** to override dates the file does contain. The **Sale date** works the same way, for lines without a sale date, with **Use this sale date for every line**.
+4. In **3. Dates** enter the **Paid date**: the day the money reached your bank account. It decides which accounting period the lines count in. For sources that carry no payment date it is required; for the others it is used for lines without one. Tick **Use this paid date for every line** to override dates the file does contain. For Zebralution and Rightz Audio, whose money arrives only against your invoice, the date is optional while the label holds their income until the invoice is paid: it is only used if you switch off **Pay out only what the distributor has paid** under **Settings → Label**, and until then the income is in no period; see [Invoicing distributors](13-invoicing-distributors.md). The date is then shown as the **Statement date**, not as a payment. The **Sale date** works the same way, for lines without a sale date, with **Use this sale date for every line**.
 5. In **4. Options**:
     - **Conversion rate**: only for lines in a currency other than the label's. Without a rate those lines are imported but not counted until you set one.
     - **Tags**: free words, separated by commas. They show as badges under the import's name in the list, and the search box of the list finds them.
@@ -77,7 +77,7 @@ A period continues from there with **Costs**, **Owed to payees** and **Kept by t
 
 ## The import page
 
-Opening an import shows its status, source, file name, who uploaded it and when, and the paid date. For a finished import there are four tiles:
+Opening an import shows its status, source, file name, who uploaded it and when, its tags, and the date entered at upload. For a finished import there are four tiles:
 
 | Tile                 | Shows                                                                                                                                                                                                                                                                        |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -96,14 +96,14 @@ When the file created releases, a line points to the catalog manager, where you 
 
 ### Statuses
 
-| Status                   | Meaning                                                                                                                           |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| **Imported**             | Done.                                                                                                                             |
-| **Needs cleanup**        | Done, but the **To clean up** notice has something in it. The dashboard counts these imports under **Needs attention**.           |
-| **Duplicates to review** | Held: nothing is counted until you decide; see below.                                                                             |
-| **Pending**              | Being imported.                                                                                                                   |
-| **Failed**               | Nothing was saved. The page says "Nothing was imported." with the reason and a **Try again** button, which opens the upload form. |
-| **Deleted**              | The import was undone. It stays in the list, without transactions.                                                                |
+| Status                   | Meaning                                                                                                                                                                                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Imported**             | Done.                                                                                                                                                                                                                                                                                 |
+| **Needs cleanup**        | Done, but lines are still not assigned to a release or not converted to your currency. It is read from the lines as they are now and goes away once they are fixed. The dashboard counts these imports under **Needs attention** and links to the list filtered to **Needs cleanup**. |
+| **Duplicates to review** | Held: nothing is counted until you decide; see below.                                                                                                                                                                                                                                 |
+| **Pending**              | Being imported. One that is still pending after ten minutes did not finish: the page says "The import did not finish. Nothing was saved." with **Try again** and **Delete import**.                                                                                                   |
+| **Failed**               | Nothing was saved. The page says "Nothing was imported." with the reason and a **Try again** button, which opens the upload form.                                                                                                                                                     |
+| **Deleted**              | The import was undone. It stays in the list, without transactions.                                                                                                                                                                                                                    |
 
 ### Lines left out
 
@@ -153,11 +153,13 @@ On the upload form, choosing the spreadsheet template as the source shows the li
 
 ## The list of imports
 
-**Importing → Data imports** lists every upload, 50 to a page, with the columns **File**, **Source**, **Status**, **Paid date**, **Rows**, **Transactions**, **Skipped duplicates**, **Total** and **Uploaded**. Click a heading to sort by it. Above the table, search a name, file name or tag, choose a **Source** or a **Status**, and use **Clear filters** to start over. The **Paid date** reads "From file" when you entered none. The files of [Play counts](12-reports-and-play-counts.md) and the earlier runs of the [royalty tools](34-mechanicals-ppd-and-reserves.md) are listed the same way: they share the columns **Rows** and **Uploaded** with this list, and each adds its own.
+**Importing → Data imports** lists every upload, 50 to a page, with the columns **File**, **Source**, **Status**, **Statement date**, **Rows**, **Transactions**, **Skipped duplicates**, **Total** and **Uploaded**. Click a heading to sort by it. Above the table, search a name, file name or tag, choose a **Source** or a **Status**, and use **Clear filters** to start over. The **Statement date** is the date entered at upload and reads "From file" when you entered none. Choosing **Needs cleanup** under **Status** lists the imports with lines still to clean up. The files of [Play counts](12-reports-and-play-counts.md) and the earlier runs of the [royalty tools](34-mechanicals-ppd-and-reserves.md) are listed the same way: they share the columns **Rows** and **Uploaded** with this list, and each adds its own.
 
 ## Undoing an import
 
-Choose the bin at the end of a row of the list, or open the import and choose **Delete import**. The dialog is titled "Delete {name}?" and says how many transactions go. That removes exactly the transactions the import created, nothing else. Releases and tracks it created stay, because other data may refer to them by now, and statements already generated keep their figures. Airplay entries from a Rightz Audio statement are removed unless you added links or notes to them. The import itself stays in the list as **Deleted**.
+Choose the bin at the end of a row of the list, or open the import and choose **Delete import**. The dialog is titled "Delete {name}?" and says how many transactions go. That removes exactly the transactions the import created, nothing else. Releases and tracks it created stay, because other data may refer to them by now, and statements already generated keep their figures. Airplay entries from a Rightz Audio statement are removed unless you added links or notes to them. The invoices that bill the statement are released: they bill nothing of it any more, and a deleted import is no longer offered under **To invoice**. The import itself stays in the list as **Deleted**, without a bin.
+
+Open an import and choose **Edit** to change its name and its tags.
 
 To import a corrected file, delete the old import first and upload the new file.
 

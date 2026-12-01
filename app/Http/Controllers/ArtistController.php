@@ -129,6 +129,8 @@ class ArtistController extends Controller
         return Inertia::render('artists/show', [
             'artist' => [
                 ...$artist->only(['id', 'name', 'alias_of_id', 'spotify_id', 'discogs_search_name', 'notes']),
+                'releases_count' => $releases->count(),
+                'tracks_count' => $trackRows->count(),
                 'image_url' => ArtistImageController::url($artist),
                 'alias_of' => $artist->aliasOf?->only(['id', 'name']),
                 'aliases' => $artist->aliases()->orderBy('name')->get(['id', 'name'])->map->only(['id', 'name']),
@@ -160,7 +162,7 @@ class ArtistController extends Controller
 
     public function store(ArtistRequest $request): RedirectResponse
     {
-        Artist::query()->create($request->validated());
+        Artist::query()->create($request->safe()->except('move_credits'));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Artist created.')]);
 
@@ -169,11 +171,34 @@ class ArtistController extends Controller
 
     public function update(ArtistRequest $request, Artist $artist): RedirectResponse
     {
-        $artist->update($request->validated());
+        $artist->update($request->safe()->except('move_credits'));
+
+        if ($request->boolean('move_credits') && $artist->alias_of_id !== null) {
+            $this->moveCredits($artist, $artist->alias_of_id);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Artist saved.')]);
 
         return back();
+    }
+
+    /**
+     * Give the main artist everything the alias is on: its releases and tracks as main artist and its further credits.
+     * A credit the main artist already has in the same role is not doubled.
+     */
+    private function moveCredits(Artist $alias, int $mainId): void
+    {
+        DB::transaction(function () use ($alias, $mainId): void {
+            Release::query()->where('artist_id', $alias->id)->update(['artist_id' => $mainId]);
+            Track::query()->where('artist_id', $alias->id)->update(['artist_id' => $mainId]);
+
+            foreach (['artist_release' => 'release_id', 'artist_track' => 'track_id'] as $table => $owner) {
+                DB::table($table)->where('artist_id', $alias->id)
+                    ->whereExists(fn ($query) => $query->from("{$table} as main")->whereColumn("main.{$owner}", "{$table}.{$owner}")->whereColumn('main.role', "{$table}.role")->where('main.artist_id', $mainId))
+                    ->delete();
+                DB::table($table)->where('artist_id', $alias->id)->update(['artist_id' => $mainId]);
+            }
+        });
     }
 
     public function destroy(Request $request, Artist $artist): RedirectResponse

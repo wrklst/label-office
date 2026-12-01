@@ -8,7 +8,7 @@ The text of an agreement is yours: see [Agreement templates](30-contracts-payees
 
 ## What an agreement is, and what it is not
 
-An agreement is the document the parties sign. A contract under **Deals → Contracts** is the calculation: it holds the splits that statements are made from. The two are separate records. Signing an agreement does not change any split on its own: you make the contract from it with one click, see [The royalty contract](#the-royalty-contract).
+An agreement is the document the parties sign. A contract under **Deals → Contracts** is the calculation: it holds the splits that statements are made from. The two are separate records. Signing an agreement does not change any split on its own: you make the contract from it with one click, see [The contract](#the-contract).
 
 ## Before the first agreement
 
@@ -49,7 +49,9 @@ Sending freezes the agreement:
 - The people who sign for the label are fixed as they are at that moment.
 - Everyone who can sign through an account is emailed that an agreement is waiting.
 
-A sent agreement cannot be edited or deleted. **Withdraw** ends it while it is out for signature: it can then no longer be signed. To change something, withdraw it and draft a new one. An agreement that everyone has signed cannot be withdrawn here: ending it is a matter between the parties.
+A sent agreement cannot be edited or deleted. **Withdraw** ends it while it is out for signature, after you confirm: it can then no longer be signed and signatures already given are void. To change something, withdraw it and choose **Draft again**: a new draft with the same template, parties, terms and releases and tracks opens, ready to change and send. **Send again** emails those who have not signed yet.
+
+If no account is linked to the payee, or to the original artist, the page of a draft or sent agreement says so in red: nobody can sign for them. Link a member under **Settings → Team**, or close the agreement with **Signed elsewhere**. An agreement that everyone has signed cannot be withdrawn here: ending it is a matter between the parties.
 
 ## Who has to sign
 
@@ -92,7 +94,7 @@ Sending makes one item of every line. Once everyone has signed:
 
 1. The payee opens the agreement under **My agreements** and drops one file on each item under **What you deliver**. Large files such as masters go straight to the file storage where the label uses a bucket, see [Files, audio and delivery](22-files-audio-and-delivery.md).
 2. The file is filed with the release at once, where you find it among the other files of the release. An audio file is attached to the track of the agreement. A picture is filed as artwork: it never replaces the cover.
-3. On the agreement, under **Deliverables**, the item reads **Delivered** with a link to the file. **Accept** says it is what was agreed. **Hand back** asks for it again with a note: the payee is emailed the note and can deliver once more.
+3. On the agreement, under **Deliverables**, the item reads **Delivered** with a link to the file. **Accept** says it is what was agreed. **Hand back** asks for it again with a note: the payee is emailed the note and can deliver once more. An item that came another way, such as a master sent by email, or that the payee has not handed in, reads **Mark as received** instead: it counts as accepted without a file.
 
 A file that was handed back stays with the release; delete it there if you do not want it. An accepted item can no longer be replaced by the payee. To reopen it, hand it back.
 
@@ -115,7 +117,7 @@ Once it has a payee, the people linked to that payee find it under **My agreemen
 
 The application does not check a copy: that it is complete, genuine and signed by the right people is for you to make sure.
 
-## The royalty contract
+## The contract
 
 On an agreement that everyone has signed, **Create the contract** under **Royalty contract** makes a contract named after the agreement with the payee's split at the agreed share and, where an original artist is a party with a share of their own, the artist's split beside it. The label has no split: it keeps what the splits do not hand out. It is set on exactly what the agreement covers: on the ticked tracks of a release, or on all tracks of the release where none is ticked. A release has no contract of its own.
 
@@ -123,7 +125,7 @@ A recording is one track on every release it is on, so its contract applies on a
 
 A track that already has a contract keeps it. The new contract is still created, and the message lists what it was set on and what was left as it is: decide yourself which one applies there. An agreement that covers nothing gets its contract set nowhere.
 
-The contract is made once. After that the panel shows **Open the contract**. It is an ordinary contract: add further splits or change it under **Deals → Contracts**, see [Contracts, payees and ledgers](30-contracts-payees-and-ledgers.md).
+An agreement whose template names no share has no contract made from it: the panel says so. The contract is made once. After that the panel shows **Open the contract**. It is an ordinary contract: add further splits or change it under **Deals → Contracts**, see [Contracts, payees and ledgers](30-contracts-payees-and-ledgers.md).
 
 ## What is kept as proof
 
@@ -140,6 +142,8 @@ This is a simple electronic signature. It is not a qualified electronic signatur
 An agreement that is out for signature has to be withdrawn first. One that was signed here cannot be deleted: it is the record of what the parties agreed.
 
 ## Good to know
+
+- The list under **Deals → Agreements** is searched by the name of the agreement or of its payee, sorted by clicking a heading, and narrowed with **To match** (filed copies without a payee) and **Out for signature**.
 
 - An agreement is listed under **Agreements** on the pages of its payee, its contract, each release it covers and each track it is about, and its own page links back to all of them under **Linked to**. A track counts when it is ticked, or when a release it is on is covered as a whole.
 - With a payee or a contract chosen, **Add a release…** offers the releases that have a track under their contracts, and the tracks those contracts are set on come ticked. While nothing is paid by them yet, every release is offered.

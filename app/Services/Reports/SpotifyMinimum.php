@@ -38,10 +38,13 @@ final class SpotifyMinimum
         $retailers = Transaction::query()->where('type', 'income')->distinct()->pluck('retailer')
             ->filter(fn (?string $retailer): bool => Platforms::of($retailer)['key'] === 'spotify')->values()->all();
         $paidMonth = IncomeReport::month('timestamp');
-        $countedMonth = IncomeReport::month('period_start');
+        // As the play report: a count over several days is booked in the month it ends.
+        $countedMonth = IncomeReport::month('period_end');
+        // An export without dates is stored as one count on the day it was uploaded: not a month to hold against a statement.
+        $dated = fn ($query) => $query->whereRaw('NOT (period_start = period_end AND period_end = DATE(created_at))');
         $paid = Transaction::query()->toBase()->where('type', 'income')->whereIn('retailer', $retailers)
             ->selectRaw("{$paidMonth} as month, SUM(quantity) as plays, SUM(converted_total) as income")->groupByRaw($paidMonth)->get()->keyBy('month');
-        $counted = PlayCount::query()->toBase()->where('platform', 'spotify')
+        $counted = PlayCount::query()->toBase()->where('platform', 'spotify')->tap($dated)
             ->selectRaw("{$countedMonth} as month, SUM(plays) as plays")->groupByRaw($countedMonth)->pluck('plays', 'month');
         // Only months both sides have: statements arrive months late, and counts start when someone imported them.
         $months = array_values(array_intersect(array_map(strval(...), $paid->keys()->all()), array_map(strval(...), $counted->keys()->all())));
@@ -65,13 +68,13 @@ final class SpotifyMinimum
         $from = "{$after['from']}-01";
         $until = CarbonImmutable::parse("{$after['until']}-01")->endOfMonth()->toDateString();
 
-        $countedByTrack = PlayCount::query()->toBase()->where('platform', 'spotify')->whereNotNull('track_id')->whereBetween('period_start', [$from, $until])
+        $countedByTrack = PlayCount::query()->toBase()->where('platform', 'spotify')->whereNotNull('track_id')->tap($dated)->whereBetween('period_end', [$from, $until])
             ->selectRaw('track_id, SUM(plays) as plays')->groupBy('track_id')->pluck('plays', 'track_id');
         $paidByTrack = Transaction::query()->toBase()->where('type', 'income')->whereIn('retailer', $retailers)->whereNotNull('track_id')->whereBetween('timestamp', [$from, "{$until} 23:59:59"])
             ->selectRaw('track_id, SUM(quantity) as plays')->groupBy('track_id')->pluck('plays', 'track_id');
-        $lastDay = PlayCount::query()->where('platform', 'spotify')->max('period_end');
-        $lastYear = PlayCount::query()->toBase()->where('platform', 'spotify')->whereNotNull('track_id')
-            ->where('period_start', '>', CarbonImmutable::parse((string) $lastDay)->subYear()->toDateString())
+        $lastDay = PlayCount::query()->where('platform', 'spotify')->tap($dated)->max('period_end');
+        $lastYear = PlayCount::query()->toBase()->where('platform', 'spotify')->whereNotNull('track_id')->tap($dated)
+            ->where('period_end', '>', CarbonImmutable::parse((string) $lastDay)->subYear()->toDateString())
             ->selectRaw('track_id, SUM(plays) as plays')->groupBy('track_id')->pluck('plays', 'track_id');
         $names = Track::query()->whereIn('id', $countedByTrack->keys())->pluck('name', 'id');
         $tracks = [];

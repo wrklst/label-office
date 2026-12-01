@@ -295,7 +295,7 @@ function StatementsTable({
                             first="desc"
                             className="text-right"
                         >
-                            Payable
+                            Still to pay
                         </SortableHead>
                     </TableRow>
                 </TableHeader>

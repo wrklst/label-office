@@ -7,6 +7,7 @@ import { StatementView } from '@/components/statement-view';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { date } from '@/lib/format';
+import { show as showPayee } from '@/routes/payees';
 import { show as showPeriod } from '@/routes/periods';
 import { download as portalDownload, index as portal } from '@/routes/portal';
 import { download, index, show } from '@/routes/statements';
@@ -19,6 +20,7 @@ type Props = {
         archived: boolean;
         revision_of_id: number | null;
         period_id: number;
+        payee_id?: number;
         published: boolean;
         created_at: string;
         data: StatementData;
@@ -98,6 +100,13 @@ export default function ShowStatement({
                                     Period
                                 </Link>
                             </Button>
+                            {statement.payee_id && (
+                                <Button variant="outline" asChild>
+                                    <Link href={showPayee(statement.payee_id)}>
+                                        Payee
+                                    </Link>
+                                </Button>
+                            )}
                             {!statement.archived && (
                                 <Button
                                     variant={

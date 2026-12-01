@@ -30,4 +30,14 @@ class Ledger extends Model
     {
         return $this->hasMany(ContractSplit::class);
     }
+
+    /**
+     * The transfers booked to this ledger by hand.
+     *
+     * @return HasMany<Transaction, $this>
+     */
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(Transaction::class);
+    }
 }

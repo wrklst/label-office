@@ -71,8 +71,12 @@ class Payee extends Model
     {
         $hasTransfers = Transaction::query()->where('payee_id', $this->id)->exists();
 
-        return $hasTransfers || $this->payouts()->exists() || $this->statements()->exists()
-            ? 'This payee has transfers, payouts or statements and cannot be deleted.'
+        if ($hasTransfers || $this->payouts()->exists() || $this->statements()->exists()) {
+            return 'This payee has transfers, payouts or statements and cannot be deleted.';
+        }
+
+        return Agreement::query()->where(fn ($query) => $query->where('payee_id', $this->id)->orWhere('artist_payee_id', $this->id))->exists()
+            ? 'This payee is a party to an agreement and cannot be deleted. Delete the agreement first.'
             : null;
     }
 }

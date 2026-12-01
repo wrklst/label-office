@@ -9,8 +9,11 @@ use App\Services\Invoicing\Lexware;
 use App\Services\Invoicing\LexwareException;
 use App\Support\CurrentLabel;
 use App\Support\Decimal;
+use App\Support\PageSize;
 use App\Support\Services;
+use App\Support\Sorting;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,11 +46,17 @@ class InvoiceController extends Controller
         $statements = $this->statements();
         $open = array_values(array_filter($statements, fn (array $statement): bool => in_array($statement['state'], ['not_invoiced', 'partly'], true)));
         $lastLexware = Invoice::query()->whereNotNull('lexware_contact_id')->latest('id')->first();
+        $sorting = Sorting::for($request, [
+            'issued_on' => Sorting::nullsLast('issued_on'),
+            'status' => 'status',
+            'paid_on' => Sorting::nullsLast('paid_on'),
+        ], fn (Builder $query) => $query->latest('issued_on')->latest('id'), 'invoices');
 
         return Inertia::render('invoices/index', [
             'open' => $open,
-            'invoices' => Invoice::query()->with('statements')->latest('issued_on')->latest('id')->get()
-                ->map(fn (Invoice $invoice): array => [
+            'filters' => $sorting->toArray(),
+            'invoices' => Invoice::query()->with('statements')->tap($sorting)->paginate(PageSize::MAIN, pageName: 'invoices_page')->withQueryString()
+                ->through(fn (Invoice $invoice): array => [
                     ...$invoice->only(['id', 'number', 'recipient', 'net_total', 'status', 'error']),
                     'issued_on' => $invoice->issued_on?->toDateString(),
                     'paid_on' => $invoice->paid_on?->toDateString(),
@@ -57,7 +66,7 @@ class InvoiceController extends Controller
                         'label' => $statements[$statement->id]['label'] ?? $statement->name,
                         'amount' => Decimal::round((string) $statement->getRelationValue('pivot')->getAttribute('amount'), 2),
                     ])->values(),
-                ])->values(),
+                ]),
             'currency' => $label->currency,
             'lexware' => [
                 'connected' => filled($label->lexware_key),
@@ -194,6 +203,13 @@ class InvoiceController extends Controller
             throw ValidationException::withMessages(['lexware' => $exception->getMessage()]);
         }
 
+        // Each statement's amount is rounded on its own, so a cent each may be off.
+        $billed = array_reduce($amounts, Decimal::add(...), '0');
+
+        if ($found['net_total'] !== null && (float) $billed > (float) $found['net_total'] + 0.01 * count($amounts)) {
+            throw ValidationException::withMessages(['statements' => __('The chosen statements add up to :billed, more than this invoice\'s :net net.', ['billed' => $billed, 'net' => $found['net_total']])]);
+        }
+
         DB::transaction(function () use ($found, $paidOn, $amounts): void {
             $invoice = Invoice::query()->create([
                 'lexware_id' => $found['id'],
@@ -219,9 +235,11 @@ class InvoiceController extends Controller
     {
         $label = $this->label($currentLabel);
         $changed = 0;
+        $unread = 0;
 
-        try {
-            foreach (Invoice::query()->whereNotNull('lexware_id')->whereIn('status', ['draft', 'open'])->get() as $invoice) {
+        foreach (Invoice::query()->whereNotNull('lexware_id')->whereIn('status', ['draft', 'open'])->get() as $invoice) {
+            // One invoice Lexware cannot give, e.g. deleted there, does not stop the others.
+            try {
                 $found = $lexware->invoice($label, (string) $invoice->lexware_id);
                 $invoice->fill([
                     'number' => $found['number'],
@@ -230,31 +248,51 @@ class InvoiceController extends Controller
                     'net_total' => $found['net_total'] ?? $invoice->net_total,
                     'status' => $found['status'],
                     'paid_on' => $found['status'] === 'paid' ? $lexware->paidOn($label, (string) $invoice->lexware_id) : null,
+                    'error' => null,
                 ]);
-                $changed += $invoice->isDirty() ? 1 : 0;
-                $invoice->save();
+            } catch (LexwareException $exception) {
+                $invoice->update(['error' => $exception->getMessage()]);
+                $unread++;
+
+                continue;
             }
-        } catch (LexwareException $exception) {
-            throw ValidationException::withMessages(['lexware' => $exception->getMessage()]);
+
+            $changed += $invoice->isDirty() ? 1 : 0;
+            $invoice->save();
         }
 
-        return $this->done(trans_choice('{0} Nothing changed in Lexware Office.|{1} One invoice updated from Lexware Office.|[2,*] :count invoices updated from Lexware Office.', $changed));
+        $message = trans_choice('{0} Nothing changed in Lexware Office.|{1} One invoice updated from Lexware Office.|[2,*] :count invoices updated from Lexware Office.', $changed);
+
+        return $unread === 0
+            ? $this->done($message)
+            : $this->done($message.' '.trans_choice('{1} One invoice could not be read, see the red text under it.|[2,*] :count invoices could not be read, see the red text under them.', $unread), 'warning');
     }
 
     /**
-     * Change an invoice recorded by hand: its number, date, and the day it was paid.
+     * Change an invoice recorded by hand: its number, date, and the day it
+     * was paid. One from Lexware Office is updated from there, unless
+     * Lexware is not connected or reported it paid without the day, which
+     * only the day can fix.
      */
-    public function update(Request $request, Invoice $invoice): RedirectResponse
+    public function update(Request $request, Invoice $invoice, CurrentLabel $currentLabel): RedirectResponse
     {
-        abort_if($invoice->lexware_id !== null, 403, __('An invoice from Lexware Office is updated from there.'));
+        $fromLexware = $invoice->lexware_id !== null;
+        $undated = $invoice->status === 'paid' && $invoice->paid_on === null;
+        $connected = filled($this->label($currentLabel)->lexware_key);
+
+        abort_if($fromLexware && $connected && ! $undated, 403, __('An invoice from Lexware Office is updated from there.'));
 
         $validated = $request->validate([
             'number' => ['nullable', 'string', 'max:50'],
             'issued_on' => ['nullable', 'date_format:Y-m-d'],
-            'paid_on' => ['nullable', 'date_format:Y-m-d'],
+            'paid_on' => [$fromLexware && $connected ? 'required' : 'nullable', 'date_format:Y-m-d'],
         ]);
 
-        $invoice->update([...$validated, 'status' => filled($validated['paid_on'] ?? null) ? 'paid' : 'open']);
+        $invoice->update([
+            ...($fromLexware && $connected ? ['paid_on' => $validated['paid_on']] : $validated),
+            'status' => filled($validated['paid_on'] ?? null) ? 'paid' : ($fromLexware && ! in_array($invoice->status, ['paid', 'failed'], true) ? $invoice->status : 'open'),
+            'error' => null,
+        ]);
 
         return $this->done(__('Invoice saved.'));
     }
@@ -494,10 +532,10 @@ class InvoiceController extends Controller
         return $currentLabel->get() ?? abort(404);
     }
 
-    private function done(string $message): RedirectResponse
+    private function done(string $message, string $type = 'success'): RedirectResponse
     {
         DataImport::syncPaidDates($this->label(app(CurrentLabel::class)));
-        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+        Inertia::flash('toast', ['type' => $type, 'message' => $message]);
 
         return back();
     }

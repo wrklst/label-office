@@ -152,6 +152,7 @@ Under **Label → Overheads**, the panel **Receipts** collects the receipts and 
     - choose **Book as cost**: the dialog **Book receipt as a cost** books a new cost and attaches the receipt to it, or
     - pick a cost under **Attach to a cost…** and choose **Attach**, for a cost that is booked already, such as a payment of a recurring cost. The list offers the 200 newest costs that have no receipt yet.
 3. A cost with a receipt shows a paperclip in **Booked costs**; it opens the file.
+    - **Take receipt off** (the broken-link icon) beside the paperclip detaches it after a confirmation. The receipt is kept and goes back to the list above, waiting to be booked or attached again.
 
 ### Entering by hand or reading with AI
 

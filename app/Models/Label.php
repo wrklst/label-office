@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Notifications\Messages\MailMessage;
 
 /**
  * @property int $id
@@ -159,5 +160,16 @@ class Label extends Model
     public function importerSetting(string $key, mixed $default = null): mixed
     {
         return data_get($this->importer_settings, $key, $default);
+    }
+
+    /**
+     * A mail the label sends is answered to its contact email, when it
+     * has one, instead of to the sender address of the server.
+     */
+    public static function answeredAt(MailMessage $mail, int $labelId): MailMessage
+    {
+        $email = self::query()->whereKey($labelId)->value('contact_email');
+
+        return $email ? $mail->replyTo($email) : $mail;
     }
 }

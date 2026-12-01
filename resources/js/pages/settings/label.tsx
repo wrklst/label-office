@@ -1,8 +1,10 @@
 import { Form, usePage } from '@inertiajs/react';
+import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import LabelSettingsController from '@/actions/App/Http/Controllers/Settings/LabelSettingsController';
 import { DeleteButton } from '@/components/delete-button';
 import { CheckField, Field, SelectInput } from '@/components/field';
+import { FormDialog } from '@/components/form-dialog';
 import { Page, Panel } from '@/components/page';
 import { LabelImageUpload } from '@/components/label-image-upload';
 import { Button } from '@/components/ui/button';
@@ -133,6 +135,7 @@ export default function LabelSettings({
                                     label="Contact email"
                                     htmlFor="contact_email"
                                     error={errors.contact_email}
+                                    hint="Replies to the mails the label sends, such as an invitation or an agreement to sign, go to this address."
                                 >
                                     <Input
                                         id="contact_email"
@@ -419,14 +422,78 @@ export default function LabelSettings({
                                             {territory.countries.join(' ')}
                                         </span>
                                     </span>
-                                    <DeleteButton
-                                        url={LabelSettingsController.destroyTerritory.url(
-                                            territory.id,
-                                        )}
-                                        title={`Delete ${territory.name}?`}
-                                        blocked={territory.delete_block}
-                                        description="The territory is removed. No contract split uses it."
-                                    />
+                                    <div className="flex shrink-0">
+                                        <FormDialog
+                                            title={`Edit ${territory.name}`}
+                                            description="Its splits apply in the new countries from now on. Statements already generated keep their figures."
+                                            form={LabelSettingsController.updateTerritory.form(
+                                                territory.id,
+                                            )}
+                                            trigger={
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    aria-label={`Edit ${territory.name}`}
+                                                >
+                                                    <Pencil className="text-muted-foreground" />
+                                                </Button>
+                                            }
+                                        >
+                                            {(errors) => (
+                                                <>
+                                                    <Field
+                                                        label="Territory name"
+                                                        htmlFor={`territory_name_${territory.id}`}
+                                                        error={errors.name}
+                                                        required
+                                                    >
+                                                        <Input
+                                                            id={`territory_name_${territory.id}`}
+                                                            name="name"
+                                                            defaultValue={
+                                                                territory.name
+                                                            }
+                                                            required
+                                                        />
+                                                    </Field>
+                                                    <Field
+                                                        label="Countries"
+                                                        htmlFor={`countries_${territory.id}`}
+                                                        error={
+                                                            errors.countries ??
+                                                            Object.entries(
+                                                                errors,
+                                                            ).find(([key]) =>
+                                                                key.startsWith(
+                                                                    'countries.',
+                                                                ),
+                                                            )?.[1]
+                                                        }
+                                                        required
+                                                        hint="Two-letter country codes separated by spaces or commas."
+                                                    >
+                                                        <Input
+                                                            id={`countries_${territory.id}`}
+                                                            name="countries"
+                                                            defaultValue={territory.countries.join(
+                                                                ' ',
+                                                            )}
+                                                            className="font-mono uppercase"
+                                                            required
+                                                        />
+                                                    </Field>
+                                                </>
+                                            )}
+                                        </FormDialog>
+                                        <DeleteButton
+                                            url={LabelSettingsController.destroyTerritory.url(
+                                                territory.id,
+                                            )}
+                                            title={`Delete ${territory.name}?`}
+                                            blocked={territory.delete_block}
+                                            description="The territory is removed. No contract split uses it."
+                                        />
+                                    </div>
                                 </li>
                             ))}
                         </ul>

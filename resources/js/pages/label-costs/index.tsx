@@ -1,5 +1,12 @@
 import { Form, router } from '@inertiajs/react';
-import { Paperclip, Pencil, Plus, Repeat, ScanText } from 'lucide-react';
+import {
+    Paperclip,
+    Pencil,
+    Plus,
+    Repeat,
+    ScanText,
+    Unlink,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import LabelCostController from '@/actions/App/Http/Controllers/LabelCostController';
 import ReceiptController from '@/actions/App/Http/Controllers/ReceiptController';
@@ -780,7 +787,7 @@ export default function LabelCosts({
                                         <TableCell>
                                             <div className="flex justify-end">
                                                 <FormDialog
-                                                    title={`Change ${cost.name}`}
+                                                    title={`Edit ${cost.name}`}
                                                     description="Applies to payments from now on. Payments already booked keep their amounts."
                                                     form={LabelCostController.updateRecurring.form(
                                                         cost.id,
@@ -1017,6 +1024,28 @@ export default function LabelCosts({
                                                                 <Paperclip className="text-muted-foreground" />
                                                             </a>
                                                         </Button>
+                                                    )}
+                                                    {cost.receipt_id && (
+                                                        <FormDialog
+                                                            title="Take the receipt off this cost?"
+                                                            description="The receipt is kept and waits under Receipts to be booked or attached again."
+                                                            form={ReceiptController.update.form(
+                                                                cost.receipt_id,
+                                                            )}
+                                                            submitLabel="Take off"
+                                                            trigger={
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    title="Take receipt off"
+                                                                    aria-label={`Take the receipt off ${cost.source ?? cost.memo ?? 'this cost'}`}
+                                                                >
+                                                                    <Unlink className="text-muted-foreground" />
+                                                                </Button>
+                                                            }
+                                                        >
+                                                            {() => null}
+                                                        </FormDialog>
                                                     )}
                                                     <FormDialog
                                                         title={`Edit ${cost.source ?? cost.memo ?? 'cost'}`}
