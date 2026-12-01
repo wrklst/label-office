@@ -56,7 +56,7 @@ A statement reports what the label receives. Some also say what was paid in the 
 
 | Figure                                           | Zebralution                                                    | Bandcamp                                                 | Rightz Audio                             |
 | ------------------------------------------------ | -------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------- |
-| **Paid by customers**                            | "Amount Distributable": what the platform paid the distributor | "item total": what the buyer paid, with shipping and tax | Your amount plus the agency's commission |
+| **Paid before deductions**                       | "Amount Distributable": what the platform paid the distributor | "item total": what the buyer paid, with shipping and tax | Your amount plus the agency's commission |
 | **Kept by distributors, platforms and agencies** | The part the contract share leaves to Zebralution              | Bandcamp's revenue share                                 | "Total RightzAudio"                      |
 | **Kept by payment providers**                    | not reported                                                   | The payment provider's fee                               | not reported                             |
 
@@ -64,7 +64,7 @@ The import page, every period and the dashboard add these up in the panel **Wher
 
 | Line                                                                   | Example    |
 | ---------------------------------------------------------------------- | ---------- |
-| Paid by customers                                                      | 100.00     |
+| Paid before deductions                                                 | 100.00     |
 | Kept by distributors, platforms and agencies                           | −20.00     |
 | Kept by payment providers                                              | −4.00      |
 | Other deductions (taxes, shipping, mechanicals passed on, payout fees) | −6.00      |

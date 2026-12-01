@@ -15,6 +15,7 @@ export type Flow = {
     received: string;
     lines_with_breakdown: number;
     lines_without_breakdown: number;
+    sources_with_breakdown: string[];
 };
 
 /** What the label does with the money once it has arrived. */
@@ -62,13 +63,13 @@ function percent(part: string, whole: string): string | undefined {
 
     return share === null
         ? undefined
-        : `${formatPercent(share, 1)} of what customers paid`;
+        : `${formatPercent(share, 1)} of what was paid before deductions`;
 }
 
 const negative = (value: string): number => -Math.abs(Number(value));
 
 /**
- * From what customers paid to what the label keeps: the distributor's
+ * From what was paid before deductions to what the label keeps: the distributor's
  * share, payment fees, and, where the page knows them, costs and what is
  * owed to payees.
  */
@@ -90,7 +91,7 @@ export function MoneyFlow({
     return (
         <Panel
             title="Where the money went"
-            description="From what customers paid to what the label keeps. Deductions are known only for statements that report them."
+            description="From what was paid before deductions to what the label keeps. Deductions are known only for the statements that report them, named below."
             flush
         >
             {shares && Number(flow.received) > 0 && (
@@ -120,8 +121,8 @@ export function MoneyFlow({
                 {hasBreakdown && (
                     <>
                         <Row
-                            label="Paid by customers"
-                            hint={`${count(flow.lines_with_breakdown)} lines with a breakdown`}
+                            label="Paid before deductions"
+                            hint={`${count(flow.lines_with_breakdown)} lines from ${flow.sources_with_breakdown.join(', ') || 'statements'} that say what was deducted`}
                             value={flow.gross}
                             currency={currency}
                         />

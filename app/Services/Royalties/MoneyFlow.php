@@ -8,8 +8,10 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Where the money of a set of income went before it reached the label:
- * what customers paid, what the distributor or shop kept, what the
- * payment provider kept, and what arrived.
+ * what was paid before deductions (by the shop to the distributor, by
+ * the buyer, by the collecting societies to the agency), what the
+ * distributor, shop or agency kept, what the payment provider kept, and
+ * what arrived.
  *
  * Only statements that say so can be broken down. Income from the others
  * is reported as received, with nothing known about what came before.
@@ -28,6 +30,7 @@ class MoneyFlow
      *     received: numeric-string,
      *     lines_with_breakdown: int,
      *     lines_without_breakdown: int,
+     *     sources_with_breakdown: list<string>,
      * }
      */
     public static function of(Builder $transactions): array
@@ -58,6 +61,9 @@ class MoneyFlow
             'received' => Decimal::add($with, $without),
             'lines_with_breakdown' => (int) ($row->lines_with_breakdown ?? 0),
             'lines_without_breakdown' => (int) ($row->lines_without_breakdown ?? 0),
+            // Whose statements the deductions come from, so nobody reads one source's commission as another's.
+            'sources_with_breakdown' => array_values($transactions->clone()->reorder()->where('type', 'income')->whereNotNull('converted_total')->whereNotNull('gross_total')
+                ->distinct()->pluck('source')->filter()->map(ucfirst(...))->unique()->sort()->all()),
         ];
     }
 }

@@ -16,7 +16,7 @@ The first page after signing in. Until a first statement is imported it says **N
     | N imports flagged for cleanup            | **Importing → Data imports**; these are the imports with the status **Needs cleanup** |
 
 - Four tiles for the chosen dates: **Income**, **Expenses**, **Net** (income plus expenses) and **Transactions** (how many).
-- **Where the money went**: what customers paid and what was kept on the way; see [Importing statements](10-importing-statements.md).
+- **Where the money went**: what was paid before deductions and what was kept on the way; see [Importing statements](10-importing-statements.md).
 - The report, and the panel **Releases by income**.
 
 **By sale date** or **By paid date** decides which date of a transaction counts, and **From** and **To** the range. Until you choose other dates the dashboard shows the last twelve months; the note "Without dates: the last twelve months." next to the dates says so. An empty **From** or **To** goes back to that default. A **To** before **From** matches nothing. The dates are the browser's own date fields, so they are written the way your browser is set to; the rest of the page always writes dates as `19 Nov 2026`. The transaction list and the profitability report have the same control, but without dates they cover all time.

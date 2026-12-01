@@ -40,10 +40,10 @@ test('the money flow sums deductions in the label currency and keeps income with
         'label_id' => $label->id, 'release_id' => $release->id, 'type' => 'income', 'currency' => 'EUR', 'conversion_rate' => '1',
         'paid_timestamp' => '2026-04-15', ...$attributes,
     ]);
-    $line(['total' => '70', 'converted_total' => '70', 'gross_total' => '100', 'distribution_fee' => '20', 'payment_fee' => '4']);
+    $line(['source' => 'bandcamp', 'total' => '70', 'converted_total' => '70', 'gross_total' => '100', 'distribution_fee' => '20', 'payment_fee' => '4']);
     // 10 USD gross at 0.5: 5 gross, 1 kept by the shop, 4 received.
-    $line(['currency' => 'USD', 'conversion_rate' => '0.5', 'total' => '8', 'converted_total' => '4', 'gross_total' => '10', 'distribution_fee' => '2']);
-    $line(['total' => '30', 'converted_total' => '30']);
+    $line(['source' => 'Rightz Audio', 'currency' => 'USD', 'conversion_rate' => '0.5', 'total' => '8', 'converted_total' => '4', 'gross_total' => '10', 'distribution_fee' => '2']);
+    $line(['source' => 'Zebralution', 'total' => '30', 'converted_total' => '30']);
     $line(['type' => 'expense', 'total' => '-50', 'converted_total' => '-50']);
     $line(['currency' => 'USD', 'conversion_rate' => null, 'total' => '9', 'converted_total' => null, 'gross_total' => '12']);
 
@@ -53,6 +53,8 @@ test('the money flow sums deductions in the label currency and keeps income with
         'gross' => 105.0, 'distribution_fee' => 21.0, 'payment_fee' => 4.0, 'other_deductions' => 6.0,
         'received_with_breakdown' => 74.0, 'received_without_breakdown' => 30.0, 'received' => 104.0,
         'lines_with_breakdown' => 2, 'lines_without_breakdown' => 1,
+        // Only the statements that report deductions are named.
+        'sources_with_breakdown' => ['Bandcamp', 'Rightz Audio'],
     ]);
 });
 

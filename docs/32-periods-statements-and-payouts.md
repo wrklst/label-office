@@ -53,17 +53,17 @@ These are warnings, not locks. You can generate statements with open issues, but
 
 Below the four figures at the top, the panel **Where the money went** shows the path of the period's income from the label's point of view. Deductions are known only for statements that report them:
 
-| Line                                             | Meaning                                                                             |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| **Paid by customers**                            | What platforms and buyers paid, for the lines whose statement reports it            |
-| **Kept by distributors, platforms and agencies** | The distributor's share, Bandcamp's revenue share, a collecting agency's commission |
-| **Kept by payment providers**                    | Payment fees, where reported                                                        |
-| **Other deductions**                             | Taxes, shipping, mechanicals passed on and payout fees                              |
-| **Received without a breakdown**                 | Income whose statement does not say what was deducted before                        |
-| **Received by the label**                        | The income of the period                                                            |
-| **Costs**                                        | Expenses paid in the period, recoupable ones and the label's own                    |
-| **Owed to payees**                               | Their shares under the contracts, before earlier balances and payouts               |
-| **Kept by the label**                            | What remains                                                                        |
+| Line                                             | Meaning                                                                                                                    |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| **Paid before deductions**                       | What shops, buyers or collecting societies paid, for the lines whose statement reports it; the line names those statements |
+| **Kept by distributors, platforms and agencies** | The distributor's share, Bandcamp's revenue share, a collecting agency's commission                                        |
+| **Kept by payment providers**                    | Payment fees, where reported                                                                                               |
+| **Other deductions**                             | Taxes, shipping, mechanicals passed on and payout fees                                                                     |
+| **Received without a breakdown**                 | Income whose statement does not say what was deducted before                                                               |
+| **Received by the label**                        | The income of the period                                                                                                   |
+| **Costs**                                        | Expenses paid in the period, recoupable ones and the label's own                                                           |
+| **Owed to payees**                               | Their shares under the contracts, before earlier balances and payouts                                                      |
+| **Kept by the label**                            | What remains                                                                                                               |
 
 Which statements report deductions is listed in [Importing statements](10-importing-statements.md).
 
