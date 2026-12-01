@@ -232,9 +232,14 @@ export default function Payees({
                                 >
                                     Payouts
                                 </SortableHead>
-                                <TableHead className="text-right">
+                                <SortableHead
+                                    column="balance"
+                                    sorter={sorter}
+                                    first="desc"
+                                    className="text-right"
+                                >
                                     Balance
-                                </TableHead>
+                                </SortableHead>
                                 <TableHead className="w-12" />
                             </TableRow>
                         </TableHeader>

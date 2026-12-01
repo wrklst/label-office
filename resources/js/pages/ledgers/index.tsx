@@ -60,7 +60,7 @@ export default function Ledgers({ ledgers }: { ledgers: Ledger[] }) {
     return (
         <Page
             title="Ledgers"
-            description="A ledger is a separate balance for a payee. Every split books to the primary ledger unless you pick another one. Use an extra ledger to recoup an advance or album costs on its own, without touching what the payee earns elsewhere."
+            description="A ledger is a separate balance for a payee. Every payee has a primary ledger of their own without one here. Use an extra ledger to recoup an advance or album costs on its own, without touching what the payee earns elsewhere: it is connected to a payee by choosing it as the Ledger of their split on a contract, under Deals → Contracts → Edit → Splits."
             actions={
                 <FormDialog
                     title="New ledger"
@@ -113,7 +113,7 @@ export default function Ledgers({ ledgers }: { ledgers: Ledger[] }) {
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
                                         {ledger.contracts.join(', ') ||
-                                            'Not used yet'}
+                                            'Not used yet: choose it on a split of a contract'}
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex justify-end">

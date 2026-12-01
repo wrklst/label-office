@@ -16,31 +16,34 @@ use App\Services\Royalties\RoyaltyCalculator;
 use App\Support\Filters;
 use App\Support\PageSize;
 use App\Support\Sorting;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use SortDirection;
 
 class PayeeController extends Controller
 {
     public function index(Request $request, RoyaltyCalculator $calculator): Response
     {
-        $sorting = Sorting::for($request, [
-            'name' => 'name',
-            'email' => Sorting::nullsLast('email'),
-            'splits_count' => 'splits_count',
-            'statements_count' => 'statements_count',
-            'payouts_count' => 'payouts_count',
-        ], fn (Builder $query) => $query->orderBy('name'));
-
         // Where each payee stands across their ledgers at the end of the latest period, as on their own page.
         $latestPeriod = Period::query()->orderByDesc('ends_on')->first();
         $balances = $latestPeriod === null ? [] : array_column(array_map(
             fn (array $payee): array => ['id' => $payee['payee_id'], 'balance' => $payee['totals']['balance']],
             $calculator->forPeriod($latestPeriod)['payees'],
         ), 'balance', 'id');
+
+        $sorting = Sorting::for($request, [
+            'name' => 'name',
+            'email' => Sorting::nullsLast('email'),
+            'splits_count' => 'splits_count',
+            'statements_count' => 'statements_count',
+            'payouts_count' => 'payouts_count',
+            'balance' => self::byBalance($balances),
+        ], fn (Builder $query) => $query->orderBy('name'));
 
         $payees = Payee::query()
             ->withCount(['splits', 'payouts', 'statements'])
@@ -58,6 +61,28 @@ class PayeeController extends Controller
             'balanceAt' => $latestPeriod?->name,
             'filters' => ['search' => Filters::text($request, 'search'), ...$sorting->toArray()],
         ]);
+    }
+
+    /**
+     * Order payees by a balance the database does not hold: by their place
+     * among the balances, those without one last whichever way.
+     *
+     * @param  array<int, string>  $balances  By payee id.
+     */
+    private static function byBalance(array $balances): Closure
+    {
+        if ($balances === []) {
+            return fn (Builder $query) => $query->orderBy('name');
+        }
+
+        uasort($balances, fn (string $a, string $b): int => (float) $a <=> (float) $b);
+        $place = 'CASE payees.id '.str_repeat('WHEN ? THEN ? ', count($balances)).'END';
+        $bindings = array_merge(...array_map(fn (int $id, int $place): array => [$id, $place], array_keys($balances), array_keys(array_keys($balances))));
+
+        return function (Builder $query, SortDirection $direction) use ($place, $bindings): void {
+            $query->orderByRaw("{$place} IS NULL", $bindings)
+                ->orderByRaw($place.($direction === SortDirection::Descending ? ' DESC' : ' ASC'), $bindings);
+        };
     }
 
     public function show(Request $request, Payee $payee, RoyaltyCalculator $calculator): Response

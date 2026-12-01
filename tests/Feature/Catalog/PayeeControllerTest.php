@@ -43,6 +43,8 @@ test('the payee list shows each payee\'s balance at the end of the latest period
     Payee::factory()->create(['label_id' => $label->id, 'name' => 'Second Payee']);
     $contract = Contract::factory()->create(['label_id' => $label->id]);
     ContractSplit::factory()->create(['contract_id' => $contract->id, 'payee_id' => $payee->id, 'split_amount' => '0.5']);
+    $third = Payee::factory()->create(['label_id' => $label->id, 'name' => 'Third Payee']);
+    ContractSplit::factory()->create(['contract_id' => $contract->id, 'payee_id' => $third->id, 'split_amount' => '0.1']);
     $release = Release::factory()->create(['label_id' => $label->id]);
     Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'contract_id' => $contract->id]);
     Period::factory()->create(['label_id' => $label->id, 'name' => '2026 Q1', 'starts_on' => '2026-01-01', 'ends_on' => '2026-03-31']);
@@ -56,6 +58,11 @@ test('the payee list shows each payee\'s balance at the end of the latest period
             ->where('balanceAt', '2026 Q1')
             ->where('payees.data.0.balance', fn (string $balance) => (float) $balance === 50.0)
             ->where('payees.data.1.balance', null));
+
+    // Those without a balance come last either way.
+    $order = fn (string $direction) => collect($this->get(route('payees.index', ['sort' => 'balance', 'direction' => $direction]))->inertiaProps('payees.data'))->pluck('name')->all();
+    expect($order('asc'))->toBe(['Third Payee', 'Example Artist', 'Second Payee'])
+        ->and($order('desc'))->toBe(['Example Artist', 'Third Payee', 'Second Payee']);
 });
 
 test('searching the payee list matches part of the name', function () {
