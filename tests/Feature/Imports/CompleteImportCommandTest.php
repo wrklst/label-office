@@ -11,7 +11,8 @@ beforeEach(function () {
     // What a migration from Infinite Catalog leaves: the bookings, without what the statement says about them.
     Transaction::query()->update(['gross_total' => null, 'distribution_fee' => null, 'usage_type' => null, 'raw_data' => '{}', 'fingerprint' => sha1('migrated'), 'recoupable' => true]);
     Transaction::query()->where('format', 'like', '%Audio Stream')->update(['format' => 'Streaming/Other']);
-    Transaction::query()->orderBy('id')->first()->update(['published' => false]);
+    // Infinite Catalog dated some months on the 7th instead of the last day.
+    Transaction::query()->orderBy('id')->first()->update(['published' => false, 'timestamp' => '2026-02-07']);
 });
 
 test('a migrated import gets what its statement file says about each line, and keeps its bookings', function () {

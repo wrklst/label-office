@@ -113,7 +113,8 @@ class CompleteImport extends Command
     private function same(Transaction $line, ImportRow $row): bool
     {
         return abs((float) $line->total - (float) $row->total) < 1e-9
-            && $line->timestamp->toDateString() === $row->timestamp
+            // A statement names the month; Infinite Catalog dated some lines the 7th, imports date them the last day.
+            && $line->timestamp->format('Y-m') === substr((string) $row->timestamp, 0, 7)
             && (string) $line->region === (string) $row->region
             && ($row->isrc === null || $line->track === null || $line->track->isrc === $row->isrc);
     }
