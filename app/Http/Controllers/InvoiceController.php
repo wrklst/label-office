@@ -367,7 +367,9 @@ class InvoiceController extends Controller
 
         $net = (float) $invoice['net_total'];
         $close = fn (float $sum, int $count): bool => abs($sum - $net) <= 0.01 * $count + 0.005;
-        $ofCustomer = array_filter($open, fn (array $statement): bool => $statement['service'] !== null && stripos($invoice['recipient'], $statement['service']) !== false);
+        // Letters and digits only: Lexware's customer "rightz.audio GmbH" is Rightz Audio.
+        $letters = fn (string $text): string => (string) preg_replace('/[^a-z0-9]/', '', mb_strtolower($text));
+        $ofCustomer = array_filter($open, fn (array $statement): bool => $statement['service'] !== null && str_contains($letters($invoice['recipient']), $letters($statement['service'])));
         $statements = collect($ofCustomer ?: $open)->sortBy([['from', 'asc'], ['paid_on', 'asc']])->values();
         $whole = fn (iterable $statements): array => array_values(array_map(fn (array $statement): array => ['id' => $statement['id'], 'amount' => $statement['remaining']], [...$statements]));
         [$from, $until] = [$invoice['service_from'], $invoice['service_until']];
@@ -379,9 +381,10 @@ class InvoiceController extends Controller
                 return $whole($within);
             }
 
-            $around = $statements->first(fn (array $statement): bool => $statement['from'] !== null && $statement['from'] <= $from && $statement['until'] >= $until);
+            $around = $statements->first(fn (array $statement): bool => $statement['from'] !== null && $statement['from'] <= $from && $statement['until'] >= $until
+                && $net <= (float) $statement['remaining'] + 0.005);
 
-            if ($around !== null && $net <= (float) $around['remaining'] + 0.005) {
+            if ($around !== null) {
                 return [['id' => $around['id'], 'amount' => number_format($net, 2, '.', '')]];
             }
         }

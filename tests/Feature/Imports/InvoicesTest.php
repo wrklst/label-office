@@ -160,11 +160,12 @@ test('invoices in Lexware Office are found with the statements their service per
     $q2 = ($this->statement)(21.1699, ['2026-04', '2026-06']);
     $q3 = ($this->statement)(15.0283, ['2026-07', '2026-09']);
     // Same months as Q1 and Q2, but Rightz Audio's: not billed by an invoice to Zebralution.
-    ($this->rightz)(70.7446, '2026_H1');
+    $h1 = ($this->rightz)(70.7446, '2026_H1');
+    $rightz = '44444444-4444-4444-8444-444444444444';
     $both = '33333333-3333-4333-8333-333333333333';
-    $invoice = fn (string $number, float $net, string $from, string $until, string $status = 'open') => [
+    $invoice = fn (string $number, float $net, string $from, string $until, string $status = 'open', string $customer = 'Zebralution GmbH') => [
         'voucherNumber' => $number, 'voucherDate' => '2026-11-18T00:00:00.000+01:00', 'voucherStatus' => $status,
-        'totalPrice' => ['totalNetAmount' => $net, 'totalGrossAmount' => round($net * 1.07, 2)], 'address' => ['contactId' => CONTACT_ID, 'name' => 'Zebralution GmbH'],
+        'totalPrice' => ['totalNetAmount' => $net, 'totalGrossAmount' => round($net * 1.07, 2)], 'address' => ['contactId' => CONTACT_ID, 'name' => $customer],
         'shippingConditions' => ['shippingType' => 'serviceperiod', 'shippingDate' => "{$from}T00:00:00.000+01:00", 'shippingEndDate' => "{$until}T00:00:00.000+02:00"],
     ];
     Http::fake([
@@ -172,7 +173,9 @@ test('invoices in Lexware Office are found with the statements their service per
         LEXWARE.'voucherlist*' => Http::response(['content' => [
             ['id' => $both, 'voucherNumber' => 'RE15401', 'voucherDate' => '2026-11-18T00:00:00.000+01:00', 'voucherStatus' => 'paid', 'totalAmount' => 49.42, 'contactName' => 'Zebralution GmbH'],
             ['id' => LEXWARE_INVOICE_ID, 'voucherNumber' => 'RE15402', 'voucherDate' => '2026-11-18T00:00:00.000+01:00', 'voucherStatus' => 'open', 'totalAmount' => 9.84, 'contactName' => 'Zebralution GmbH'],
+            ['id' => $rightz, 'voucherNumber' => 'RE15214', 'voucherDate' => '2026-09-03T00:00:00.000+02:00', 'voucherStatus' => 'open', 'totalAmount' => 75.69, 'contactName' => 'rightz.audio GmbH'],
         ]]),
+        LEXWARE.'invoices/'.$rightz => Http::response($invoice('RE15214', 70.74, '2026-01-01', '2026-06-30', customer: 'rightz.audio GmbH')),
         LEXWARE.'invoices/'.$both => Http::response($invoice('RE15401', 46.19, '2026-01-01', '2026-06-30', 'paid')),
         LEXWARE.'invoices/'.LEXWARE_INVOICE_ID => Http::response($invoice('RE15402', 9.20, '2026-07-01', '2026-08-31')),
         LEXWARE.'payments/'.$both => Http::response(['openAmount' => '0.00', 'paymentItems' => [['postingDate' => '2026-11-27T00:00:00.000+01:00', 'amount' => 49.42]]]),
@@ -184,7 +187,9 @@ test('invoices in Lexware Office are found with the statements their service per
             ->where('found.contacts', [['id' => CONTACT_ID, 'name' => 'Zebralution GmbH']])
             // January to June bills Q1 and Q2 in full; July and August bill part of Q3.
             ->where('found.invoices.0.suggested', [['id' => $q1->id, 'amount' => '25.02'], ['id' => $q2->id, 'amount' => '21.17']])
-            ->where('found.invoices.1.suggested', [['id' => $q3->id, 'amount' => '9.20']])));
+            ->where('found.invoices.1.suggested', [['id' => $q3->id, 'amount' => '9.20']])
+            // The same half year, to Rightz Audio under the name Lexware gives it.
+            ->where('found.invoices.2.suggested', [['id' => $h1->id, 'amount' => '70.74']])));
 
     $this->post(route('invoices.link'), [
         'lexware_id' => $both,
