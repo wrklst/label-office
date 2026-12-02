@@ -23,6 +23,7 @@ class AirplayMarketsRequest extends LabelFormRequest
         return [
             'airplay_markets' => ['required', 'array', 'min:1', 'max:10'],
             'airplay_markets.*' => ['string', 'size:2', 'alpha:ascii'],
+            'airplay_site_ai' => ['sometimes', 'boolean'],
         ];
     }
 

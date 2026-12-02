@@ -60,7 +60,7 @@ A research looks a track up on Google through [DataForSEO](https://dataforseo.co
 Two things are needed:
 
 - A **DataForSEO login**: the **DataForSEO API login** and **DataForSEO API password** on the **Web search** card under **Settings → Connections**, then **Test and connect**. It is checked when you save and stored encrypted; see [Connections](42-connections.md). Without it the buttons **Research** and the web search for a play's links are not shown.
-- **Airplay research countries**, on the same card, then **Save countries**: two-letter country codes separated by spaces or commas, for example `DE GB US`. A label that never set them is searched in `DE`, `GB` and `US`. Every track is searched once per country.
+- **Airplay research countries**, on the same card, then **Save research settings**: two-letter country codes separated by spaces or commas, for example `DE GB US`. A label that never set them is searched in `DE`, `GB` and `US`. Every track is searched once per country.
 
 ### What one research does
 
@@ -71,9 +71,11 @@ For a track by "Example Artist" called "Opening", with the countries `DE GB`:
 3. [MixID](https://www.mixid.fm) is searched for the track. It lists DJ sets and radio shows with the tracks recognised in them, mostly electronic music, and Google only shows its pages when asked for that site. It is asked once, from the first of your countries.
 4. For each station the track is already known to have been played on, one more search names that station. At most two stations are searched this way. The same words in the same country are searched once.
 5. Plays at an unknown station in countries outside your list get a search in their country, again at most two.
-6. Results from shops, streaming services, lyric sites and social networks are dropped. So are overview pages, which list many tracks and no broadcast: a site's front page, a search, and the page of an artist, a label, a DJ, a genre or a tag. On MixID only a set and the page of the track itself count.
-7. A result is kept as a finding when it names the artist and the title, whatever the case and punctuation; of several credited artists one is enough. A result that names only one of the two is kept when its page names both.
-8. The first 15 pages of a run are opened and read. A finding after that is kept without the check and shows **Page not checked**; a result that needed its page to decide is left for the next research.
+6. A list of plays that was found before for any of your tracks, such as the list of a collecting society, is read for this track too, without a search.
+7. Overview pages are dropped, because they list many tracks and no broadcast: a site's front page, a search, and the page of an artist, a label, a DJ, a genre, a tag or a category. On MixID only a set and the page of the track itself count.
+8. A result is kept as a finding when it names the artist and the title as whole words, whatever the case and punctuation; of several credited artists one is enough. A result that names only one of the two is kept when its page names both together: on one line of a list, or on neighbouring lines of a web page.
+9. Only radio and mix sites give findings. What kind of site a result is on is looked up in the **site register**, see below; results on shops, streaming services, the website of the label or the artist and anything else are dropped.
+10. The first 15 pages of a run are opened and read, PDF documents too. What a page says about the track is saved with the finding at that moment, because the page may say something else a week later. A finding after the first 15 is kept without the check and shows **Page not checked**; a result that needed its page to decide is left for the next research.
 
 A run stops starting new searches after seven minutes, and a search that fails does not stop the others.
 
@@ -89,7 +91,41 @@ Results appear in the panel **Findings to review (N)**, which is only there whil
 | **Page could not be opened**            | The site did not answer or blocks automatic visits. MixID always does: open the link yourself.        |
 | **Page not checked**                    | The page was not opened: only the first 15 findings of a run are.                                     |
 
-Beside that, a badge says what the finding looks like: the station when one is recognised, **Looks like radio** when the text mentions radio, a playlist or similar, otherwise **Mention**. Where a station's page says which show it was, the show is quoted too.
+Under the address of the page stand the day it was found and what it said about the track then: the lines of the page that name it, or the text of the search result when the page could not be opened. A list of plays shows its rows for the track.
+
+Beside that, a badge says where the play was: the station when one is recognised, **Radio or mix site** when only the kind of site is known, or **Site not categorised** when nobody has said yet what the site is. Where a station's page says which show it was, the show is quoted too.
+
+### The site register
+
+The research only lists what it finds on radio and mix sites. What kind of site a domain is, is kept per label in the site register:
+
+| Kind                          | Findings on it |
+| ----------------------------- | -------------- |
+| **Radio**                     | Listed         |
+| **DJ sets and mixes**         | Listed         |
+| **Shop or streaming service** | Ignored        |
+| **Label or artist website**   | Ignored        |
+| **Something else**            | Ignored        |
+
+Who says what a site is, in this order:
+
+1. **You.** Every finding has the field **What kind of site is this?**. Choose a kind and it holds for the whole site from then on. Choose one that is ignored, and all waiting findings on that site go and none are listed from it again.
+2. **The software**, for what it knows: the stations and sources of the research (see [Extending](51-extending.md)), the large shops and streaming services, and a site whose address is the name of the label or the artist, which is their own.
+3. **The AI service**, when you turned that on: **Let the AI service say what kind of site a finding is on** on the **Web search** card under **Settings → Connections**, off until you tick it. For a site nobody has categorised yet, the AI service of the label is sent the site's address, the title and text of the search result and the names of the label and the artist, and its answer is entered in the register. It is asked once per site, and only for a result that would otherwise be listed.
+
+Without the AI service, or when it does not answer, the finding is listed as **Site not categorised** and you say what the site is.
+
+The panel **Sites (N)** below the list, **Show the sites**, has every entry with its kind and who said so, **The AI service** or **You**. Change a kind there to correct the AI service or to take a site back that you ignored.
+
+Once a day, before the automatic research, the findings that still wait are looked at again with the register and the rules as they are then, and those that would no longer be listed are removed.
+
+### Lists of plays
+
+Some societies publish lists of radio plays as one large document. The Irish IMRO, for example, publishes the plays it could not match to a work, a PDF of some 2,000 pages with a row per play: title, composer, performer, distribution and station. A browser opens such a file at page one, and the file is replaced with every distribution.
+
+The research therefore reads the whole document when it finds it, keeps the rows for your track with the finding and takes the station from them. Once such a list was found for one track, it is read for every other track at its next research.
+
+Reading PDF documents needs the program `pdftotext` on the server (package `poppler-utils`); without it they show **Page could not be opened**.
 
 For a finding you choose **Keep** (it becomes a play, or a link on the play it belongs to) or **Dismiss**. A dismissed page is not suggested again.
 

@@ -59,6 +59,7 @@ type Props = {
         login: string | null;
         from_environment: boolean;
         airplay_markets: string[];
+        airplay_site_ai: boolean;
     };
     ai: {
         connected: boolean;
@@ -233,9 +234,16 @@ function WebSearch({ search }: { search: Props['search'] }) {
                                 required
                             />
                         </Field>
+                        <CheckField
+                            withZero
+                            name="airplay_site_ai"
+                            label="Let the AI service say what kind of site a finding is on"
+                            hint="The research lists findings on radio and mix sites only. For a site nobody has categorised yet, the AI service connected below is sent the site's address, the title and text of the search result and the names of the label and the artist. Off, or without an AI service, such findings are listed as not categorised and you say what the site is. You can change every answer under Catalog → Airplay → Sites."
+                            defaultChecked={search.airplay_site_ai}
+                        />
                         <div>
                             <Button variant="outline" disabled={processing}>
-                                Save countries
+                                Save research settings
                             </Button>
                         </div>
                     </>
@@ -525,7 +533,7 @@ function ReceiptReading({ ai }: { ai: Props['ai'] }) {
         <ServiceCard
             title="Receipt reading"
             kind="Login"
-            description="An AI service reads vendor, date, amount and category off receipts you upload under Overheads. The receipts are sent to the service you choose and billed to your account there. Without a service, receipts are stored and booked by hand."
+            description="An AI service reads vendor, date, amount and category off receipts you upload under Overheads, and, when you turn that on under Web search, says what kind of site the airplay research found. The receipts are sent to the service you choose and billed to your account there. Without a service, receipts are stored and booked by hand."
             status={ai.connected ? CONNECTED : NOT_CONNECTED}
             facts={
                 ai.connected

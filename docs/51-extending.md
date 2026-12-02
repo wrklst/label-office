@@ -82,7 +82,9 @@ new SimpleStation('Example Radio', 'DE', ['exampleradio.de'], ['Example FM']),
 
 The arguments are the name, the country, the domains of its website and other spellings of the name as they appear on statements.
 
-A source that is not in one country, such as a database of DJ sets, needs a class of its own whose `region()` returns `null`; it is then searched from the label's first country. `MixId` is the example.
+A source that is not in one country, such as a database of DJ sets, has `null` as its country: `new SimpleStation('MixesDB', null, ['mixesdb.com'])`. A driver of its own returns `null` from `region()` and is then searched from the label's first country; `MixId` is the example.
+
+Every station and source listed here counts as a radio site in the label's site register; see [Airplay](23-airplay.md#the-site-register).
 
 ### A station whose pages are worth reading
 
@@ -107,7 +109,7 @@ class ExampleRadio extends StationDriver
     }
 
     // Read the show from a page of this station.
-    public function describe(string $pageTitle, string $pageText): array
+    public function describe(string $pageTitle, string $pageText, string $excerpt = ''): array
     {
         // "Playlist: Late Show | Example Radio"
         return str_starts_with($pageTitle, 'Playlist:')
@@ -125,8 +127,11 @@ Optional methods:
 | `searchesEveryTrack()` | Return `true` to search this station for every track in its country, not only for tracks known to have run there. Each one is a billed search per track. |
 | `queries()`            | The search words to use for this station. A search with `site:` is billed as five.                                                                       |
 | `coversTrack()`        | Return `false` for the paths of the station's overview pages and of pages about other tracks: results there are not kept as findings.                    |
+| `listsManyTracks()`    | Return `true` when the station publishes documents that list the plays of many tracks. One found for any track is then read for every other track.       |
 
-Then add `new ExampleRadio` to the registry. `Bbc`, `Bayern2` and `MixId` are the existing examples.
+`describe()` is also given the lines of the page that name the track as a third argument, `string $excerpt = ''`; `Imro` reads the station of a play from the row of a list that way.
+
+Then add `new ExampleRadio` to the registry. `Bbc`, `Bayern2`, `MixId` and `Imro` are the existing examples.
 
 ## Adding an AI service
 

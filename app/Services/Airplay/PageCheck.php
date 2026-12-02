@@ -4,6 +4,7 @@ namespace App\Services\Airplay;
 
 use App\Support\PublicAddress;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Psr\Http\Message\UriInterface;
 use RuntimeException;
@@ -28,53 +29,74 @@ class PageCheck
 
     private const int MAX_BYTES = 2_000_000;
 
+    /** The lists of plays that societies publish are PDFs of thousands of pages. */
+    private const int MAX_PDF_BYTES = 30_000_000;
+
+    private const int MAX_EXCERPT_LINES = 6;
+
     /**
+     * The document read last: a list that names many tracks is asked about one track after the other.
+     *
+     * @var array{url: string, page_title: string|null, lines: list<string>, rows: bool}|null
+     */
+    private ?array $document = null;
+
+    /**
+     * Open the page and look for the track. Artist and title have to
+     * stand together: on one line of a list, or on neighbouring lines of
+     * a web page. What is found there is kept as the excerpt, because
+     * the page may say something else tomorrow.
+     *
      * @return array{verification: string, page_title: string|null, text: string, excerpt: string|null}
      */
     public function check(string $url, ?string $artist, string $title): array
     {
-        $failed = ['verification' => self::UNREACHABLE, 'page_title' => null, 'text' => '', 'excerpt' => null];
+        $document = $this->read($url);
 
-        // The address comes from a search result: it must not lead into this server or its network.
-        if (! PublicAddress::is($url)) {
-            return $failed;
+        if ($document === null) {
+            return ['verification' => self::UNREACHABLE, 'page_title' => null, 'text' => '', 'excerpt' => null];
         }
 
-        try {
-            $response = Http::withUserAgent('Mozilla/5.0 (compatible; airplay-research)')
-                ->accept('text/html')->connectTimeout(5)->timeout(12)->withOptions([
-                    'stream' => true,
-                    'allow_redirects' => ['max' => 3, 'on_redirect' => function ($request, $response, UriInterface $target): void {
-                        if (! PublicAddress::is((string) $target)) {
-                            throw new RuntimeException('The page redirects to an address that is not public.');
-                        }
-                    }],
-                ])->get($url);
+        $lines = $document['lines'];
+        $reach = $document['rows'] ? 0 : 1;
+        $found = [];
+        $titleAt = null;
+        $artistAt = null;
 
-            if ($response->failed()) {
-                return $failed;
+        // Line by line, keeping nothing: a list of plays has tens of thousands of them.
+        foreach ($lines as $index => $line) {
+            $plain = self::plain($line);
+            $artistAt ??= self::hasArtist($plain, $artist) ? $index : null;
+
+            if (! self::hasTitle($plain, $title)) {
+                continue;
             }
 
-            // Read no more than is looked at, however much the page sends.
-            $html = $response->toPsrResponse()->getBody()->read(self::MAX_BYTES);
-        } catch (Throwable) {
-            return $failed;
+            $titleAt ??= $index;
+            $near = array_filter(range($index - $reach, $index + $reach), fn (int $at): bool => $at === $index || (isset($lines[$at]) && self::hasArtist(self::plain($lines[$at]), $artist)));
+
+            if ($artist === null || count($near) > 1 || self::hasArtist($plain, $artist)) {
+                $found += array_fill_keys($near, true);
+            }
+
+            if (count($found) >= self::MAX_EXCERPT_LINES) {
+                break;
+            }
         }
 
-        $pageTitle = preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $match) === 1 ? $this->clean($match[1]) : null;
-        $text = $this->clean((string) preg_replace('/<(script|style|noscript|title)\b.*?<\/\1>/is', ' ', $html));
-        ['artist' => $hasArtist, 'title' => $hasTitle] = self::names($text, $artist, $title);
-        $position = mb_stripos($text, $hasTitle ? $title : (string) $artist);
+        ksort($found);
+        $shown = $found !== [] ? array_keys($found) : array_filter([$titleAt ?? $artistAt], is_int(...));
 
         return [
             'verification' => match (true) {
-                $hasTitle && ($hasArtist || $artist === null) => self::CONFIRMED,
-                $hasTitle || $hasArtist => self::PARTIAL,
+                $found !== [] => self::CONFIRMED,
+                $titleAt !== null || $artistAt !== null => self::PARTIAL,
                 default => self::ABSENT,
             },
-            'page_title' => $pageTitle === null ? null : mb_substr($pageTitle, 0, 500),
-            'text' => $text,
-            'excerpt' => ($hasTitle || $hasArtist) && $position !== false ? trim(mb_substr($text, max(0, $position - 160), 400)) : null,
+            'page_title' => $document['page_title'],
+            // A list of plays is its rows; what it says about the track is the excerpt.
+            'text' => $document['rows'] ? '' : implode("\n", $lines),
+            'excerpt' => $shown === [] ? null : mb_substr(implode("\n", array_map(fn (int $at): string => mb_substr($lines[$at], 0, 400), $shown)), 0, 2000),
         ];
     }
 
@@ -87,19 +109,148 @@ class PageCheck
      */
     public static function names(string $text, ?string $artist, string $title): array
     {
-        $plain = fn (string $words): string => trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', Str::lower($words)));
-        $text = $plain($text);
-        // No word boundaries: search results run the entries of a tracklist together, "Example ArtistNext Title".
-        $has = fn (string $name): bool => $plain($name) !== '' && str_contains($text, $plain($name));
+        $text = self::plain($text);
 
-        return [
-            'artist' => $artist !== null && array_any([$artist, ...(preg_split('/\s+(?:&|feat\.)\s+/u', $artist) ?: [])], $has),
-            'title' => $has($title),
+        return ['artist' => self::hasArtist($text, $artist), 'title' => self::hasTitle($text, $title)];
+    }
+
+    /**
+     * Lower case, without punctuation and between spaces, so that a name
+     * is found as whole words. Search results and lists run their entries
+     * together ("Example ArtistNext Title"): a capital after a small
+     * letter starts a new word.
+     */
+    private static function plain(string $words): string
+    {
+        return ' '.trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', Str::lower((string) preg_replace('/(?<=\p{Ll})(?=\p{Lu})/u', ' ', $words)))).' ';
+    }
+
+    private static function hasTitle(string $plainText, string $title): bool
+    {
+        $title = self::plain($title);
+
+        return trim($title) !== '' && str_contains($plainText, $title);
+    }
+
+    /**
+     * The end of the name is not looked at: a label written in small
+     * letters follows the artist without a gap, "Example Artistexample label".
+     */
+    private static function hasArtist(string $plainText, ?string $artist): bool
+    {
+        return array_any(self::artists($artist), fn (string $name): bool => trim($name = rtrim(self::plain($name))) !== '' && str_contains($plainText, $name));
+    }
+
+    /**
+     * The credit as a whole and each artist in it, "Main Artist & Second Artist feat. Guest".
+     *
+     * @return list<string>
+     */
+    public static function artists(?string $artist): array
+    {
+        return $artist === null ? [] : [$artist, ...(preg_split('/\s+(?:&|feat\.)\s+/u', $artist) ?: [])];
+    }
+
+    /**
+     * Fetch a page or a PDF and turn it into lines of text.
+     *
+     * @return array{url: string, page_title: string|null, lines: list<string>, rows: bool}|null Null when it cannot be opened or read.
+     */
+    private function read(string $url): ?array
+    {
+        if ($this->document !== null && $this->document['url'] === $url) {
+            return $this->document;
+        }
+
+        // The address comes from a search result: it must not lead into this server or its network.
+        if (! PublicAddress::is($url)) {
+            return null;
+        }
+
+        try {
+            $response = Http::withUserAgent('Mozilla/5.0 (compatible; airplay-research)')
+                ->accept('text/html, application/pdf')->connectTimeout(5)->timeout(12)->withOptions([
+                    'stream' => true,
+                    'allow_redirects' => ['max' => 3, 'on_redirect' => function ($request, $response, UriInterface $target): void {
+                        if (! PublicAddress::is((string) $target)) {
+                            throw new RuntimeException('The page redirects to an address that is not public.');
+                        }
+                    }],
+                ])->get($url);
+
+            if ($response->failed()) {
+                return null;
+            }
+
+            // One read returns one piece of a page that is still arriving. Read on, but no more than is looked at.
+            $stream = $response->toPsrResponse()->getBody();
+            $body = '';
+            $limit = self::MAX_BYTES;
+
+            while (! $stream->eof() && strlen($body) < $limit) {
+                $body .= $stream->read(65_536);
+                $limit = str_starts_with($body, '%PDF-') ? self::MAX_PDF_BYTES : self::MAX_BYTES;
+            }
+
+            $isPdf = str_starts_with($body, '%PDF-');
+            $text = $isPdf ? $this->pdfText($body, strlen($body) >= $limit) : null;
+        } catch (Throwable) {
+            return null;
+        }
+
+        if ($isPdf && $text === null) {
+            return null;
+        }
+
+        $html = $isPdf ? '' : mb_scrub($body);
+        $pageTitle = preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $match) === 1 ? mb_substr(implode(' ', $this->lines($match[1], html: true)), 0, 500) : null;
+
+        return $this->document = [
+            'url' => $url,
+            'page_title' => $pageTitle === '' ? null : $pageTitle,
+            'lines' => $this->lines($text ?? (string) preg_replace('/<(script|style|noscript|title)\b.*?<\/\1>/is', ' ', $html), html: ! $isPdf),
+            'rows' => $isPdf,
         ];
     }
 
-    private function clean(string $html): string
+    /**
+     * The text of a PDF with its rows kept as lines, or null when it is
+     * cut off or cannot be read. Needs pdftotext (poppler-utils) on the server.
+     */
+    private function pdfText(string $pdf, bool $cutOff): ?string
     {
-        return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) preg_replace('/<[^>]+>/', ' $0', $html)), ENT_QUOTES | ENT_HTML5)));
+        $path = $cutOff ? false : tempnam(sys_get_temp_dir(), 'airplay');
+
+        if ($path === false) {
+            return null;
+        }
+
+        try {
+            file_put_contents($path, $pdf);
+            $result = Process::timeout(90)->run(['pdftotext', '-layout', $path, '-']);
+
+            return $result->successful() ? mb_scrub($result->output()) : null;
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    /**
+     * Text as lines without empty ones. In a web page a paragraph, a
+     * list entry or a table row is a line.
+     *
+     * @return list<string>
+     */
+    private function lines(string $text, bool $html = false): array
+    {
+        if ($html) {
+            $text = (string) preg_replace('/<\/?(?:br|p|div|li|tr|h[1-6]|ul|ol|table|section|article|header|footer|blockquote|pre|dt|dd|hr)\b[^>]*>/i', "\n", $text);
+            $text = html_entity_decode(strip_tags((string) preg_replace('/<[^>]+>/', ' $0', $text)), ENT_QUOTES | ENT_HTML5);
+        }
+
+        return array_values(array_filter(array_map(
+            fn (string $line): string => trim((string) preg_replace('/\s+/u', ' ', $line)),
+            preg_split('/\R/u', $text) ?: [],
+        ), fn (string $line): bool => $line !== ''));
     }
 }

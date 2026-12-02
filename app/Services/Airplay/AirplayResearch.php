@@ -2,6 +2,7 @@
 
 namespace App\Services\Airplay;
 
+use App\Enums\AirplaySiteCategory;
 use App\Models\Airplay;
 use App\Models\AirplayFinding;
 use App\Models\AirplaySearch;
@@ -17,9 +18,10 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Looks a track up on the web and keeps the pages that may show where
- * it was played. Nothing becomes an airplay by itself: findings wait for
- * someone to keep or dismiss them.
+ * Looks a track up on the web and keeps the pages that show where it
+ * was played: on radio and mix sites, as the label's site register says.
+ * Nothing becomes an airplay by itself: findings wait for someone to
+ * keep or dismiss them.
  */
 class AirplayResearch
 {
@@ -36,37 +38,29 @@ class AirplayResearch
     private const int GENERAL_DEPTH = 30;
 
     /**
-     * Shops, streaming services and lyric sites list a track without anyone having played it.
-     *
-     * @var list<string>
+     * A site's front page, a search, and the page of an artist, a label,
+     * a DJ, a genre, a tag or a category list many tracks and no broadcast.
+     * ponytail: read from the address, not from the page; a site that files its playlists under /artist/ loses them.
      */
-    private const array IGNORED_DOMAINS = [
-        'spotify.com', 'apple.com', 'youtube.com', 'youtu.be', 'deezer.com', 'tidal.com', 'amazon.com', 'amazon.de', 'bandcamp.com',
-        'beatport.com', 'traxsource.com', 'junodownload.com', 'juno.co.uk', 'soundcloud.com', 'shazam.com', 'genius.com', 'zvuk.com',
-        'music.yandex.ru', 'boomplay.com', 'qobuz.com', 'napster.com', 'pandora.com', 'audiomack.com', 'anghami.com', 'jiosaavn.com',
-        'discogs.com', 'musicbrainz.org', 'last.fm', 'tiktok.com', 'instagram.com', 'facebook.com', 'x.com', 'viberate.com', 'freefy.app',
-        'rateyourmusic.com',
-    ];
+    private const string OVERVIEW_PATH = '#^/?$|/(?:artists?|labels?|djs?|genres?|tags?|categor(?:y|ies)|search)(?:/[^/]+)?/?$|/Category:[^/]*$#i';
 
-    /**
-     * A site's front page, a search, and the page of an artist, a label, a DJ, a genre or a tag list many tracks and no broadcast.
-     */
-    // ponytail: read from the address, not from the page; a site that files its playlists under /artist/ loses them.
-    private const string OVERVIEW_PATH = '#^/?$|/(?:artists?|labels?|djs?|genres?|tags?|categor(?:y|ies)|search)(?:/[^/]+)?/?$#i';
+    /** A list of plays is read for every track; the newest of them are. */
+    private const int MAX_KNOWN_LISTS = 3;
 
     /** Opening a page takes seconds; the first findings of a run are checked, the rest are left unchecked. */
     private const int MAX_PAGE_CHECKS = 15;
 
-    // ponytail: a word list, not a classifier; findings are reviewed by a person anyway.
-    private const string RADIO_WORDS = '/\b(radio|playlists?|tracklists?|airplay|sendung|gespielt|fm|broadcast|charts?|bbc|nts|kexp|kcrw|npr|rinse)\b/iu';
-
     /** Pages opened so far in this run. */
     private int $pagesChecked = 0;
+
+    /** The label this run works for. */
+    private Label $label;
 
     public function __construct(
         private readonly WebSearch $search,
         private readonly StationRegistry $drivers,
         private readonly PageCheck $pages,
+        private readonly SiteRegister $sites,
     ) {}
 
     /**
@@ -109,9 +103,9 @@ class AirplayResearch
     {
         $track->loadMissing(['artist:id,name', 'artists:id,name', 'release.artist:id,name', 'release.artists:id,name']);
 
-        $artist = ArtistCredits::display($track) ?? ($track->release ? ArtistCredits::display($track->release) : null);
+        $artist = $this->artistOf($track);
         $subject = collect([$artist, $track->name])->filter()->map(fn (string $part): string => "\"{$part}\"")->implode(' ');
-        $label = Label::query()->findOrFail($track->label_id);
+        $label = $this->label = Label::query()->findOrFail($track->label_id);
         $this->search->for($label);
         $markets = $label->airplayMarkets();
 
@@ -136,7 +130,13 @@ class AirplayResearch
             // A play at a station that is searched for every track asks the same again; the search tied to the play is the one run.
             ->reverse()->unique(fn (array $search): string => "{$search['query']}|{$search['region']}")->reverse()->values();
 
-        $found = $this->run($searches, $track->label_id, $track->id, $stations, [$artist, $track->name], $progress);
+        // A list of plays names many tracks: one that was found for any track of the label is read for this one too.
+        $found = $this->knownLists($track->label_id)->sum(fn (AirplayFinding $list): int => (int) $this->store(
+            $track->label_id, $track->id, ['title' => $list->title, 'url' => $list->url, 'description' => null, 'domain' => $list->domain],
+            __('The list itself, found for another track'), null, $stations, [$artist, $track->name], isList: true,
+        ));
+
+        $found += $this->run($searches, $track->label_id, $track->id, $stations, [$artist, $track->name], $progress);
 
         // ponytail: researched once any search worked; a country that failed is tried again with the next research.
         $track->forceFill(['researched_at' => now()])->save();
@@ -157,7 +157,7 @@ class AirplayResearch
     {
         $station = $airplay->station;
         $driver = $this->drivers->forName($station);
-        $label = Label::query()->findOrFail($airplay->label_id);
+        $label = $this->label = Label::query()->findOrFail($airplay->label_id);
         $this->search->for($label);
         $region = $airplay->region ?? $driver?->region() ?? $label->airplayMarkets()[0];
         $artist = $airplay->artist_name === null ? null : "\"{$airplay->artist_name}\"";
@@ -233,52 +233,136 @@ class AirplayResearch
     }
 
     /**
-     * Keep a result as a finding when it is a page about a broadcast and
-     * names artist and title: in the search result, or on the page when
-     * the result names only one of them.
+     * Look at the findings that still wait for review with today's rules
+     * and today's site register, and remove those that would no longer
+     * be listed: the register learns, and the rules get stricter.
+     *
+     * @return int How many were removed.
+     */
+    public function prune(Label $label): int
+    {
+        $this->label = $label;
+        $removed = 0;
+
+        $waiting = AirplayFinding::query()->withoutGlobalScope('label')->where(['label_id' => $label->id, 'status' => AirplayFinding::NEW])
+            ->with(['track.artist:id,name', 'track.artists:id,name', 'track.release.artist:id,name', 'track.release.artists:id,name', 'airplay:id,artist_name,track_name'])
+            ->get();
+
+        foreach ($waiting as $finding) {
+            [$artist, $title] = match (true) {
+                $finding->track !== null => [$this->artistOf($finding->track), $finding->track->name],
+                $finding->airplay !== null => [$finding->airplay->artist_name, $finding->airplay->track_name],
+                default => [null, null],
+            };
+
+            if ($title === null) {
+                continue;
+            }
+
+            $result = ['title' => $finding->title, 'url' => $finding->url, 'description' => $finding->description, 'domain' => $finding->domain];
+            $confirmed = $finding->verification === PageCheck::CONFIRMED;
+            $named = $this->namesTrack($result, Str::lower((string) $finding->domain), $artist, $title, $confirmed);
+            $category = $named === null || (! $named && ! $confirmed) ? AirplaySiteCategory::Other : $this->sites->category($label, $finding->domain, $result, $artist);
+
+            if ($category?->isListed() === false) {
+                $finding->delete();
+                $removed++;
+            } elseif ($finding->is_radio !== ($category !== null)) {
+                $finding->update(['is_radio' => $category !== null]);
+            }
+        }
+
+        return $removed;
+    }
+
+    /**
+     * The newest lists of plays found for any track of the label, on
+     * the sites whose driver says they list many tracks.
+     *
+     * @return Collection<int, AirplayFinding>
+     */
+    private function knownLists(int $labelId): Collection
+    {
+        $domains = collect($this->drivers->all())->filter(fn (StationDriver $driver): bool => $driver->listsManyTracks())->flatMap(fn (StationDriver $driver): array => $driver->domains());
+
+        if ($domains->isEmpty()) {
+            return new Collection;
+        }
+
+        return AirplayFinding::query()->withoutGlobalScope('label')->where('label_id', $labelId)
+            ->where(fn (Builder $query) => $domains->each(fn (string $domain) => $query->orWhere('domain', $domain)->orWhere('domain', 'like', "%.{$domain}")))
+            ->latest('id')->get(['id', 'url', 'title', 'domain'])->unique('url')->take(self::MAX_KNOWN_LISTS)->values()->toBase();
+    }
+
+    private function artistOf(Track $track): ?string
+    {
+        return ArtistCredits::display($track) ?? ($track->release ? ArtistCredits::display($track->release) : null);
+    }
+
+    /**
+     * Whether a search result can be a finding, as far as the result
+     * itself tells: null when it cannot, otherwise whether it already
+     * names artist and title.
+     *
+     * @param  array{title: string, url: string, description: string|null, domain: string|null}  $result
+     * @param  bool  $isList  A list of plays is read whatever the result says.
+     */
+    private function namesTrack(array $result, string $domain, ?string $artist, string $title, bool $isList = false): ?bool
+    {
+        $path = (string) parse_url($result['url'], PHP_URL_PATH);
+
+        if (preg_match(self::OVERVIEW_PATH, $path) === 1 || $this->drivers->forDomain($domain)?->coversTrack($path, $title) === false) {
+            return null;
+        }
+
+        $named = PageCheck::names("{$result['title']} {$result['description']} {$domain}", $artist, $title);
+
+        // Google also returns pages that only share a word with the title; they say nothing about this track.
+        if (! $isList && ! $named['artist'] && ! $named['title']) {
+            return null;
+        }
+
+        return $named['title'] && ($named['artist'] || $artist === null);
+    }
+
+    /**
+     * Keep a result as a finding when it is a page about a broadcast on
+     * a radio or mix site and names artist and title: in the search
+     * result, or on the page when the result names only one of them.
+     * What the page says about the play is read now and kept, because
+     * the page may say something else tomorrow.
      *
      * @param  array{title: string, url: string, description: string|null, domain: string|null}  $result
      * @param  Collection<int, string>  $stations  Stations the label already knows.
      * @param  list<string|null>  $names  Artist and title.
+     * @param  bool  $isList  A list of plays is read whatever the result says.
      */
-    private function store(int $labelId, ?int $trackId, array $result, string $query, ?Airplay $airplay, Collection $stations, array $names): bool
+    private function store(int $labelId, ?int $trackId, array $result, string $query, ?Airplay $airplay, Collection $stations, array $names, bool $isList = false): bool
     {
         $domain = Str::lower((string) ($result['domain'] ?? parse_url($result['url'], PHP_URL_HOST)));
-
-        if (array_any(self::IGNORED_DOMAINS, fn (string $ignored): bool => $domain === $ignored || str_ends_with($domain, ".{$ignored}"))) {
-            return false;
-        }
-
         [$artist, $title] = [$names[0] ?? null, (string) ($names[1] ?? '')];
-        $driver = $this->drivers->forDomain($domain);
-        $path = (string) parse_url($result['url'], PHP_URL_PATH);
-
-        if (preg_match(self::OVERVIEW_PATH, $path) === 1 || $driver?->coversTrack($path, $title) === false) {
-            return false;
-        }
-
-        $text = Str::lower("{$result['title']} {$result['description']} {$domain}");
-        $named = PageCheck::names($text, $artist, $title);
-
-        // Google also returns pages that only share a word with the title; they say nothing about this track.
-        if (! $named['artist'] && ! $named['title']) {
-            return false;
-        }
-
-        $namedInResult = $named['title'] && ($named['artist'] || $artist === null);
+        $namedInResult = $this->namesTrack($result, $domain, $artist, $title, $isList);
         $key = ['label_id' => $labelId, 'track_id' => $trackId, 'url_hash' => sha1($result['url'])];
 
-        if (AirplayFinding::query()->withoutGlobalScope('label')->where($key)->exists()) {
+        if ($namedInResult === null || AirplayFinding::query()->withoutGlobalScope('label')->where($key)->exists()) {
             return false;
         }
 
+        $category = $this->sites->category($this->label, $domain, $result, $artist, ask: false);
+
+        if ($category?->isListed() === false) {
+            return false;
+        }
+
+        $driver = $this->drivers->forDomain($domain);
         $page = null;
         $described = [];
 
         if ($this->pagesChecked < self::MAX_PAGE_CHECKS) {
             $this->pagesChecked++;
             $page = $this->pages->check($result['url'], $artist, $title);
-            $described = $driver?->describe((string) $page['page_title'], $page['text']) ?? [];
+            // Only lines that name the track say where it was played.
+            $described = $driver?->describe((string) $page['page_title'], $page['text'], $page['verification'] === PageCheck::CONFIRMED ? (string) $page['excerpt'] : '') ?? [];
         }
 
         // A result that names only the artist or only the title counts when its page names both.
@@ -286,14 +370,23 @@ class AirplayResearch
             return false;
         }
 
+        // Only a result that would be listed is worth asking the AI service about its site.
+        $category ??= $this->sites->category($this->label, $domain, $result, $artist);
+
+        if ($category?->isListed() === false) {
+            return false;
+        }
+
+        $text = Str::lower("{$result['title']} {$result['description']} {$domain}");
         $station = $described['station'] ?? $airplay->station ?? $driver?->name()
             ?? $stations->first(fn (string $station): bool => str_contains($text, Str::lower($station)));
 
         AirplayFinding::query()->withoutGlobalScope('label')->create([
             ...$key,
             'airplay_id' => $airplay?->id,
-            'is_radio' => $station !== null || preg_match(self::RADIO_WORDS, $text) === 1,
-            'station' => $station,
+            // False while nobody has said what kind of site this is.
+            'is_radio' => $category !== null,
+            'station' => $station === null ? null : mb_substr($station, 0, 255),
             'url' => mb_substr($result['url'], 0, 2000),
             'title' => mb_substr($result['title'], 0, 500),
             'description' => $result['description'],

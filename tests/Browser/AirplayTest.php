@@ -1,8 +1,10 @@
 <?php
 
 use App\Enums\AirplayOrigin;
+use App\Enums\AirplaySiteCategory;
 use App\Models\Airplay;
 use App\Models\AirplayFinding;
+use App\Models\AirplaySite;
 use App\Models\Artist;
 use App\Models\DataImport;
 use App\Models\Label;
@@ -40,7 +42,7 @@ test('a finding is kept as a new airplay and leaves the list of findings', funct
 
     visit('/airplays')
         ->assertSee('Findings to review (1)')
-        ->assertSee('Looks like radio')
+        ->assertSee('Radio or mix site')
         ->press('Keep')
         ->assertDontSee('Findings to review')
         ->assertSee('radio.example.com')
@@ -49,6 +51,32 @@ test('a finding is kept as a new airplay and leaves the list of findings', funct
         ->assertNoJavaScriptErrors();
 
     expect(Airplay::query()->withoutGlobalScope('label')->sole()->origin)->toBe(AirplayOrigin::Search);
+});
+
+test('saying that a finding is on a shop removes it and enters the site in the register', function () {
+    $label = Label::factory()->create();
+    $track = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track']);
+    AirplayFinding::factory()->create([
+        'label_id' => $label->id, 'track_id' => $track->id, 'title' => 'Example Track to buy', 'domain' => 'www.shop.example.net', 'is_radio' => false,
+        'excerpt' => "First line the page said\nSecond line the page said",
+    ]);
+    AirplayFinding::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'title' => 'Playlist of the morning show', 'domain' => 'radio.example.com', 'is_radio' => false]);
+    $this->actingAs(labelAdmin($label));
+
+    visit('/airplays')
+        ->assertSee('Findings to review (2)')
+        ->assertSee('Site not categorised')
+        ->assertSee('Second line the page said')
+        ->select('[aria-label="What kind of site shop.example.net is"]', 'shop')
+        ->assertSee('Findings to review (1)')
+        ->assertDontSee('Example Track to buy')
+        ->assertSee('Sites (1)')
+        ->click('Show the sites')
+        ->assertSeeIn('[data-slot="table"]:has-text("Said by")', 'shop.example.net')
+        ->assertSeeIn('[data-slot="table"]:has-text("Said by")', 'You')
+        ->assertNoJavaScriptErrors();
+
+    expect(AirplaySite::query()->withoutGlobalScope('label')->sole()->only(['domain', 'category']))->toBe(['domain' => 'shop.example.net', 'category' => AirplaySiteCategory::Shop]);
 });
 
 test('a link is added to an airplay in its links dialog', function () {

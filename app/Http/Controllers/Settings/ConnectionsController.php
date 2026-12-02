@@ -64,6 +64,7 @@ class ConnectionsController extends Controller
             // A stored connection is shown as what it is, with secrets cut down to a hint.
             'search' => [
                 'airplay_markets' => $label->airplayMarkets(),
+                'airplay_site_ai' => $label->airplay_site_ai,
                 'connected' => filled($label->dataforseo_login),
                 'login' => filled($label->dataforseo_login) ? Str::mask((string) $label->dataforseo_login, '•', 3, max(0, mb_strlen((string) $label->dataforseo_login) - 6)) : null,
                 'from_environment' => blank($label->dataforseo_login) && filled(config('services.dataforseo.login')),
@@ -145,13 +146,14 @@ class ConnectionsController extends Controller
     }
 
     /**
-     * The countries the airplay research searches in; the web search card holds them.
+     * The countries the airplay research searches in, and whether the AI
+     * service is asked what kind of site it found; the web search card holds them.
      */
     public function markets(AirplayMarketsRequest $request, CurrentLabel $currentLabel): RedirectResponse
     {
-        $this->label($currentLabel)->update(['airplay_markets' => $request->validated('airplay_markets')]);
+        $this->label($currentLabel)->update($request->safe()->only(['airplay_markets', 'airplay_site_ai']));
 
-        return $this->saved(__('Airplay research countries saved.'));
+        return $this->saved(__('Airplay research settings saved.'));
     }
 
     /**

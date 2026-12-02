@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AirplayOrigin;
+use App\Enums\AirplaySiteCategory;
 use App\Jobs\ResearchAirplayEntry;
 use App\Jobs\ResearchTrackAirplay;
 use App\Models\Airplay;
@@ -11,9 +12,11 @@ use App\Models\Release;
 use App\Models\Track;
 use App\Services\Airplay\AirplayResearch;
 use App\Services\Airplay\ResearchState;
+use App\Services\Airplay\SiteRegister;
 use App\Services\Airplay\Stations\StationRegistry;
 use App\Services\Airplay\WebSearch;
 use App\Services\Releases\ArtistCredits;
+use App\Support\CurrentLabel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -95,7 +98,7 @@ class AirplayResearchController extends Controller
                     'artist_name' => ArtistCredits::display($track),
                     'isrc' => $track->isrc,
                     'station' => $finding->station ?? $finding->domain,
-                    'region' => $stations->forName($finding->station)?->region(),
+                    'region' => $stations->forName($finding->station)?->region() ?? $stations->forDomain((string) $finding->domain)?->region(),
                 ]);
             }
 
@@ -115,6 +118,23 @@ class AirplayResearchController extends Controller
     public function dismiss(AirplayFinding $finding): RedirectResponse
     {
         $finding->update(['status' => AirplayFinding::DISMISSED]);
+
+        return back();
+    }
+
+    /**
+     * Enter in the site register what kind of site a domain is, whatever
+     * the AI service said before. Findings waiting on a site that is not
+     * a radio or mix site go, and none are listed from it again.
+     */
+    public function site(Request $request, SiteRegister $sites, CurrentLabel $currentLabel): RedirectResponse
+    {
+        $entry = $request->validate([
+            'domain' => ['required', 'string', 'max:255', 'regex:/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i'],
+            'category' => ['required', Rule::enum(AirplaySiteCategory::class)],
+        ]);
+
+        $sites->decide($currentLabel->get() ?? abort(404), $entry['domain'], AirplaySiteCategory::from($entry['category']));
 
         return back();
     }

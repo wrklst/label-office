@@ -32,6 +32,13 @@ class ResearchAirplay extends Command
         }
 
         foreach ($labels as $label) {
+            // The site register learns and the rules change: what waits for review is looked at again first.
+            $removed = $research->prune($label);
+
+            if ($removed > 0) {
+                $this->info("{$label->name}: ".trans_choice(':count waiting finding is no radio or mix page and was removed.|:count waiting findings are no radio or mix pages and were removed.', $removed));
+            }
+
             if (! $search->for($label)->isConfigured()) {
                 $this->warn("{$label->name}: ".WebSearch::NOT_SET_UP);
 

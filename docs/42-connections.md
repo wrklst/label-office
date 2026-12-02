@@ -63,7 +63,7 @@ Searches Google through [DataForSEO](https://dataforseo.com) for two things: the
 
 The login is checked with DataForSEO; one it refuses is not stored.
 
-While the server's environment file provides the login, the card says so, with **Set on the server**, and **Connect a different login** opens the form for the label's own. The same card holds the **Airplay research countries**: one to ten two-letter country codes separated by spaces or commas, for example `DE GB US`. Every track is searched once per country, and each search is billed. **Save countries** stores them, and only them. What the research does and costs is described in [Airplay](23-airplay.md).
+While the server's environment file provides the login, the card says so, with **Set on the server**, and **Connect a different login** opens the form for the label's own. The same card holds the **Airplay research countries**: one to ten two-letter country codes separated by spaces or commas, for example `DE GB US`. Every track is searched once per country, and each search is billed. Below them, **Let the AI service say what kind of site a finding is on** lets the research ask the AI service of the label about a site nobody has categorised yet; it is off until you tick it, and what is sent and how to correct an answer is described under [Airplay](23-airplay.md#the-site-register). **Save research settings** stores both, and only them. What the research does and costs is described in [Airplay](23-airplay.md).
 
 ## Lexware Office
 
@@ -76,7 +76,7 @@ The key is checked by reading the account it belongs to; one Lexware refuses is 
 
 ## Receipt reading
 
-An AI service can read vendor, date, amount and category off the receipts you upload under **Label → Overheads**. Without a service, receipts are stored and booked by hand.
+An AI service can read vendor, date, amount and category off the receipts you upload under **Label → Overheads**. Without a service, receipts are stored and booked by hand. The same service says what kind of site the airplay research found, when you turn that on under **Web search**; see [Airplay](23-airplay.md#the-site-register).
 
 With a service connected, reading is a choice, never automatic. Each upload on **Label → Overheads** offers **Enter by hand** and **Read with AI**; **Enter by hand** is the default and the last choice is remembered in the browser. A receipt that was uploaded can be read afterwards with **Read with AI** on its row, or again with **Read again**. A receipt that is not read is not sent anywhere. What the AI reads is a proposal: it fills the fields of **Book as cost**, and you check and correct them. See [Profitability and overheads](33-profitability-and-label-costs.md).
 

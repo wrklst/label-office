@@ -1,11 +1,14 @@
 <?php
 
+use App\Ai\Agents\SiteCategoriser;
 use App\Enums\AirplayOrigin;
+use App\Enums\AirplaySiteCategory;
 use App\Jobs\ResearchAirplayEntry;
 use App\Jobs\ResearchTrackAirplay;
 use App\Models\Airplay;
 use App\Models\AirplayFinding;
 use App\Models\AirplaySearch;
+use App\Models\AirplaySite;
 use App\Models\Artist;
 use App\Models\Label;
 use App\Models\Release;
@@ -13,8 +16,11 @@ use App\Models\Track;
 use App\Services\Airplay\AirplayResearch;
 use App\Services\Airplay\PageCheck;
 use App\Support\PublicAddress;
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -49,9 +55,12 @@ function researchTrack(Label $label, array $attributes = []): Track
     ]);
 }
 
-test('a research keeps pages that name artist and track, and leaves out overview pages, shops and streaming services', function () {
-    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+test('a research keeps pages that name artist and track, and leaves out overview pages, shops, the label\'s own website and sites the register ignores', function () {
+    $label = Label::factory()->create(['airplay_markets' => ['DE'], 'name' => 'Example Records']);
     $track = researchTrack($label);
+    AirplaySite::factory()->create(['label_id' => $label->id, 'domain' => 'radio.example.com', 'category' => AirplaySiteCategory::Radio]);
+    AirplaySite::factory()->create(['label_id' => $label->id, 'domain' => 'press.example.net', 'category' => AirplaySiteCategory::Other]);
+    SiteCategoriser::fake();
     fakeSearchResults([
         ['url' => 'https://radio.example.com/playlist', 'title' => 'Playlist of the morning show', 'description' => 'Example Artist with Example Track', 'domain' => 'radio.example.com'],
         ['url' => 'https://blog.example.org/review', 'title' => 'A review of Example Track by Example Artist', 'domain' => 'blog.example.org'],
@@ -61,6 +70,9 @@ test('a research keeps pages that name artist and track, and leaves out overview
         ['url' => 'https://radio.example.com/search?q=example', 'domain' => 'radio.example.com'],
         ['url' => 'https://example-artist.example.org/', 'domain' => 'example-artist.example.org'],
         ['url' => 'https://open.spotify.com/track/1', 'domain' => 'open.spotify.com'],
+        ['url' => 'https://www.press.example.net/playlist-of-the-week', 'domain' => 'www.press.example.net'],
+        ['url' => 'https://www.example-records.com/releases/example-release', 'domain' => 'www.example-records.com'],
+        ['url' => 'https://exampleartist.example.org/music', 'domain' => 'exampleartist.example.org'],
     ]);
 
     $found = app(AirplayResearch::class)->research($track);
@@ -71,6 +83,7 @@ test('a research keeps pages that name artist and track, and leaves out overview
             ['label_id' => $label->id, 'track_id' => $track->id, 'status' => 'new', 'is_radio' => false, 'url' => 'https://blog.example.org/review', 'query' => '"Example Artist" "Example Track" radio playlist'],
         ])
         ->and($track->refresh()->researched_at)->not->toBeNull();
+    SiteCategoriser::assertNeverPrompted();
 });
 
 test('a research also searches for each station a statement named and ties the findings to that play', function () {
@@ -87,7 +100,7 @@ test('a research also searches for each station a statement named and ties the f
     app(AirplayResearch::class)->research($track);
 
     expect(AirplayFinding::query()->sole()->only(['airplay_id', 'station', 'is_radio', 'query']))->toBe([
-        'airplay_id' => $airplay->id, 'station' => 'Example Radio', 'is_radio' => true, 'query' => '"Example Artist" "Example Track" Example Radio',
+        'airplay_id' => $airplay->id, 'station' => 'Example Radio', 'is_radio' => false, 'query' => '"Example Artist" "Example Track" Example Radio',
     ]);
     Http::assertSentCount(3);
     Http::assertSent(fn (Request $request): bool => $request[0]['keyword'] === '"Example Artist" "Example Track" radio playlist' && $request[0]['depth'] === 30);
@@ -228,7 +241,7 @@ test('a found page is opened: it confirms the track and the station driver reads
         [
             'station' => 'Bayern 2', 'verification' => 'confirmed', 'show' => 'Example Show (Example Host)',
             'page_title' => 'Playlist: Example Host | Playlisten | Example Show | Bayern 2 | Radio',
-            'excerpt' => 'Other Artist Other Song. Example Artist Example Track Album: Example Album.',
+            'excerpt' => 'Example Artist Example Track Album: Example Album.',
         ],
         [
             'station' => 'BBC Radio 6 Music', 'verification' => 'partial', 'show' => 'Example Programme, Example Episode',
@@ -274,6 +287,7 @@ test('a result names the track whatever its punctuation, with one of its artists
     'entries run together' => ['Other ArtistOther LabelOther Track. Example ArtistExample LabelExample Track (Example Remix)Open in', 1],
     'another artist' => ['Other Artist: Example Track (Example Remix)', 0],
     'another version' => ['Example Artist: Example Track (Other Remix)', 0],
+    'inside another word' => ['Example Artist: Counterexample Track (Example Remix)', 0],
 ]);
 
 test('on MixID a set and the page of the track itself are findings, not its pages of artists, DJs, labels, festivals and other tracks', function () {
@@ -313,6 +327,163 @@ test('a play at a station that is searched for every track is searched once, tie
         ['query' => '"Example Artist" "Example Track" radio playlist', 'airplay_id' => null],
         ['query' => 'site:mixid.fm "Example Artist" "Example Track"', 'airplay_id' => $airplay->id],
     ]);
+});
+
+/**
+ * Answer every search with one page on a site nobody has categorised.
+ */
+function fakeUnknownSite(): void
+{
+    fakeSearchResults([['url' => 'https://unknown.example.net/page', 'title' => 'A page of the site', 'description' => 'Example Artist – Example Track', 'domain' => 'unknown.example.net']]);
+}
+
+test('the AI service says what kind of site a finding is on when the label turned that on, and its answer is entered in the register', function (string $answer, int $found) {
+    $label = Label::factory()->create(['airplay_markets' => ['DE'], 'airplay_site_ai' => true, 'ai_provider' => 'anthropic', 'ai_key' => 'example-key']);
+    $track = researchTrack($label);
+    SiteCategoriser::fake([['category' => $answer]]);
+    fakeUnknownSite();
+
+    expect(app(AirplayResearch::class)->research($track))->toBe($found)
+        ->and(AirplaySite::query()->withoutGlobalScope('label')->sole()->only(['label_id', 'domain', 'category', 'decided_by']))->toBe([
+            'label_id' => $label->id, 'domain' => 'unknown.example.net', 'category' => AirplaySiteCategory::from($answer), 'decided_by' => 'ai',
+        ])
+        ->and(AirplayFinding::query()->withoutGlobalScope('label')->pluck('is_radio')->all())->toBe($found === 1 ? [true] : []);
+    SiteCategoriser::assertPrompted(fn ($prompt): bool => $prompt->contains('Site: unknown.example.net') && $prompt->contains('Example Artist – Example Track'));
+})->with([
+    'a mix site is listed' => ['mixes', 1],
+    'a shop is ignored' => ['shop', 0],
+]);
+
+test('a site stays uncategorised and its finding listed when the AI service is not allowed or fails', function (array $attributes) {
+    $label = Label::factory()->create(['airplay_markets' => ['DE'], ...$attributes]);
+    $track = researchTrack($label);
+    SiteCategoriser::fake(fn () => throw new RuntimeException('The service is down.'));
+    fakeUnknownSite();
+
+    expect(app(AirplayResearch::class)->research($track))->toBe(1)
+        ->and(AirplayFinding::query()->withoutGlobalScope('label')->sole()->is_radio)->toBeFalse()
+        ->and(AirplaySite::query()->withoutGlobalScope('label')->count())->toBe(0);
+})->with([
+    'the label did not turn it on' => [['airplay_site_ai' => false, 'ai_provider' => 'anthropic', 'ai_key' => 'example-key']],
+    'no AI service is connected' => [['airplay_site_ai' => true]],
+    'the AI service fails' => [['airplay_site_ai' => true, 'ai_provider' => 'anthropic', 'ai_key' => 'example-key']],
+]);
+
+test('saying what kind of site a domain is removes its waiting findings when it is no radio or mix site, for this label only', function () {
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    $waiting = AirplayFinding::factory()->create(['label_id' => $label->id, 'domain' => 'www.shop.example.net']);
+    $kept = AirplayFinding::factory()->create(['label_id' => $label->id, 'domain' => 'shop.example.net', 'status' => AirplayFinding::KEPT]);
+    $elsewhere = AirplayFinding::factory()->create(['label_id' => $label->id, 'domain' => 'radio.example.com', 'is_radio' => false]);
+    $foreign = AirplayFinding::factory()->create(['domain' => 'shop.example.net']);
+    $admin = labelAdmin($label);
+
+    $this->actingAs($admin)->put(route('airplay-sites.update'), ['domain' => 'www.shop.example.net', 'category' => 'shop'])->assertRedirect();
+    $this->actingAs($admin)->put(route('airplay-sites.update'), ['domain' => 'radio.example.com', 'category' => 'radio'])->assertRedirect();
+
+    expect(AirplayFinding::query()->withoutGlobalScope('label')->orderBy('id')->pluck('is_radio', 'id')->all())->toBe([$kept->id => false, $elsewhere->id => true, $foreign->id => false])
+        ->and(AirplayFinding::query()->withoutGlobalScope('label')->whereKey($waiting->id)->exists())->toBeFalse()
+        ->and(AirplaySite::query()->withoutGlobalScope('label')->orderBy('domain')->get()->map->only(['label_id', 'domain', 'category', 'decided_by'])->all())->toBe([
+            ['label_id' => $label->id, 'domain' => 'radio.example.com', 'category' => AirplaySiteCategory::Radio, 'decided_by' => 'user'],
+            ['label_id' => $label->id, 'domain' => 'shop.example.net', 'category' => AirplaySiteCategory::Shop, 'decided_by' => 'user'],
+        ]);
+});
+
+test('a site is not categorised with a kind that does not exist or an address that is none', function (array $input, string $field) {
+    $this->actingAs(labelAdmin(Label::factory()->create()))->put(route('airplay-sites.update'), $input)->assertSessionHasErrors($field);
+
+    expect(AirplaySite::query()->withoutGlobalScope('label')->count())->toBe(0);
+})->with([
+    'an unknown kind' => [['domain' => 'radio.example.com', 'category' => 'television'], 'category'],
+    'an address with a path' => [['domain' => 'radio.example.com/playlist', 'category' => 'radio'], 'domain'],
+]);
+
+/**
+ * A society's list of plays as a PDF: the search finds it, and its text is what pdftotext makes of it.
+ */
+function fakePlayList(string $url, array $searchResults): void
+{
+    Http::preventStrayRequests();
+    Http::fake([
+        RESEARCH_SERP_URL => Http::response(['status_code' => 20000, 'tasks' => [['status_code' => 20000, 'result' => [['items' => $searchResults]]]]]),
+        $url => Http::response('%PDF-1.4 example', 200, ['Content-Type' => 'application/pdf']),
+    ]);
+    Process::fake(['*pdftotext*' => Process::result(implode("\n", [
+        ' Identifier Title                 Composer                          Performer            Dist Code   Performance Description',
+        '148637585 EXAMPLE TRACK           OTHER ARTIST / OTHER ARTIST       OTHER ARTIST         D25003      2FM RADIO GENERAL',
+        '148637586 EXAMPLE TRACK           EXAMPLE ARTIST / EXAMPLE ARTIST   EXAMPLE ARTIST       D25003      RNAG RADIO GENERAL',
+        '148637587 OTHER TRACK             EXAMPLE ARTIST / EXAMPLE ARTIST   EXAMPLE ARTIST       D25003      RTE RADIO 1 RADIO GENERAL',
+        '135730252 EXAMPLE TRACK           EXAMPLE ARTIST / EXAMPLE ARTIST   EXAMPLE ARTIST       D25002      TODAY FM GENERAL',
+    ]))]);
+}
+
+test('a list of plays is read when it is found: its rows for the track and the station are kept with the finding', function () {
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    $track = researchTrack($label);
+    fakePlayList('https://imro.ie/uploads/Unmatched-Performances.pdf', [
+        ['type' => 'organic', 'title' => 'UP Members All - IMRO', 'description' => '2FM RADIO GENERAL. 148637586 EXAMPLE TRACK. EXAMPLE ARTIST / EXAMPLE ARTIST.', 'url' => 'https://imro.ie/uploads/Unmatched-Performances.pdf', 'domain' => 'imro.ie'],
+    ]);
+
+    app(AirplayResearch::class)->research($track);
+
+    expect(AirplayFinding::query()->withoutGlobalScope('label')->sole()->only(['station', 'is_radio', 'verification', 'excerpt']))->toBe([
+        'station' => 'RTÉ Raidió na Gaeltachta', 'is_radio' => true, 'verification' => 'confirmed',
+        'excerpt' => "148637586 EXAMPLE TRACK EXAMPLE ARTIST / EXAMPLE ARTIST EXAMPLE ARTIST D25003 RNAG RADIO GENERAL\n135730252 EXAMPLE TRACK EXAMPLE ARTIST / EXAMPLE ARTIST EXAMPLE ARTIST D25002 TODAY FM GENERAL",
+    ]);
+});
+
+test('a list of plays found for one track is read for every other track of the label, and kept as a play in the country of the list', function () {
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    AirplayFinding::factory()->create(['label_id' => $label->id, 'track_id' => Track::factory()->create(['label_id' => $label->id]), 'url' => 'https://imro.ie/uploads/Unmatched-Performances.pdf', 'title' => 'UP Members All - IMRO', 'domain' => 'imro.ie', 'status' => AirplayFinding::DISMISSED]);
+    AirplayFinding::factory()->create(['url' => 'https://imro.ie/uploads/Another-Label.pdf', 'domain' => 'imro.ie']);
+    $track = researchTrack($label);
+    fakePlayList('https://imro.ie/uploads/Unmatched-Performances.pdf', []);
+
+    $found = app(AirplayResearch::class)->research($track);
+    $finding = AirplayFinding::query()->withoutGlobalScope('label')->where('track_id', $track->id)->sole();
+    $this->actingAs(labelAdmin($label))->post(route('airplay-findings.keep', $finding->id))->assertRedirect();
+
+    expect($found)->toBe(1)
+        ->and($finding->only(['url', 'station', 'verification', 'query']))->toBe([
+            'url' => 'https://imro.ie/uploads/Unmatched-Performances.pdf', 'station' => 'RTÉ Raidió na Gaeltachta', 'verification' => 'confirmed', 'query' => 'The list itself, found for another track',
+        ])
+        ->and(Airplay::query()->withoutGlobalScope('label')->sole()->only(['station', 'region']))->toBe(['station' => 'RTÉ Raidió na Gaeltachta', 'region' => 'IE']);
+});
+
+test('a page that arrives in pieces is read to its end', function () {
+    Http::preventStrayRequests();
+    $page = Utils::streamFor('<html><body>'.str_repeat('<p>Other Artist with another song.</p>', 50).'<p>Example Artist: Example Track</p></body></html>');
+    Http::fake(['https://radio.example.com/playlist' => Http::response(FnStream::decorate($page, ['read' => fn (int $length): string => $page->read(min($length, 64))]))]);
+
+    expect(app(PageCheck::class)->check('https://radio.example.com/playlist', 'Example Artist', 'Example Track')['verification'])->toBe(PageCheck::CONFIRMED);
+});
+
+test('a page names the track only where artist and title stand together', function () {
+    Http::preventStrayRequests();
+    Http::fake(['https://radio.example.com/*' => Http::response('<html><body><p>Example Artist with another song.</p>'.str_repeat('<p>Other Artist: Other Song</p>', 5).'<p>Other Artist: Example Track</p></body></html>')]);
+
+    expect(app(PageCheck::class)->check('https://radio.example.com/playlist', 'Example Artist', 'Example Track')['verification'])->toBe(PageCheck::PARTIAL);
+});
+
+test('the daily command removes waiting findings that are no radio or mix pages by today\'s rules and leaves decided ones alone', function () {
+    Queue::fake([ResearchTrackAirplay::class]);
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    $track = researchTrack($label, ['researched_at' => now()]);
+    AirplaySite::factory()->create(['label_id' => $label->id, 'domain' => 'radio.example.com', 'category' => AirplaySiteCategory::Radio]);
+    $waiting = fn (array $attributes): AirplayFinding => AirplayFinding::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'title' => 'Playlist of the morning show', 'description' => 'Example Artist – Example Track', ...$attributes]);
+    $onRadio = $waiting(['domain' => 'radio.example.com', 'url' => 'https://radio.example.com/playlist']);
+    $uncategorised = $waiting(['domain' => 'unknown.example.net', 'url' => 'https://unknown.example.net/playlist']);
+    $fromList = $waiting(['domain' => 'imro.ie', 'url' => 'https://imro.ie/list.pdf', 'title' => 'UP Members All', 'description' => null, 'verification' => 'confirmed']);
+    $inShop = $waiting(['domain' => 'www.musicme.com', 'url' => 'https://www.musicme.com/example-artist/example-track.html']);
+    $keptInShop = $waiting(['domain' => 'www.musicme.com', 'url' => 'https://www.musicme.com/example-artist/kept.html', 'status' => AirplayFinding::KEPT]);
+    $overview = $waiting(['domain' => 'radio.example.com', 'url' => 'https://radio.example.com/artists/example-artist']);
+    $titleOnly = $waiting(['domain' => 'radio.example.com', 'url' => 'https://radio.example.com/other', 'description' => 'Other Artist – Example Track']);
+
+    $this->artisan('royalties:research-airplay')->expectsOutputToContain('3 waiting findings are no radio or mix pages and were removed.')->assertSuccessful();
+
+    expect(AirplayFinding::query()->withoutGlobalScope('label')->orderBy('id')->pluck('is_radio', 'id')->all())->toBe([
+        $onRadio->id => true, $uncategorised->id => false, $fromList->id => true, $keptInShop->id => false,
+    ])
+        ->and(AirplayFinding::query()->withoutGlobalScope('label')->whereKey([$inShop->id, $overview->id, $titleOnly->id])->count())->toBe(0);
 });
 
 test('a closer look at a play uses the searches of its station driver', function () {

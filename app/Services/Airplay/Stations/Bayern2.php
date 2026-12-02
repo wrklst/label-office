@@ -28,7 +28,7 @@ class Bayern2 extends StationDriver
         return ['BR Bayern 2', 'Bayern2'];
     }
 
-    public function describe(string $pageTitle, string $pageText): array
+    public function describe(string $pageTitle, string $pageText, string $excerpt = ''): array
     {
         $parts = array_map(trim(...), explode('|', $pageTitle));
 

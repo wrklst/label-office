@@ -76,7 +76,7 @@ test('the connections page shows stored connections as hints, never the secrets'
     $this->actingAs(labelAdmin($label))->get(route('connections.edit'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/connections')
-            ->where('search', ['airplay_markets' => ['DE', 'GB', 'US'], 'connected' => true, 'login' => 'exa•••••••••••••••••••com', 'from_environment' => false])
+            ->where('search', ['airplay_markets' => ['DE', 'GB', 'US'], 'airplay_site_ai' => false, 'connected' => true, 'login' => 'exa•••••••••••••••••••com', 'from_environment' => false])
             ->where('ai.connected', true)->where('ai.service', 'Infomaniak AI Tools')->where('ai.key_hint', '••••9f3a')
             ->where('ai.endpoint_label', 'Product ID')->where('ai.endpoint', '12345')->where('ai.model', 'example/small-vision')
             ->where('ai.trial.seconds', 3.2)
@@ -426,15 +426,16 @@ test('a service this installation does not know has no card', function () {
     $this->actingAs(labelAdmin(Label::factory()->create()))->put('/settings/connections/services/example', ['enabled' => '1'])->assertNotFound();
 });
 
-test('the airplay research countries are stored split, upper-cased and deduplicated, and only they change', function () {
+test('the airplay research countries are stored split, upper-cased and deduplicated with the choice to ask the AI service about sites, and only they change', function () {
     $label = Label::factory()->create(['delivery_settings' => ['distributors' => ['zebralution' => false]]]);
 
     $this->actingAs(labelAdmin($label))
-        ->put(route('connections.search.markets'), ['airplay_markets' => 'de, gb us DE'])
+        ->put(route('connections.search.markets'), ['airplay_markets' => 'de, gb us DE', 'airplay_site_ai' => '1'])
         ->assertSessionHasNoErrors()
-        ->assertInertiaFlash('toast.message', 'Airplay research countries saved.');
+        ->assertInertiaFlash('toast.message', 'Airplay research settings saved.');
 
     expect($label->refresh()->airplay_markets)->toBe(['DE', 'GB', 'US'])
+        ->and($label->airplay_site_ai)->toBeTrue()
         ->and($label->delivery_settings)->toBe(['distributors' => ['zebralution' => false]]);
 });
 

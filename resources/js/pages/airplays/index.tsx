@@ -77,7 +77,30 @@ type Finding = {
     page_title: string | null;
     show: string | null;
     excerpt: string | null;
+    site: string;
+    site_category: string | null;
+    found_at: string | null;
 };
+
+/** One entry of the site register: what kind of site a domain is. */
+type Site = {
+    domain: string;
+    category: string;
+    decided_by: 'ai' | 'user';
+};
+
+type SiteCategory = { id: string; name: string };
+
+/** Enter what kind of site a domain is. Findings on a site that is no radio or mix site go. */
+function categoriseSite(domain: string, category: string) {
+    if (category !== '') {
+        router.put(
+            AirplayResearchController.site.url(),
+            { domain, category },
+            { preserveScroll: true, preserveState: true },
+        );
+    }
+}
 
 /** What opening the found page itself showed. */
 const VERIFICATIONS: Record<string, string> = {
@@ -523,7 +546,7 @@ function ResearchDialog({
     return (
         <FormDialog
             title="Research airplay"
-            description="Each track is searched on the web: once in general, once among the DJ sets and radio shows on MixID and once for every station a statement named. Pages that name artist and track and may show a play are listed as findings for you to keep or dismiss; overview pages of an artist or a label are left out. Every search is billed by DataForSEO and takes about half a minute, so a large group runs in the background for a while."
+            description="Each track is searched on the web: once in general, once among the DJ sets and radio shows on MixID and once for every station a statement named. Pages on radio and mix sites that name artist and track are listed as findings for you to keep or dismiss, with what they said when they were found; shops, label websites and overview pages are left out. Every search is billed by DataForSEO and takes about half a minute, so a large group runs in the background for a while."
             form={AirplayResearchController.store.form()}
             submitLabel="Start research"
             trigger={
@@ -656,14 +679,20 @@ function ResearchDialog({
 /**
  * Pages the research found, waiting to be kept or dismissed.
  */
-function Findings({ findings }: { findings: Paginated<Finding> }) {
+function Findings({
+    findings,
+    categories,
+}: {
+    findings: Paginated<Finding>;
+    categories: SiteCategory[];
+}) {
     const decide = (url: string) =>
         router.post(url, {}, { preserveScroll: true, preserveState: true });
 
     return (
         <Panel
             title={`Findings to review (${findings.total})`}
-            description="Found by the automatic research. Keep a page to store it with the play, or as a new play when the station was not known yet. A dismissed page is not suggested again."
+            description="Found by the automatic research on radio and mix sites, with what the page said when it was found. Keep a page to store it with the play, or as a new play when the station was not known yet. A dismissed page is not suggested again. Say what kind of site a page is on, and findings on shops, label websites and the like go and stay away."
             flush
         >
             <Table>
@@ -697,6 +726,8 @@ function Findings({ findings }: { findings: Paginated<Finding> }) {
                                 </a>
                                 <p className="text-xs text-muted-foreground">
                                     {finding.domain}
+                                    {finding.found_at &&
+                                        `, found ${date(finding.found_at)}`}
                                 </p>
                                 {finding.show && (
                                     <p className="mt-1 text-xs font-medium">
@@ -704,7 +735,7 @@ function Findings({ findings }: { findings: Paginated<Finding> }) {
                                     </p>
                                 )}
                                 {(finding.excerpt ?? finding.description) && (
-                                    <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">
+                                    <p className="mt-1 line-clamp-6 text-xs whitespace-pre-line text-muted-foreground">
                                         {finding.excerpt ?? finding.description}
                                     </p>
                                 )}
@@ -714,11 +745,26 @@ function Findings({ findings }: { findings: Paginated<Finding> }) {
                                     <Badge>{finding.station}</Badge>
                                 ) : finding.is_radio ? (
                                     <Badge variant="success">
-                                        Looks like radio
+                                        Radio or mix site
                                     </Badge>
                                 ) : (
-                                    <Badge variant="outline">Mention</Badge>
+                                    <Badge variant="outline">
+                                        Site not categorised
+                                    </Badge>
                                 )}
+                                <SelectInput
+                                    aria-label={`What kind of site ${finding.site} is`}
+                                    className="mt-1 h-7 text-xs leading-7"
+                                    options={categories}
+                                    placeholder="What kind of site is this?"
+                                    value={finding.site_category ?? ''}
+                                    onChange={(event) =>
+                                        categoriseSite(
+                                            finding.site,
+                                            event.target.value,
+                                        )
+                                    }
+                                />
                                 <p
                                     className={
                                         finding.verification === 'confirmed'
@@ -859,6 +905,69 @@ function ResearchProgress({
 /**
  * Every search that was run, newest first, so nothing is researched twice without need.
  */
+/**
+ * The site register: what kind of site each domain is. Only radio and
+ * mix sites give findings.
+ */
+function Sites({
+    sites,
+    categories,
+}: {
+    sites: Site[];
+    categories: SiteCategory[];
+}) {
+    return (
+        <Panel
+            title={`Sites (${sites.length})`}
+            description="What kind of site each domain is. The research lists findings on radio and mix sites and ignores the others. Stations and shops the software knows are not listed here. Change an entry and it holds from then on."
+            flush
+        >
+            <details>
+                <summary className="cursor-pointer px-4 py-3 text-sm">
+                    Show the sites
+                </summary>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Site</TableHead>
+                            <TableHead>Kind</TableHead>
+                            <TableHead>Said by</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {sites.map((site) => (
+                            <TableRow key={site.domain}>
+                                <TableCell className="font-medium">
+                                    {site.domain}
+                                </TableCell>
+                                <TableCell>
+                                    <SelectInput
+                                        aria-label={`What kind of site ${site.domain} is`}
+                                        className="h-8 w-64"
+                                        options={categories}
+                                        value={site.category}
+                                        onChange={(event) =>
+                                            categoriseSite(
+                                                site.domain,
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </TableCell>
+                                <TableCell className="text-muted-foreground">
+                                    {site.decided_by === 'ai'
+                                        ? 'The AI service'
+                                        : 'You'}
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </details>
+        </Panel>
+    );
+}
+
 function ResearchLog({ searches }: { searches: Paginated<SearchEntry> }) {
     return (
         <Panel
@@ -948,6 +1057,8 @@ function ResearchLog({ searches }: { searches: Paginated<SearchEntry> }) {
 export default function Airplays({
     airplays,
     findings,
+    sites,
+    siteCategories,
     searches,
     filters,
     trackResearch,
@@ -959,6 +1070,8 @@ export default function Airplays({
 }: {
     airplays: Paginated<Airplay>;
     findings: Paginated<Finding>;
+    sites: Site[];
+    siteCategories: SiteCategory[];
     searches: Paginated<SearchEntry>;
     filters: {
         search: string;
@@ -1066,7 +1179,9 @@ export default function Airplays({
                 tracks={trackResearch}
                 airplays={airplayResearch}
             />
-            {findings.total > 0 && <Findings findings={findings} />}
+            {findings.total > 0 && (
+                <Findings findings={findings} categories={siteCategories} />
+            )}
             {airplays.total === 0 ? (
                 <EmptyState
                     title={filtered ? 'No airplay matches' : 'No airplay yet'}
@@ -1274,6 +1389,9 @@ export default function Airplays({
                     </Table>
                     <Pagination page={airplays} noun="plays" />
                 </Panel>
+            )}
+            {sites.length > 0 && (
+                <Sites sites={sites} categories={siteCategories} />
             )}
             {searches.total > 0 && <ResearchLog searches={searches} />}
         </Page>

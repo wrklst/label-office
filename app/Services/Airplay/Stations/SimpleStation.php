@@ -4,6 +4,7 @@ namespace App\Services\Airplay\Stations;
 
 /**
  * A station that needs no code of its own: a name, a country and its websites.
+ * A source that is not in one country has none.
  */
 final class SimpleStation extends StationDriver
 {
@@ -13,7 +14,7 @@ final class SimpleStation extends StationDriver
      */
     public function __construct(
         private readonly string $name,
-        private readonly string $region,
+        private readonly ?string $region,
         private readonly array $domains,
         private readonly array $aliases = [],
     ) {}
@@ -23,7 +24,7 @@ final class SimpleStation extends StationDriver
         return $this->name;
     }
 
-    public function region(): string
+    public function region(): ?string
     {
         return $this->region;
     }

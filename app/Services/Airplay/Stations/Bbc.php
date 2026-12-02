@@ -28,7 +28,7 @@ class Bbc extends StationDriver
         return true;
     }
 
-    public function describe(string $pageTitle, string $pageText): array
+    public function describe(string $pageTitle, string $pageText, string $excerpt = ''): array
     {
         if (preg_match('/^(BBC (?:Radio|Asian|World|Sounds)[^-–|]*?)\s+[-–]\s+(.+)$/u', trim($pageTitle), $parts) !== 1) {
             return [];

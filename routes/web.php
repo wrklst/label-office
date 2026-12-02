@@ -131,6 +131,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('airplays/research', [AirplayResearchController::class, 'store'])->middleware('throttle:10,1')->name('airplays.research.store');
             Route::post('airplay-findings/{finding}/keep', [AirplayResearchController::class, 'keep'])->name('airplay-findings.keep');
             Route::post('airplay-findings/{finding}/dismiss', [AirplayResearchController::class, 'dismiss'])->name('airplay-findings.dismiss');
+            Route::put('airplay-sites', [AirplayResearchController::class, 'site'])->name('airplay-sites.update');
             Route::post('airplays/{airplay}/research', [AirplayResearchController::class, 'airplay'])->middleware('throttle:30,1')->name('airplays.research.airplay');
             Route::post('airplays/{airplay}/search', [AirplayController::class, 'search'])->middleware('throttle:30,1')->name('airplays.search');
 

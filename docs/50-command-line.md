@@ -149,7 +149,7 @@ Nothing of the running installation is changed.
 
 ### royalties:research-airplay
 
-Queues a web research for tracks that have not been researched lately.
+Queues a web research for tracks that have not been researched lately. Before that it looks at the findings that still wait for review and removes those that are no radio or mix pages by the site register and the rules as they are now.
 
 ```sh
 php artisan royalties:research-airplay --label=example-records --days=31 --limit=10

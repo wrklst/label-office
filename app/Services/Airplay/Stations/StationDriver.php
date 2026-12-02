@@ -64,11 +64,22 @@ abstract class StationDriver
     }
 
     /**
+     * Whether the station's documents list the plays of many tracks. One
+     * that was found for any track of a label is then read for every
+     * other track too, without a search.
+     */
+    public function listsManyTracks(): bool
+    {
+        return false;
+    }
+
+    /**
      * Read what a page of the station says about the broadcast.
      *
+     * @param  string  $excerpt  The lines of the page that name the track.
      * @return array{station?: string, show?: string} The exact station of a group and the show, as far as the page tells.
      */
-    public function describe(string $pageTitle, string $pageText): array
+    public function describe(string $pageTitle, string $pageText, string $excerpt = ''): array
     {
         return [];
     }

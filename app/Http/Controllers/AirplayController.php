@@ -3,13 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AirplayOrigin;
+use App\Enums\AirplaySiteCategory;
 use App\Http\Requests\AirplayRequest;
 use App\Models\Airplay;
 use App\Models\AirplayFinding;
 use App\Models\AirplaySearch;
+use App\Models\AirplaySite;
 use App\Models\Track;
 use App\Services\Airplay\AirplayResearch;
 use App\Services\Airplay\ResearchState;
+use App\Services\Airplay\SiteRegister;
 use App\Services\Airplay\WebSearch;
 use App\Services\Releases\ArtistCredits;
 use App\Support\CurrentLabel;
@@ -52,6 +55,8 @@ class AirplayController extends Controller
             ), $direction),
         ], fn (Builder $query) => $query->orderByRaw('station is null')->orderBy('station')->orderByDesc('period_end')->orderBy('track_name'));
 
+        $sites = AirplaySite::query()->orderBy('domain')->get(['id', 'domain', 'category', 'decided_by']);
+
         return Inertia::render('airplays/index', [
             'findings' => AirplayFinding::query()->where('status', AirplayFinding::NEW)->when($only, fn ($query) => $query->whereIn('track_id', $onlyIds))->with(['track:id,name', 'airplay:id,track_name,station'])
                 ->orderByRaw("verification = 'confirmed' desc")->orderByDesc('is_radio')->latest()->orderByDesc('id')->paginate(PageSize::SECONDARY, pageName: 'findings_page')->withQueryString()
@@ -59,7 +64,12 @@ class AirplayController extends Controller
                     ...$finding->only(['id', 'track_id', 'is_radio', 'station', 'url', 'title', 'description', 'domain', 'query', 'airplay_id', 'verification', 'page_title', 'show', 'excerpt']),
                     'track' => $finding->track->name ?? $finding->airplay?->track_name,
                     'airplay_station' => $finding->airplay_id === null ? null : ($finding->airplay->station ?? __('Unknown')),
+                    'site' => SiteRegister::host($finding->domain),
+                    'site_category' => $sites->firstWhere('domain', SiteRegister::host($finding->domain))?->category->value ?? ($finding->is_radio ? AirplaySiteCategory::Radio->value : null),
+                    'found_at' => $finding->created_at?->toIso8601String(),
                 ]),
+            'sites' => $sites->map(fn (AirplaySite $site): array => ['domain' => $site->domain, 'category' => $site->category->value, 'decided_by' => $site->decided_by])->all(),
+            'siteCategories' => array_map(fn (AirplaySiteCategory $category): array => ['id' => $category->value, 'name' => $category->label()], AirplaySiteCategory::cases()),
             'searches' => AirplaySearch::query()->when($only, fn ($query) => $query->whereIn('track_id', $onlyIds))->with(['track:id,name', 'airplay:id,track_name,station'])->latest('id')->paginate(PageSize::SECONDARY, pageName: 'log_page')->withQueryString()
                 ->through(fn (AirplaySearch $entry): array => [
                     ...$entry->only(['id', 'track_id', 'query', 'region', 'succeeded', 'new_findings', 'error', 'airplay_id']),

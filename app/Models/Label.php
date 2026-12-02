@@ -35,6 +35,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * @property array<string, mixed>|null $importer_settings
  * @property array<string, mixed>|null $royalty_tool_settings
  * @property list<string>|null $airplay_markets
+ * @property bool $airplay_site_ai Whether the AI service is asked what kind of site the airplay research found; see SiteRegister.
  * @property array<string, mixed>|null $delivery_settings What the label has agreed with its services, by service.
  * @property string|null $dataforseo_login
  * @property string|null $dataforseo_password
@@ -49,7 +50,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * @property CarbonImmutable|null $updated_at
  * @property-read Pivot&object{role: string, payee_id: int|null} $pivot Membership of the user when loaded through User::labels().
  */
-#[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'hold_until_invoice_paid', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial', 'lexware_key', 'lexware_account'])]
+#[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'hold_until_invoice_paid', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'airplay_site_ai', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial', 'lexware_key', 'lexware_account'])]
 #[Hidden(['dataforseo_login', 'dataforseo_password', 'ai_key', 'lexware_key'])]
 class Label extends Model
 {
@@ -79,6 +80,7 @@ class Label extends Model
             'importer_settings' => 'array',
             'royalty_tool_settings' => 'array',
             'airplay_markets' => 'array',
+            'airplay_site_ai' => 'boolean',
             'delivery_settings' => 'array',
             'dataforseo_login' => 'encrypted',
             'dataforseo_password' => 'encrypted',

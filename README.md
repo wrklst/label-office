@@ -159,8 +159,12 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   station when the collecting society names it.
 - A web research (through [DataForSEO](https://dataforseo.com)) that looks
   for playlists and show pages, and for DJ sets and radio shows on
-  [MixID](https://www.mixid.fm), reads the pages it finds and proposes those
-  that name artist and track for review. Every search is logged.
+  [MixID](https://www.mixid.fm), reads the pages and PDF lists it finds and
+  proposes those on radio and mix sites that name artist and track for
+  review, with what the page said when it was found. Every search is logged.
+- A site register per label says what kind of site a domain is, filled in by
+  hand or, if the label turns that on, by its AI service: shops, label
+  websites and the like are ignored.
 
 **A handbook inside the application**
 

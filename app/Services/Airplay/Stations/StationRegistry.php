@@ -17,6 +17,8 @@ class StationRegistry
             new Bbc,
             new Bayern2,
             new MixId,
+            new Imro,
+            new SimpleStation('MixesDB', null, ['mixesdb.com']),
             new SimpleStation('FluxFM', 'DE', ['fluxfm.de'], ['Flux FM']),
             new SimpleStation('hr4', 'DE', ['hr4.de']),
             new SimpleStation('radioeins', 'DE', ['radioeins.de'], ['Radio Eins']),
