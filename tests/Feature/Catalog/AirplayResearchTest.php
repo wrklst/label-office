@@ -286,15 +286,34 @@ test('a result names the track whatever its punctuation, with one of its artists
     'one of two artists' => ['Example Track [Example Remix] by Second Artist', 1],
     'entries run together' => ['Other ArtistOther LabelOther Track. Example ArtistExample LabelExample Track (Example Remix)Open in', 1],
     'another artist' => ['Other Artist: Example Track (Example Remix)', 0],
+    'artist and title in different entries of a tracklist' => ['Example Artist, Other ArtistOther LabelOther Track. Open in… Preview. Third ArtistThird LabelExample Track (Example Remix). Open in…', 0],
+    'artist and title in different pieces of the snippet' => ['Example Artist played a set ... Example Track (Example Remix) by someone else', 0],
     'another version' => ['Example Artist: Example Track (Other Remix)', 0],
     'inside another word' => ['Example Artist: Counterexample Track (Example Remix)', 0],
 ]);
 
+test('a result is recognised by every other spelling of the track\'s title', function () {
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    $track = researchTrack($label, ['aliases' => ['Exampel Track']]);
+    fakeSearchResults([['url' => 'https://radio.example.com/playlist', 'title' => 'Playlist of the morning show', 'description' => 'Example Artist: Exampel Track', 'domain' => 'radio.example.com']]);
+
+    expect(app(AirplayResearch::class)->research($track))->toBe(1);
+});
+
+test('a closer look at a play recognises results by the spelling it was entered with and by those of its track', function (string $description) {
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    $track = researchTrack($label, ['aliases' => ['Exampel Track']]);
+    $airplay = Airplay::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'track_name' => 'Sample Track', 'artist_name' => 'Example Artist', 'station' => null, 'region' => null]);
+    fakeSearchResults([['url' => 'https://radio.example.com/playlist', 'title' => 'Playlist of the morning show', 'description' => $description, 'domain' => 'radio.example.com']]);
+
+    expect(app(AirplayResearch::class)->researchAirplay($airplay))->toBe(1);
+})->with(['as the play was entered' => ['Example Artist: Sample Track'], 'the name of its track' => ['Example Artist: Example Track'], 'another spelling of its track' => ['Example Artist: Exampel Track']]);
+
 test('on MixID a set and the page of the track itself are findings, not its pages of artists, DJs, labels, festivals and other tracks', function () {
     $label = Label::factory()->create(['airplay_markets' => ['DE']]);
-    $track = researchTrack($label);
+    $track = researchTrack($label, ['aliases' => ['Exampel Track']]);
     $paths = [
-        '/tracks/example-artist-example-track', '/mixes/2026-11-01-example-dj-example-radio', '/tracks/example-artist-another-track', '/tracks',
+        '/tracks/example-artist-example-track', '/tracks/example-artist-exampel-track', '/mixes/2026-11-01-example-dj-example-radio', '/tracks/example-artist-another-track', '/tracks',
         '/artists/example-artist', '/djs/example-dj', '/labels/example-label', '/festivals/example-festival/2026', '/mixes/latest', '/',
     ];
     Http::preventStrayRequests();
@@ -311,6 +330,7 @@ test('on MixID a set and the page of the track itself are findings, not its page
 
     expect(AirplayFinding::query()->withoutGlobalScope('label')->orderBy('id')->get()->map->only(['url', 'station', 'verification'])->all())->toBe([
         ['url' => 'https://www.mixid.fm/tracks/example-artist-example-track', 'station' => 'MixID', 'verification' => 'unreachable'],
+        ['url' => 'https://www.mixid.fm/tracks/example-artist-exampel-track', 'station' => 'MixID', 'verification' => 'unreachable'],
         ['url' => 'https://www.mixid.fm/mixes/2026-11-01-example-dj-example-radio', 'station' => 'MixID', 'verification' => 'unreachable'],
     ]);
 });

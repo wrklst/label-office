@@ -47,9 +47,10 @@ class PageCheck
      * a web page. What is found there is kept as the excerpt, because
      * the page may say something else tomorrow.
      *
+     * @param  string|list<string>  $title  The title, or every spelling of it.
      * @return array{verification: string, page_title: string|null, text: string, excerpt: string|null}
      */
-    public function check(string $url, ?string $artist, string $title): array
+    public function check(string $url, ?string $artist, string|array $title): array
     {
         $document = $this->read($url);
 
@@ -105,9 +106,10 @@ class PageCheck
      * punctuation: "Title (Remix)" is "Title - Remix" elsewhere. Of
      * several credited artists one is enough, pages rarely list them all.
      *
+     * @param  string|list<string>  $title  The title, or every spelling of it.
      * @return array{artist: bool, title: bool}
      */
-    public static function names(string $text, ?string $artist, string $title): array
+    public static function names(string $text, ?string $artist, string|array $title): array
     {
         $text = self::plain($text);
 
@@ -125,11 +127,25 @@ class PageCheck
         return ' '.trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', Str::lower((string) preg_replace('/(?<=\p{Ll})(?=\p{Lu})/u', ' ', $words)))).' ';
     }
 
-    private static function hasTitle(string $plainText, string $title): bool
+    /**
+     * The spellings of a title that differ in more than case and
+     * punctuation, the first one first: a platform that got a typo
+     * hands it on to the stations and lists that copy from it.
+     *
+     * @param  list<string>  $titles
+     * @return list<string>
+     */
+    public static function spellings(array $titles): array
     {
-        $title = self::plain($title);
+        return array_values(array_intersect_key($titles, array_unique(array_map(self::plain(...), $titles))));
+    }
 
-        return trim($title) !== '' && str_contains($plainText, $title);
+    /**
+     * @param  string|list<string>  $title
+     */
+    private static function hasTitle(string $plainText, string|array $title): bool
+    {
+        return array_any((array) $title, fn (string $spelling): bool => trim($spelling = self::plain($spelling)) !== '' && str_contains($plainText, $spelling));
     }
 
     /**
