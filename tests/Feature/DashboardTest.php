@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Period;
+use App\Models\PlayCount;
+use App\Models\Track;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -29,4 +31,15 @@ test('the dashboard counts the periods that have ended since the latest one', fu
     $this->actingAs(labelAdmin($label))
         ->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page->where('attention.periods_due', 2));
+});
+
+test('the dashboard counts the tracks whose title a platform writes differently', function () {
+    $label = currentLabel();
+    $track = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track']);
+    PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'track_name' => 'Exampel Track']);
+    PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => Track::factory()->create(['label_id' => $label->id, 'name' => 'Sample Track']), 'track_name' => 'Sample Track']);
+
+    $this->actingAs(labelAdmin($label))
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->where('attention.titles_differing', 1));
 });

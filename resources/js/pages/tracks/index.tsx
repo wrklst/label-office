@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/table';
 import { useFilters } from '@/hooks/use-filters';
 import { serverSorter } from '@/hooks/use-table-sort';
+import { plural } from '@/lib/format';
 import type { SortDirection } from '@/hooks/use-table-sort';
 import { show as showRelease } from '@/routes/releases';
 import { index } from '@/routes/tracks';
@@ -33,6 +34,7 @@ type Track = EditableTrack & {
     release: { id: number; name: string; catalog_number: string | null } | null;
     releases: { id: number; name: string }[];
     without_contract_on: string[];
+    platform_titles: { title: string; platforms: string[]; seen: string }[];
     contract: Option | null;
 };
 
@@ -43,6 +45,7 @@ type Props = {
         release: number | null;
         artist: number | null;
         without_contract: boolean;
+        title_differs: boolean;
         sort: string | null;
         direction: SortDirection | null;
     };
@@ -56,7 +59,8 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
         filters.search !== '' ||
         filters.release !== null ||
         filters.artist !== null ||
-        filters.without_contract;
+        filters.without_contract ||
+        filters.title_differs;
 
     return (
         <Page
@@ -85,6 +89,10 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
                 ]}
                 checks={[
                     { name: 'without_contract', label: 'Without contract' },
+                    {
+                        name: 'title_differs',
+                        label: 'Title differs on a platform',
+                    },
                 ]}
             />
 
@@ -128,6 +136,22 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
                                         <RecordLink to="track" id={track.id}>
                                             {track.name}
                                         </RecordLink>
+                                        {track.platform_titles.map((other) => (
+                                            <Badge
+                                                key={other.title}
+                                                variant="warning"
+                                                className="ml-2"
+                                                title={other.platforms.join(
+                                                    ', ',
+                                                )}
+                                            >
+                                                “{other.title}” on{' '}
+                                                {plural(
+                                                    other.platforms.length,
+                                                    'platform',
+                                                )}
+                                            </Badge>
+                                        ))}
                                     </TableCell>
                                     <TableCell>
                                         <RecordLink

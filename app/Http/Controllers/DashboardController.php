@@ -8,6 +8,7 @@ use App\Models\Item;
 use App\Models\PlayCount;
 use App\Models\Release;
 use App\Models\Transaction;
+use App\Services\Catalog\PlatformTitles;
 use App\Services\Reports\IncomeReport;
 use App\Services\Royalties\MoneyFlow;
 use App\Services\Royalties\PeriodSchedule;
@@ -51,6 +52,7 @@ class DashboardController extends Controller
             'attention' => [
                 'unassigned_items' => Item::query()->whereNull('release_id')->count(),
                 'releases_without_contract' => Release::query()->withoutContract()->count(),
+                'titles_differing' => PlatformTitles::differing()->count(),
                 'unconverted' => Transaction::query()->whereNull('converted_total')->count(),
                 'imports' => DataImport::query()->where('status', ImportStatus::Imported)->needingCleanup()->count(),
                 'periods_due' => count(PeriodSchedule::plan()['due']),

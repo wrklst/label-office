@@ -16,6 +16,7 @@ use App\Models\Track;
 use App\Models\Transaction;
 use App\Services\Airplay\ResearchState;
 use App\Services\Airplay\WebSearch;
+use App\Services\Catalog\PlatformTitles;
 use App\Services\Imports\Identifiers;
 use App\Services\Releases\ArtistCredits;
 use App\Services\Releases\PlayableAudio;
@@ -77,6 +78,7 @@ class TrackController extends Controller
                 ->where('tracks.artist_id', $artist)
                 ->orWhereExists(fn ($query) => $query->from('artist_track')->whereColumn('artist_track.track_id', 'tracks.id')->where('artist_track.artist_id', $artist))))
             // A track of a recording that is without a contract on one of its releases counts, as the list marks it.
+            ->when($request->boolean('title_differs'), fn ($query) => $query->whereIn('tracks.id', PlatformTitles::differing()->keys()))
             ->when($request->boolean('without_contract'), fn ($query) => $query->where(fn ($query) => $query
                 ->whereNull('tracks.contract_id')
                 ->orWhereExists(fn ($query) => $query->from('tracks as entries')->whereColumn('entries.label_id', 'tracks.label_id')->whereColumn('entries.isrc', 'tracks.isrc')->whereNull('entries.contract_id'))))
@@ -88,6 +90,7 @@ class TrackController extends Controller
             ->paginate(PageSize::MAIN)
             ->withQueryString();
         $audio = PlayableAudio::forTracks($tracks->getCollection());
+        $platformTitles = PlatformTitles::differing($tracks->getCollection()->modelKeys());
         $recordings = $request->integer('release') ? collect() : Track::query()
             ->whereIn('isrc', $tracks->getCollection()->pluck('isrc')->filter())
             ->with(['release:id,name', 'releases:id,name'])->orderBy('id')->get()->groupBy('isrc');
@@ -108,6 +111,7 @@ class TrackController extends Controller
                 ->filter(fn (Track $entry): bool => $entry->id !== $track->id && $entry->contract_id === null)
                 ->map(fn (Track $entry): string => $entry->release->name ?? $entry->name)->values(),
             'audio_file_id' => $audio->get($track->id)?->id,
+            'platform_titles' => $platformTitles->get($track->id, []),
             'credited_artist' => ArtistCredits::display($track) ?? ($track->release ? ArtistCredits::display($track->release) : null),
             'cover_file_id' => $track->release?->cover?->id,
             'contract' => $track->contract?->only(['id', 'name']),
@@ -118,6 +122,7 @@ class TrackController extends Controller
             'filters' => ['search' => Filters::text($request, 'search'), 'release' => $request->integer('release') ?: null,
                 'artist' => $request->integer('artist') ?: null,
                 'without_contract' => $request->boolean('without_contract'),
+                'title_differs' => $request->boolean('title_differs'),
                 ...$sorting->toArray()],
             'genreOptions' => Options::genres(),
         ]);
@@ -168,6 +173,7 @@ class TrackController extends Controller
                 'cover_file_id' => $track->release?->cover?->id,
                 'audio_file_id' => PlayableAudio::forTracks(collect([$track]))->get($track->id)?->id,
                 'contract' => $track->contract?->only(['id', 'name']),
+                'platform_titles' => PlatformTitles::differing($ids)->flatten(1)->values(),
                 'researched_at' => $track->researched_at?->toIso8601String(),
                 'research_state' => ResearchState::visible($track->research_state, $track->research_state_at),
                 'research_step' => $track->research_step,

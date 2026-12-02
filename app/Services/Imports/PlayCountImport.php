@@ -263,7 +263,7 @@ class PlayCountImport
     /**
      * A name without its punctuation: "Track - Remix" and "Track (Remix)" are one.
      */
-    private static function plain(string $text): string
+    public static function plain(string $text): string
     {
         return trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', Str::lower($text)));
     }

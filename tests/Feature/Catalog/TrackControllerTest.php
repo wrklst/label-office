@@ -3,6 +3,7 @@
 use App\Models\Artist;
 use App\Models\Contract;
 use App\Models\Label;
+use App\Models\PlayCount;
 use App\Models\Release;
 use App\Models\Track;
 use App\Models\Transaction;
@@ -196,6 +197,23 @@ test('the track list can be narrowed to an artist in any role, and to tracks wit
             ->where('tracks.data.0.id', $credited->id)
             ->where('filters.without_contract', true));
     expect($main->contract_id)->toBe($contract->id);
+});
+
+test('the track list marks a track whose title a platform writes differently, and can be narrowed to those', function () {
+    $label = Label::factory()->create();
+    $track = Track::factory()->create(['label_id' => $label->id, 'name' => 'Example Track']);
+    Track::factory()->create(['label_id' => $label->id, 'name' => 'Sample Track']);
+
+    foreach (['spotify' => 'Exampel Track', 'deezer' => 'Exampel Track', 'apple_music' => 'Example Track'] as $platform => $title) {
+        PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'platform' => $platform, 'track_name' => $title, 'period_end' => '2026-03-31']);
+    }
+
+    $this->actingAs(labelAdmin($label))->get(route('tracks.index', ['title_differs' => 1]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('tracks.data', 1)
+            ->where('tracks.data.0.id', $track->id)
+            ->where('tracks.data.0.platform_titles', [['title' => 'Exampel Track', 'platforms' => ['Deezer', 'Spotify'], 'seen' => '2026-03-31']])
+            ->where('filters.title_differs', true));
 });
 
 test('the track list of one release carries the numbers the tracks have on that release', function () {

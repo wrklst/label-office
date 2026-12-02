@@ -17,6 +17,7 @@ import {
 import { index as invoices } from '@/routes/invoices';
 import { index as items } from '@/routes/items';
 import { index as periods } from '@/routes/periods';
+import { index as tracks } from '@/routes/tracks';
 import { index as transactions } from '@/routes/transactions';
 import { count, plural } from '@/lib/format';
 
@@ -29,6 +30,7 @@ type Props = {
     attention: {
         unassigned_items: number;
         releases_without_contract: number;
+        titles_differing: number;
         unconverted: number;
         imports: number;
         periods_due: number;
@@ -54,6 +56,10 @@ export default function Dashboard({
         attention.releases_without_contract > 0 && {
             text: `${plural(attention.releases_without_contract, 'release')} without a contract`,
             href: catalog(),
+        },
+        attention.titles_differing > 0 && {
+            text: `${plural(attention.titles_differing, 'track')} with a title a platform writes differently`,
+            href: tracks({ query: { title_differs: 1 } }),
         },
         attention.unconverted > 0 && {
             text: `${plural(attention.unconverted, 'transaction')} without a conversion rate`,

@@ -9,6 +9,7 @@ use App\Models\Contract;
 use App\Models\ContractSplit;
 use App\Models\Label;
 use App\Models\Payee;
+use App\Models\PlayCount;
 use App\Models\Release;
 use App\Models\Track;
 use App\Models\Transaction;
@@ -272,3 +273,23 @@ test('the releases count of the artists list opens a releases list with exactly 
     $this->actingAs($admin)->get(route('releases.index', ['artist' => $artist->id]))->assertInertia(fn (Assert $page) => $page
         ->where('releases.total', 2)->where('releases.data', fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all() === collect([$own->id, $viaTrack->id])->sort()->values()->all()));
 });
+
+test('a track page names the title a platform writes differently, and not one that is the track\'s own', function (array $track, array $counts, array $expected) {
+    $label = Label::factory()->create();
+    $track = Track::factory()->create(['label_id' => $label->id, ...$track]);
+
+    foreach ($counts as $end => $title) {
+        PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'platform' => 'spotify', 'track_name' => $title, 'period_start' => "{$end}-01", 'period_end' => "{$end}-28"]);
+    }
+
+    $this->actingAs(labelAdmin($label))->get(route('tracks.show', $track))
+        ->assertInertia(fn (Assert $page) => $page->where('track.platform_titles', $expected));
+})->with([
+    'a typo' => [['name' => 'Example Track'], ['2026-03' => 'Exampel Track'], [['title' => 'Exampel Track', 'platforms' => ['Spotify'], 'seen' => '2026-03-28']]],
+    'a longer word that starts the same' => [['name' => 'Example Track'], ['2026-03' => 'Example Tracks'], [['title' => 'Example Tracks', 'platforms' => ['Spotify'], 'seen' => '2026-03-28']]],
+    'other case and punctuation' => [['name' => 'Example Track - Example Remix'], ['2026-03' => 'EXAMPLE TRACK (Example Remix)'], []],
+    'the version left out' => [['name' => 'Example Track - Example Remix'], ['2026-03' => 'Example Track'], []],
+    'the version added' => [['name' => 'Example Track', 'version' => 'Example Remix'], ['2026-03' => 'Example Track (Example Remix)'], []],
+    'special characters as HTML entities' => [['name' => 'Example´s Track'], ['2026-03' => 'Example&acute;s Track'], []],
+    'a typo the platform has corrected since' => [['name' => 'Example Track'], ['2026-02' => 'Exampel Track', '2026-03' => 'Example Track'], []],
+]);

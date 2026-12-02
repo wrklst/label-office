@@ -9,7 +9,7 @@ import { Amount } from '@/components/amount';
 import { DeleteButton } from '@/components/delete-button';
 import { IncomeReport } from '@/components/income-report';
 import type { Report } from '@/components/income-report';
-import { EmptyState, Page, Panel, Stat } from '@/components/page';
+import { EmptyState, Notice, Page, Panel, Stat } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { TrackActions } from '@/components/player/track-actions';
 import { RecordLink } from '@/components/record-link';
@@ -62,6 +62,7 @@ type Props = {
         cover_file_id: number | null;
         audio_file_id: number | null;
         contract: Named | null;
+        platform_titles: { title: string; platforms: string[]; seen: string }[];
         researched_at: string | null;
         research_state: 'queued' | 'running' | 'failed' | null;
         research_step: string | null;
@@ -235,6 +236,22 @@ export default function ShowTrack({
                 </>
             }
         >
+            {track.platform_titles.map((other) => (
+                <Notice
+                    key={other.title}
+                    title={`Written “${other.title}” on ${other.platforms.join(', ')}`}
+                >
+                    <p>
+                        Their newest play counts, up to {date(other.seen)}, name
+                        the track this way. If the title here is the right one,
+                        have it corrected there through your distributor; if
+                        theirs is right, correct it here. Keep their spelling
+                        under Other spellings meanwhile, so that imports and the
+                        airplay research find the track.
+                    </p>
+                </Notice>
+            ))}
+
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Stat
                     label="Income"

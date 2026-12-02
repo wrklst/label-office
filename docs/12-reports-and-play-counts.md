@@ -8,14 +8,15 @@ The first page after signing in. Until a first statement is imported it says **N
 
 - **Needs attention before the next statements**, only when there is something to do. Each line is a link, and the counts cover the whole label, not the chosen dates:
 
-    | Line                                     | Opens                                                                                                                        |
-    | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-    | N items not assigned to a release        | **Catalog → Items**, filtered to **Unassigned**                                                                              |
-    | N releases without a contract            | The catalog manager                                                                                                          |
-    | N transactions without a conversion rate | **Accounting → Transactions**, filtered to those without a rate                                                              |
-    | N imports flagged for cleanup            | **Importing → Data imports**; these are the imports with the status **Needs cleanup**                                        |
-    | N periods ended and not created yet      | **Accounting → Periods**, where one button creates them; see [Periods due](32-periods-statements-and-payouts.md#periods-due) |
-    | N statements not invoiced yet            | **Importing → Invoices**; see [Invoicing distributors](13-invoicing-distributors.md)                                         |
+    | Line                                                | Opens                                                                                                                              |
+    | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+    | N items not assigned to a release                   | **Catalog → Items**, filtered to **Unassigned**                                                                                    |
+    | N releases without a contract                       | The catalog manager                                                                                                                |
+    | N tracks with a title a platform writes differently | **Catalog → Tracks**, filtered to **Title differs on a platform**; see [Tracks, artists and items](21-tracks-artists-and-items.md) |
+    | N transactions without a conversion rate            | **Accounting → Transactions**, filtered to those without a rate                                                                    |
+    | N imports flagged for cleanup                       | **Importing → Data imports**; these are the imports with the status **Needs cleanup**                                              |
+    | N periods ended and not created yet                 | **Accounting → Periods**, where one button creates them; see [Periods due](32-periods-statements-and-payouts.md#periods-due)       |
+    | N statements not invoiced yet                       | **Importing → Invoices**; see [Invoicing distributors](13-invoicing-distributors.md)                                               |
 
 - Four tiles for the chosen dates: **Income**, **Expenses**, **Net** (income plus expenses) and **Transactions** (how many).
 - **Where the money went**: what was paid before deductions and what was kept on the way; see [Importing statements](10-importing-statements.md).
