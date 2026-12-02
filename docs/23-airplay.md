@@ -111,7 +111,8 @@ Who says what a site is, in this order:
 
 1. **You.** Every finding has the field **What kind of site is this?**. Choose a kind and it holds for the whole site from then on. Choose one that is ignored, and all waiting findings on that site go and none are listed from it again.
 2. **The software**, for what it knows: the stations and sources of the research (see [Extending](51-extending.md)), the large shops and streaming services, and a site whose address is the name of the label or the artist, which is their own.
-3. **The AI service**, when you turned that on: **Let the AI service say what kind of site a finding is on** on the **Web search** card under **Settings → Connections**, off until you tick it. For a site nobody has categorised yet, the AI service of the label is sent the site's address, the title and text of the search result and the names of the label and the artist, and its answer is entered in the register. It is asked once per site, and only for a result that would otherwise be listed.
+3. **Your earlier decisions.** A site you have kept a finding from counts as a radio site, whatever the AI service thinks of it.
+4. **The AI service**, when you turned that on: **Let the AI service say what kind of site a finding is on** on the **Web search** card under **Settings → Connections**, off until you tick it. For a site nobody has categorised yet, the AI service of the label is sent the site's address, the title and text of the search result and the names of the label and the artist, and its answer is entered in the register. It is asked once per site, and only for a result that would otherwise be listed.
 
 Without the AI service, or when it does not answer, the finding is listed as **Site not categorised** and you say what the site is.
 

@@ -354,6 +354,23 @@ test('the AI service says what kind of site a finding is on when the label turne
     'a shop is ignored' => ['shop', 0],
 ]);
 
+test('a site the label kept a finding from is listed without asking the AI service, until a person says otherwise', function () {
+    $label = Label::factory()->create(['airplay_markets' => ['DE'], 'airplay_site_ai' => true, 'ai_provider' => 'anthropic', 'ai_key' => 'example-key']);
+    AirplayFinding::factory()->create(['label_id' => $label->id, 'domain' => 'www.unknown.example.net', 'status' => AirplayFinding::KEPT]);
+    AirplaySite::factory()->create(['label_id' => $label->id, 'domain' => 'unknown.example.net', 'category' => AirplaySiteCategory::Other, 'decided_by' => AirplaySite::BY_AI]);
+    $track = researchTrack($label);
+    SiteCategoriser::fake();
+    fakeUnknownSite();
+
+    $found = app(AirplayResearch::class)->research($track);
+    $this->actingAs(labelAdmin($label))->put(route('airplay-sites.update'), ['domain' => 'unknown.example.net', 'category' => 'other'])->assertRedirect();
+    $foundAfter = app(AirplayResearch::class)->research(researchTrack($label));
+
+    expect([$found, $foundAfter])->toBe([1, 0])
+        ->and(AirplayFinding::query()->withoutGlobalScope('label')->where('status', AirplayFinding::NEW)->count())->toBe(0);
+    SiteCategoriser::assertNeverPrompted();
+});
+
 test('a site stays uncategorised and its finding listed when the AI service is not allowed or fails', function (array $attributes) {
     $label = Label::factory()->create(['airplay_markets' => ['DE'], ...$attributes]);
     $track = researchTrack($label);

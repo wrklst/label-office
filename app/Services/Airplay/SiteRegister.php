@@ -17,7 +17,8 @@ use Throwable;
  * The label's register of sites: what kind of site a domain is. The
  * research asks it about every result and lists only what it finds on
  * radio and mix sites. What a person entered comes first, then what the
- * software knows by itself, then, when the label allows it, its AI service.
+ * software knows by itself, then a site the label has kept a finding
+ * from, then, when the label allows it, its AI service.
  */
 class SiteRegister
 {
@@ -34,7 +35,7 @@ class SiteRegister
         'rateyourmusic.com', 'musicme.com',
     ];
 
-    private const int AI_TIMEOUT = 30;
+    private const int AI_TIMEOUT = 45;
 
     /** Set when the AI service failed, so that one research does not wait for it again and again. */
     private bool $aiFailed = false;
@@ -63,9 +64,34 @@ class SiteRegister
             return null;
         }
 
-        return AirplaySite::query()->withoutGlobalScope('label')->where(['label_id' => $label->id, 'domain' => $host])->first()->category
-            ?? $this->known($label, $host, $artist)
+        $entry = AirplaySite::query()->withoutGlobalScope('label')->where(['label_id' => $label->id, 'domain' => $host])->first();
+
+        if ($entry?->decided_by === AirplaySite::BY_USER) {
+            return $entry->category;
+        }
+
+        return $this->known($label, $host, $artist)
+            ?? $this->keptFrom($label, $host)
+            ?? $entry->category
             ?? ($ask ? $this->ask($label, $host, $page, $artist) : null);
+    }
+
+    /**
+     * A site the label kept a finding from shows plays, whatever the AI
+     * service thinks of it: a person's decision outranks it.
+     */
+    private function keptFrom(Label $label, string $host): ?AirplaySiteCategory
+    {
+        return $this->findingsOn($label, $host, AirplayFinding::KEPT)->exists() ? AirplaySiteCategory::Radio : null;
+    }
+
+    /**
+     * @return Builder<AirplayFinding>
+     */
+    private function findingsOn(Label $label, string $host, string $status): Builder
+    {
+        return AirplayFinding::query()->withoutGlobalScope('label')->where(['label_id' => $label->id, 'status' => $status])
+            ->where(fn (Builder $query) => $query->where('domain', $host)->orWhere('domain', 'like', "www%.{$host}"));
     }
 
     /**
@@ -77,8 +103,7 @@ class SiteRegister
         $host = self::host($domain);
         AirplaySite::query()->withoutGlobalScope('label')->updateOrCreate(['label_id' => $label->id, 'domain' => $host], ['category' => $category, 'decided_by' => AirplaySite::BY_USER]);
 
-        $waiting = AirplayFinding::query()->withoutGlobalScope('label')->where(['label_id' => $label->id, 'status' => AirplayFinding::NEW])
-            ->where(fn (Builder $query) => $query->where('domain', $host)->orWhere('domain', 'like', "www%.{$host}"));
+        $waiting = $this->findingsOn($label, $host, AirplayFinding::NEW);
 
         $category->isListed() ? $waiting->update(['is_radio' => true]) : $waiting->delete();
     }
