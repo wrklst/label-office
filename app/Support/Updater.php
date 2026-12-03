@@ -51,10 +51,11 @@ final class Updater
 
     /**
      * The version this installation runs: its tag, or the commit when it is on none.
+     * Without git it is the version the installation was built as, if it was told one.
      */
     public static function current(): string
     {
-        return trim(self::git('describe', '--tags', '--always')->output()) ?: 'unknown';
+        return trim(self::git('describe', '--tags', '--always')->output()) ?: (config('app.version') ?: 'unknown');
     }
 
     /**

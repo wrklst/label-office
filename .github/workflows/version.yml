@@ -4,20 +4,22 @@ name: version
 # the last one and its tests passed. Installations that update themselves
 # look for these tags. Every version is also published as a release with
 # an archive that runs as it is, with the PHP packages installed and the
-# interface built, for servers that install a download instead of a clone.
+# interface built, for servers that install a download instead of a clone,
+# and as a Docker image that is built from that archive.
 on:
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Build the archive of a version that is tagged already, such as v0.0.9beta, instead of tagging the next one'
+        description: 'Build the archive and the image of a version that is tagged already, such as v0.0.9beta, instead of tagging the next one'
         required: false
         type: string
 
 permissions:
   contents: write
   actions: read
+  packages: write
 
 jobs:
   tag:
@@ -25,6 +27,7 @@ jobs:
 
     outputs:
       version: ${{ steps.tag.outputs.version }}
+      newest: ${{ steps.newest.outputs.version }}
 
     steps:
       - name: Checkout code
@@ -73,6 +76,10 @@ jobs:
           echo "Tagged $next."
           echo "version=$next" >> "$GITHUB_OUTPUT"
 
+      - name: Name the newest version
+        id: newest
+        run: echo "version=$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+[a-z]*$' | sort -V | tail -1)" >> "$GITHUB_OUTPUT"
+
   # The archive holds what the repository holds at that version, plus the
   # PHP packages without the development ones and the built interface. It
   # is built with the oldest PHP version the application supports.
@@ -83,6 +90,9 @@ jobs:
 
     env:
       VERSION: ${{ needs.tag.outputs.version }}
+      # The name compose.yaml asks for, and the version it starts.
+      IMAGE: ghcr.io/wrklst/label-office
+      LABEL_OFFICE_VERSION: ${{ needs.tag.outputs.version }}
       # Building the interface starts the application, which wants a database.
       DB_CONNECTION: sqlite
       DB_DATABASE: database/database.sqlite
@@ -129,3 +139,63 @@ jobs:
         run: |
           gh release view "$VERSION" > /dev/null 2>&1 || gh release create "$VERSION" --title "$VERSION" --notes-from-tag --verify-tag
           gh release upload "$VERSION" "label-office-$VERSION.tar.gz" --clobber
+
+      # The recipe is the one of the branch this workflow runs on, so that a version
+      # tagged before the recipe changed can be built again with the newer one.
+      - name: Checkout the recipe of the image
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: recipe
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build --build-arg "VERSION=$VERSION" --file recipe/Dockerfile --tag "$IMAGE:$VERSION" "dist/label-office-$VERSION"
+
+      # Starts the image the way compose.yaml tells people to and follows a first sign-in: the
+      # account is made and asks for a code, and the worker writes the email with the code to its log.
+      - name: Try the image
+        working-directory: recipe
+        run: |
+          docker compose up --detach --wait --wait-timeout 300
+
+          curl -fsS -o /dev/null http://localhost:8080/up
+          curl -fsS -o /dev/null http://localhost:8080/favicon.ico
+          docker compose exec -T app php artisan royalties:create-user smoke@example.com --name="Smoke Test"
+
+          curl -fsS -o /dev/null --cookie-jar cookies http://localhost:8080/login/code
+          token=$(grep XSRF-TOKEN cookies | cut -f7 | php -r 'echo urldecode(trim(stream_get_contents(STDIN)));')
+          curl -fsS -o /dev/null --cookie cookies -H "X-XSRF-TOKEN: $token" --data 'email=smoke@example.com' http://localhost:8080/login/code
+
+          for attempt in $(seq 30); do
+            docker compose logs worker > worker.log 2>&1
+            grep -q 'Your sign-in code' worker.log && break
+            sleep 2
+          done
+          grep -q 'Your sign-in code' worker.log
+
+          # The programs the application calls, and a copy of the database as a backup makes it.
+          docker compose exec -T app ffmpeg -version > /dev/null
+          docker compose exec -T app pdftotext -v > /dev/null 2>&1
+          docker compose exec -T app sh -c 'MYSQL_PWD=$DB_PASSWORD mariadb-dump --single-transaction --no-tablespaces --host=$DB_HOST --user=$DB_USERNAME $DB_DATABASE > /dev/null'
+
+          docker compose ps
+          test "$(docker compose ps --status running --quiet | wc -l)" -eq 4
+
+      - name: Show what the containers said
+        if: failure()
+        working-directory: recipe
+        run: docker compose logs --tail 300
+
+      - name: Publish the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWEST: ${{ needs.tag.outputs.newest }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION"
+
+          # "latest" is the newest version, not an older one that was built again.
+          if [ "$VERSION" = "$NEWEST" ]; then
+            docker tag "$IMAGE:$VERSION" "$IMAGE:latest"
+            docker push "$IMAGE:latest"
+          fi

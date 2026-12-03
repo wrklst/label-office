@@ -22,7 +22,8 @@ Schedule::command('royalties:research-airplay')->dailyAt('06:30')->withoutOverla
 // Does nothing unless a backup is due at the hour set under Settings → Backups, or one was asked for there.
 Schedule::command('royalties:backup --scheduled')->everyMinute()->withoutOverlapping(720)->onOneServer()->runInBackground();
 
-Schedule::command('horizon:snapshot')->everyFiveMinutes();
+// Horizon keeps its numbers in Redis: with the queue elsewhere there is nothing to record and no Redis to ask.
+Schedule::command('horizon:snapshot')->everyFiveMinutes()->when(fn (): bool => config('queue.default') === 'redis');
 
 Schedule::call(fn () => DirectUploads::prune())->name('prune-unreported-uploads')->dailyAt('03:30')->onOneServer();
 

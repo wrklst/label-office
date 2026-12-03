@@ -1,0 +1,87 @@
+# Label Office with its database. In the folder this file is in:
+#
+#     docker compose up -d
+#     docker compose exec app php artisan royalties:create-user you@example.com --name="Your Name"
+#
+# Settings go into a file "label-office.env" beside this one, one KEY=value
+# per line: APP_URL, the address the installation is opened at, when that is
+# not http://localhost:8080, and the mail account. The handbook has the rest
+# under "With Docker":
+# https://github.com/wrklst/label-office/blob/main/docs/02-installation.md
+
+x-label-office: &label-office
+    image: ghcr.io/wrklst/label-office:${LABEL_OFFICE_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+        DB_CONNECTION: mariadb
+        DB_HOST: db
+        DB_DATABASE: label_office
+        DB_USERNAME: label_office
+        # ponytail: a fixed password, as the database is reachable from these containers only. Change it here and under "db" before the first start if that is not enough.
+        DB_PASSWORD: label_office
+    env_file:
+        - path: label-office.env
+          required: false
+    volumes:
+        - storage:/var/www/html/storage
+
+services:
+    app:
+        <<: *label-office
+        ports:
+            - '8080:8080'
+        depends_on:
+            db:
+                condition: service_healthy
+        healthcheck:
+            # The application answers requests for the host in APP_URL only, so the check asks for that host.
+            test:
+                - CMD-SHELL
+                - >-
+                    curl -fsS -o /dev/null
+                    -H "Host: $$(php -r 'echo parse_url(getenv("APP_URL"), PHP_URL_HOST);')"
+                    http://127.0.0.1:8080/up
+            start_period: 2m
+            interval: 15s
+            timeout: 5s
+            retries: 3
+
+    # Does the work that waits in the queue: sends the emails, converts audio, reads receipts, researches airplay.
+    worker:
+        <<: *label-office
+        command: php artisan queue:work
+        stop_signal: SIGTERM
+        # A job that is running is finished first; the longest, an audio conversion, may take eleven minutes.
+        stop_grace_period: 12m
+        depends_on: &database-is-up-to-date
+            app:
+                condition: service_healthy
+
+    # Starts what happens by itself: backups, the Bandcamp sync, recurring costs.
+    scheduler:
+        <<: *label-office
+        command: php artisan schedule:work
+        stop_signal: SIGTERM
+        depends_on: *database-is-up-to-date
+
+    db:
+        image: mariadb:10.11
+        restart: unless-stopped
+        environment:
+            MARIADB_DATABASE: label_office
+            MARIADB_USER: label_office
+            MARIADB_PASSWORD: label_office
+            MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        volumes:
+            - database:/var/lib/mysql
+        healthcheck:
+            test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+            start_period: 30s
+            interval: 10s
+            timeout: 5s
+            retries: 3
+
+volumes:
+    # Release files, logs and the key that encrypts stored passwords.
+    storage:
+    database:

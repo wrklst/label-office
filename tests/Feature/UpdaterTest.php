@@ -215,6 +215,16 @@ test('the settings page shows the version and takes the request and the schedule
         ->and(updateScriptRan())->toBeFalse();
 });
 
+test('an installation without git runs the version it was built as', function (?string $builtAs, string $version) {
+    fakeRepository(['git describe*' => 128]);
+    config(['app.version' => $builtAs]);
+
+    expect(Updater::current())->toBe($version);
+})->with([
+    'a Docker image' => ['v1.4.0', 'v1.4.0'],
+    'an archive that was told none' => [null, 'unknown'],
+]);
+
 test('an update that cannot run is not taken as a request', function () {
     fakeRepository(['git status*' => " M routes/web.php\n"]);
     $admin = labelAdmin(Label::factory()->create());

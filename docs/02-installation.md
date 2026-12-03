@@ -65,9 +65,55 @@ php artisan key:generate
 php artisan migrate --force
 ```
 
-Continue with [Configuration](03-configuration.md) and [Deployment](04-deployment.md) as for an installation from git. The archive is also what a package for a server system such as YunoHost, or a container image, is built from.
+Continue with [Configuration](03-configuration.md) and [Deployment](04-deployment.md) as for an installation from git. The archive is also what the Docker image below is built from, and what a package for a server system such as YunoHost can be built from.
 
 An installation from an archive is no git clone, so it cannot update itself and **Settings → Updates** says so. To update, unpack the newer archive, move `.env` and the folder `storage` over from the old installation, and run `php artisan migrate --force` and `php artisan optimize` in the new one.
+
+### With Docker
+
+Every version is also published as a Docker image, `ghcr.io/wrklst/label-office`, built from the release archive. It holds the web server (Apache with PHP 8.4), ffmpeg, poppler-utils and the MariaDB client, so the server needs Docker with Compose 2.24 or newer and nothing else from the table above. The image is made for 64-bit Intel and AMD processors (`amd64`).
+
+`compose.yaml` from the repository starts it together with a MariaDB database:
+
+```sh
+mkdir label-office && cd label-office
+curl -LO https://raw.githubusercontent.com/wrklst/label-office/main/compose.yaml
+docker compose up -d
+docker compose exec app php artisan royalties:create-user you@example.com --name="Your Name"
+```
+
+The application is then at `http://localhost:8080`. Until a mail account is entered, emails are written to the log instead of being sent: `docker compose logs worker` shows the email with the sign-in code.
+
+| Container   | What it does                                                                    |
+| ----------- | ------------------------------------------------------------------------------- |
+| `app`       | The web server, on port 8080. At every start it brings the database up to date. |
+| `worker`    | The queue. It waits in the database, so there is neither Redis nor Horizon.     |
+| `scheduler` | Starts what runs by itself, see [Command line](50-command-line.md).             |
+| `db`        | MariaDB 10.11. It is reachable from the other three containers only.            |
+
+Release files, logs and the application key are in the volume `storage`, the database is in the volume `database`. Back up both.
+
+**Settings** go into a file `label-office.env` beside `compose.yaml`, with the same `KEY=value` lines that [Configuration](03-configuration.md) describes for `.env`. Only the database is set in `compose.yaml` itself. After a change, run `docker compose up -d` again.
+
+```ini
+APP_URL=https://office.example.com
+TRUSTED_PROXIES=*
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.example.com
+MAIL_PORT=587
+MAIL_USERNAME=office@example.com
+MAIL_PASSWORD=your-password
+MAIL_FROM_ADDRESS=office@example.com
+```
+
+- **`APP_URL`** has to be the address people open, as soon as that is not `http://localhost:8080`. A request for any other host is refused with "400 Bad Request", and the `worker` and the `scheduler` wait until the `app` container answers under that name.
+- **HTTPS:** the image speaks plain HTTP. On a server others reach, put a reverse proxy that holds the certificate in front (Caddy, Traefik, nginx), set `TRUSTED_PROXIES` as described under "Behind a reverse proxy" in [Configuration](03-configuration.md), and change the port in `compose.yaml` to `127.0.0.1:8080:8080` so that only the proxy reaches it. The proxy has to allow uploads of 1 GB.
+- **The application key** is made on the first start and kept in the volume as `storage/app/key`. It encrypts the passwords stored under **Settings → Connections**; keep a copy outside the server. To use a key of your own instead, set `APP_KEY` in `label-office.env`.
+- **The log** of the web server and the worker is what `docker compose logs` shows. Everything, including what the scheduler starts, is also in `storage/logs` inside the volume, one file a day, kept for 14 days.
+
+**Updating:** `docker compose pull` and then `docker compose up -d` fetch the newest version and start it; the `app` container runs the migrations. The installation is no git clone, so **Settings → Updates** says that it cannot update itself. To stay on one version, start with `LABEL_OFFICE_VERSION=v0.0.9beta docker compose up -d`, with a version as listed under Releases.
+
+To build the image yourself, for example on a server with an ARM processor, unpack a release archive newer than v0.0.9beta, which holds the `Dockerfile`, and run `docker build --build-arg VERSION=$VERSION -t ghcr.io/wrklst/label-office:latest .` in its folder. `docker compose up -d` then starts the image you built.
 
 ## Create the first account
 

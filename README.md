@@ -214,6 +214,22 @@ instead of being sent, so read the code from there.
 
 Step by step, including MySQL: [docs/02-installation.md](docs/02-installation.md).
 
+### With Docker
+
+Every version is also published as an image, `ghcr.io/wrklst/label-office`
+(amd64). [compose.yaml](compose.yaml) starts it with a MariaDB database, a
+queue worker and the scheduler:
+
+```sh
+curl -LO https://raw.githubusercontent.com/wrklst/label-office/main/compose.yaml
+docker compose up -d
+docker compose exec app php artisan royalties:create-user you@example.com --name="Your Name"
+```
+
+Open `http://localhost:8080`; `docker compose logs worker` shows the email with
+the sign-in code until a mail account is entered. Settings, HTTPS and updating:
+[docs/02-installation.md](docs/02-installation.md#with-docker).
+
 ## Trying it locally with Laravel Herd
 
 The easiest way to try Label Office on your own computer is

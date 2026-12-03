@@ -294,7 +294,7 @@ php artisan royalties:credit-remixers
 | `royalties:book-recurring-expenses` | Daily at 04:00                                                      |
 | `royalties:research-airplay`        | Daily at 06:30                                                      |
 | `royalties:sync-bandcamp`           | Mondays at 05:00                                                    |
-| `horizon:snapshot`                  | Every five minutes                                                  |
+| `horizon:snapshot`                  | Every five minutes, while the queue is on Redis                     |
 
 A daily job at 03:30 also removes files that were uploaded straight to a bucket and never reported.
 

@@ -17,6 +17,16 @@ APP_URL=https://royalties.example.com
 - `APP_DEBUG` must be `false` on a server anyone else can reach. With `true`, error pages show internals.
 - `APP_ENV` also decides where files go in a shared bucket, see "File storage" below.
 
+### Behind a reverse proxy
+
+```ini
+TRUSTED_PROXIES=*
+```
+
+When another server takes the requests and hands them over, such as a proxy that holds the HTTPS certificate in front of the Docker image, the application has to be told that it may believe that server. Otherwise it sees plain HTTP coming from the proxy's address: pages then ask for their scripts and styles over `http://`, which a browser refuses on an HTTPS page, and the sign-in limits count everybody as one visitor.
+
+`*` trusts whichever server hands a request over; use it when only the proxy can reach the application. Otherwise list the proxy's addresses, separated by commas: `TRUSTED_PROXIES=10.0.0.5,10.0.0.6`. Leave the setting out when the web server itself holds the certificate, as in the nginx configuration under [Deployment](04-deployment.md).
+
 ## Database
 
 ```ini
@@ -193,6 +203,7 @@ Nothing to configure here. Each label connects its own Bandcamp account from the
 | Setting                                   | Default                 | Purpose                                                                                           |
 | ----------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
 | `APP_URL`                                 | `http://localhost:8000` | Public address                                                                                    |
+| `TRUSTED_PROXIES`                         | empty                   | Reverse proxies that are believed about HTTPS and the visitor's address                           |
 | `DB_*`                                    | SQLite                  | Database connection                                                                               |
 | `MAIL_*`                                  | `log`                   | Outgoing mail                                                                                     |
 | `QUEUE_CONNECTION`                        | `redis`                 | Where background jobs wait                                                                        |
