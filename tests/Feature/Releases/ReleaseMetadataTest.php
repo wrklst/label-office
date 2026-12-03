@@ -160,6 +160,40 @@ test('the metadata sheet has one line per track with inherited values filled in'
         ->and($rows[1]['track_genre'])->toBe('Electronic');
 });
 
+test('the metadata of one release is a JSON file with the release once and its tracks as a list', function () {
+    $artist = Artist::factory()->create(['label_id' => $this->label->id, 'name' => 'Die Beispiel-Ärzte']);
+    $release = Release::factory()->create(['label_id' => $this->label->id, 'artist_id' => $artist->id, 'name' => 'Übermäßig schön', 'catalog_number' => 'EX/001', 'genre' => 'Electronic', 'subgenre' => null]);
+    Track::factory()->create(['label_id' => $this->label->id, 'release_id' => $release->id, 'name' => 'B Side', 'track_number' => 2, 'duration' => 65]);
+    Track::factory()->create(['label_id' => $this->label->id, 'release_id' => $release->id, 'name' => 'A Side', 'track_number' => 1, 'isrc' => null, 'credits' => ['composers' => ['First Writer', 'Second Writer']]]);
+    Release::factory()->create(['label_id' => $this->label->id, 'name' => 'Another Release']);
+
+    $response = $this->get(route('releases.metadata', ['release' => $release->id, 'format' => 'json']))->assertOk()->assertHeader('Content-Type', 'application/json');
+    $json = $response->streamedContent();
+    $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+
+    expect($response->headers->get('Content-Disposition'))->toContain('ex001-metadata.json')
+        ->and($json)->toContain('Übermäßig schön')->toContain('EX/001')
+        ->and($data)->toMatchArray(['catalog_number' => 'EX/001', 'release_title' => 'Übermäßig schön', 'release_artist' => 'Die Beispiel-Ärzte', 'label' => 'Example Records', 'subgenre' => null])
+        ->and($data)->not->toHaveKey('track_title')
+        ->and(array_column($data['tracks'], 'track_title'))->toBe(['A Side', 'B Side'])
+        ->and($data['tracks'][0])->toMatchArray(['track_number' => 1, 'composers' => 'First Writer, Second Writer', 'track_genre' => 'Electronic', 'isrc' => null])
+        ->and($data['tracks'][0])->not->toHaveKey('release_title')
+        ->and($data['tracks'][1]['duration_seconds'])->toBe(65);
+});
+
+test('the metadata of every release is a JSON list, and a release without tracks has an empty one', function () {
+    Release::factory()->create(['label_id' => $this->label->id, 'name' => 'First', 'catalog_number' => 'EX001']);
+    Release::factory()->create(['label_id' => $this->label->id, 'name' => 'Second', 'catalog_number' => 'EX002']);
+    Release::factory()->create(['label_id' => Label::factory(), 'name' => 'Other Label Release']);
+
+    $response = $this->get(route('releases.metadata', ['format' => 'json']))->assertOk();
+    $data = json_decode($response->streamedContent(), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($response->headers->get('Content-Disposition'))->toContain('release-metadata.json')
+        ->and(array_column($data, 'release_title'))->toBe(['First', 'Second'])
+        ->and($data[0]['tracks'])->toBe([]);
+});
+
 test('the metadata sheet can be limited to one release and hides other labels', function () {
     $mine = Release::factory()->create(['label_id' => $this->label->id, 'name' => '=Formula Release']);
     $foreign = Release::factory()->create(['label_id' => Label::factory()]);
@@ -204,8 +238,10 @@ test('the delivery package bundles cover, named audio, the sheet and the label c
         "{$folder}/audio/01 - Example Artist - A Side (2).wav",
         "{$folder}/documents/One Sheet.pdf",
         "{$folder}/metadata.csv",
+        "{$folder}/metadata.json",
         "{$folder}/release.txt",
     ])
+        ->and(json_decode((string) $zip->getFromName("{$folder}/metadata.json"), true)['tracks'][0]['isrc'])->toBe('ZZTST2600001')
         ->and($zip->getFromName("{$folder}/audio/01 - Example Artist - A Side.wav"))->toBe('contents of bounce.wav')
         ->and($zip->getFromName("{$folder}/release.txt"))->toContain('01. Example Artist - A Side  ISRC ZZTST2600001')->toContain('PRESS RELEASE')
         ->and($response->headers->get('Content-Disposition'))->toContain('.zip');

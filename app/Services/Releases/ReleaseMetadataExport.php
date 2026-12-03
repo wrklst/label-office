@@ -5,6 +5,7 @@ namespace App\Services\Releases;
 use App\Enums\ArtistRole;
 use App\Models\Release;
 use App\Models\Track;
+use RuntimeException;
 
 /**
  * The metadata of releases as a flat table, one line per track, in the
@@ -20,6 +21,17 @@ class ReleaseMetadataExport
         'track_artist', 'featuring', 'remixers', 'isrc', 'iswc', 'duration', 'duration_seconds', 'track_explicit', 'track_language',
         'track_genre', 'bpm', 'key', 'composers', 'lyricists', 'producers', 'publishers', 'track_p_line', 'preview_start_seconds',
         'ai_artwork', 'ai_recording', 'ai_composition', 'ai_lyrics',
+    ];
+
+    /**
+     * The columns that describe the release; the others describe one track.
+     *
+     * @var list<string>
+     */
+    private const array RELEASE_COLUMNS = [
+        'catalog_number', 'upc', 'release_title', 'release_version', 'release_artist', 'release_type', 'release_date',
+        'original_release_date', 'preorder_date', 'label', 'genre', 'subgenre', 'language', 'explicit', 'p_line', 'c_line',
+        'status', 'blocked_services', 'blocked_territories', 'ai_artwork',
     ];
 
     /**
@@ -87,6 +99,61 @@ class ReleaseMetadataExport
             'ai_composition' => $track->ai_composition,
             'ai_lyrics' => $track->ai_lyrics,
         ])->all());
+    }
+
+    /**
+     * The metadata of one release for a program to read: the fields of
+     * the sheet under the same names, the release once and its tracks as
+     * a list. A field without a value is null.
+     *
+     * ponytail: several names in one field (composers, remixers, blocked territories) are the sheet's text, joined by commas; make them lists when a program that reads the file asks for it.
+     *
+     * @return array<string, mixed>
+     */
+    public function data(Release $release): array
+    {
+        $rows = array_map(fn (array $row): array => array_map(fn (string|int|null $value): string|int|null => $value === '' ? null : $value, $row), $this->rows($release));
+        $ofRelease = array_flip(self::RELEASE_COLUMNS);
+
+        return [
+            ...array_intersect_key($rows[0], $ofRelease),
+            'tracks' => $release->tracks->isEmpty() ? [] : array_map(fn (array $row): array => array_diff_key($row, $ofRelease), $rows),
+        ];
+    }
+
+    /**
+     * Releases as JSON text: one release as an object, several as a list of them.
+     *
+     * @param  iterable<Release>  $releases
+     */
+    public function json(iterable $releases, bool $asList = false): string
+    {
+        $data = [];
+
+        foreach ($releases as $release) {
+            $data[] = $this->data($release);
+        }
+
+        return json_encode($asList ? $data : $data[0] ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";
+    }
+
+    /**
+     * The metadata of one release as CSV text, for a package.
+     */
+    public function csv(Release $release): string
+    {
+        $stream = fopen('php://temp', 'r+');
+
+        if ($stream === false) {
+            throw new RuntimeException('The metadata sheet could not be created.');
+        }
+
+        $this->write($stream, $this->rows($release));
+        rewind($stream);
+        $csv = (string) stream_get_contents($stream);
+        fclose($stream);
+
+        return $csv;
     }
 
     /**

@@ -6,12 +6,12 @@ How to get Label Office running: what the server needs, the installation itself,
 
 | Component               | Requirement                                                                                                                                                                                                                                                                               |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PHP                     | 8.3 or newer (8.4 and 8.5 are in daily use)                                                                                                                                                                                                                                               |
+| PHP                     | 8.4 or newer (8.4 and 8.5 are in daily use)                                                                                                                                                                                                                                               |
 | PHP extensions          | `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `iconv`, `intl`, `mbstring`, `openssl`, `pcntl`, `pdo` with the driver of your database, `posix`, `redis`, `session`, `simplexml`, `sockets`, `tokenizer`, `xml`, `xmlreader`, `xmlwriter`, `zip`                         |
 | Optional PHP extensions | `gd` for cover thumbnails, `exif` to honour the rotation of photos                                                                                                                                                                                                                        |
 | Composer                | 2.x                                                                                                                                                                                                                                                                                       |
 | Node.js                 | 22 or newer, with npm (only needed to build the interface)                                                                                                                                                                                                                                |
-| Database                | MySQL 8 or SQLite. PostgreSQL is supported by the framework but not tested with this application.                                                                                                                                                                                         |
+| Database                | MySQL 8, MariaDB 10.11 or newer, or SQLite. Every change is tested on SQLite and on MariaDB. PostgreSQL is supported by the framework but not tested with this application.                                                                                                               |
 | Redis                   | For the queue. Optional: see "Without Redis" in [Configuration](03-configuration.md).                                                                                                                                                                                                     |
 | ffmpeg                  | Built with `libmp3lame`, for the MP3 playback copies of audio masters. Optional.                                                                                                                                                                                                          |
 | poppler-utils           | `pdftotext` and `pdftoppm`, for reading PDF receipts with an AI service and lists of plays in the airplay research. Optional.                                                                                                                                                             |
@@ -48,6 +48,26 @@ DB_DATABASE=label_office
 DB_USERNAME=label_office
 DB_PASSWORD=your-password
 ```
+
+For MariaDB the values are the same with `DB_CONNECTION=mariadb`.
+
+### From a release archive, without Composer and Node.js
+
+Every version is also published under [Releases](https://github.com/wrklst/label-office/releases) on GitHub with an archive, `label-office-{version}.tar.gz`. It holds the application as it is in the repository at that version, with the PHP packages installed and the interface built, so the server needs neither Composer nor Node.js. It is built with PHP 8.4 and runs on 8.4 and newer.
+
+```sh
+VERSION=v0.0.10beta   # the version to install, as listed under Releases
+curl -LO "https://github.com/wrklst/label-office/releases/download/$VERSION/label-office-$VERSION.tar.gz"
+tar -xzf "label-office-$VERSION.tar.gz"
+cd "label-office-$VERSION"
+cp .env.example .env              # then enter the database and the mail account in it
+php artisan key:generate
+php artisan migrate --force
+```
+
+Continue with [Configuration](03-configuration.md) and [Deployment](04-deployment.md) as for an installation from git. The archive is also what a package for a server system such as YunoHost, or a container image, is built from.
+
+An installation from an archive is no git clone, so it cannot update itself and **Settings → Updates** says so. To update, unpack the newer archive, move `.env` and the folder `storage` over from the old installation, and run `php artisan migrate --force` and `php artisan optimize` in the new one.
 
 ## Create the first account
 
@@ -91,11 +111,11 @@ The application can update itself to each new tagged version of the repository i
 
 The page **Updates** is shown to the installation admin only. An update asked for there is carried out by the scheduler within a minute, so the scheduler from [Deployment](04-deployment.md) has to run. The page shows the version that runs, **Up to date** or **{version} is available**, and the result of the last update.
 
-The page says **Cannot update itself**, with the reason, and hides the update buttons and the automatic setting, when the installation is not a git clone of the repository (for example a downloaded ZIP), when it is put in place by a deployment tool, or for one of the other reasons in the list below. Then update by deploying or by hand.
+The page says **Cannot update itself**, with the reason, and hides the update buttons and the automatic setting, when the installation is not a git clone of the repository (for example a release archive), when it is put in place by a deployment tool, or for one of the other reasons in the list below. Then update by deploying or by hand.
 
 ### How often a version appears
 
-A scheduled job on GitHub (`.github/workflows/version.yml`, 02:17 UTC) gives `main` the next version tag once a day, when `main` has changed since the last tag and its tests passed. A day without changes or with failing tests brings no version. An installation with automatic updates can therefore receive at most one new version a day, and none on a day nothing was released; it always installs the newest tag, so several missed days become one update. A tag that has been published is never moved or deleted on GitHub, so a version number always means the same code.
+A scheduled job on GitHub (`.github/workflows/version.yml`, 02:17 UTC) gives `main` the next version tag once a day, when `main` has changed since the last tag and its tests passed. A day without changes or with failing tests brings no version. The same job publishes each version under Releases on GitHub with its archive. An installation with automatic updates can therefore receive at most one new version a day, and none on a day nothing was released; it always installs the newest tag, so several missed days become one update. A tag that has been published is never moved or deleted on GitHub, so a version number always means the same code.
 
 What an update does, in this order:
 

@@ -22,9 +22,10 @@ use ZipArchive;
  * form and are not part of the ZIP.
  *
  * Each audio file goes in as a copy that carries the tags of its track,
- * so a file still says what it is once it has left the ZIP.
- *
- * ponytail: no metadata sheet in this ZIP, nobody could tell whether the uploader takes a file that is neither cover nor audio; add 'metadata.csv' to sheets() once it is known to.
+ * so a file still says what it is once it has left the ZIP. The
+ * metadata as a file (CSV, JSON, DDEX) is a download of its own and
+ * part of the full package, not of this ZIP: nobody could tell what
+ * the uploader does with a file that is neither cover nor audio.
  *
  * @see https://help.subvert.fm/hc/en-us/articles/57627270385299
  */

@@ -351,19 +351,20 @@ test('the connections page lists every service with its switch and its options',
     $label = Label::factory()->create([
         'airplay_markets' => ['FR'],
         'importer_settings' => ['bandcamp' => ['disable_fee' => true]],
-        'delivery_settings' => ['distributors' => ['subvert' => false], 'zebralution' => ['number' => '1100a1']],
+        'delivery_settings' => ['distributors' => ['subvert' => false], 'zebralution' => ['number' => '1100a1'], 'ddex' => ['party_id' => 'PADPIDA2014120301U']],
     ]);
 
     $this->actingAs(labelAdmin($label))->get(route('connections.edit'))->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('services', fn ($services): bool => collect($services)->pluck('key')->all() === ['zebralution', 'bandcamp', 'subvert', 'rightz-audio']
-                && collect($services)->pluck('enabled')->all() === [true, true, false, true])
+            ->where('services', fn ($services): bool => collect($services)->pluck('key')->all() === ['zebralution', 'bandcamp', 'subvert', 'rightz-audio', 'ddex']
+                && collect($services)->pluck('enabled')->all() === [true, true, false, true, true])
             ->where('services.0.kind', 'Distributor')
+            ->where('ddex', ['party_id' => 'PADPIDA2014120301U', 'recipient_party_id' => null, 'recipient_name' => null])
             ->where('zebralution.number', '1100a1')->where('zebralution.price_group', 20)
             ->where('zebralution.work_rights_options.1', 'licensed to distributor by label')
             ->where('bandcamp.disable_fee', true)->where('bandcamp.exclude_physical', false)
             ->where('search.airplay_markets', ['FR'])
-            ->where('label.services', ['zebralution', 'bandcamp', 'rightz-audio']));
+            ->where('label.services', ['zebralution', 'bandcamp', 'rightz-audio', 'ddex']));
 });
 
 test('the Zebralution card stores its switch and its delivery fields and no other card changes', function () {
@@ -408,6 +409,24 @@ test('the Bandcamp card stores its options and its switch and leaves Zebralution
         ->and($label->usesService('bandcamp'))->toBeFalse();
 });
 
+test('the DDEX card stores the party IDs written without their hyphens and leaves Zebralution alone', function () {
+    $label = Label::factory()->create(['delivery_settings' => ['zebralution' => ['number' => '1100a1']]]);
+    $this->actingAs(labelAdmin($label));
+
+    $this->put(route('connections.service', 'ddex'), [
+        'enabled' => '1', 'party_id' => ' pa-dpida-2014120301-u ', 'recipient_party_id' => 'PADPIDA2015010310U', 'recipient_name' => '',
+    ])->assertSessionHasNoErrors()->assertInertiaFlash('toast.message', 'DDEX saved.');
+
+    $stored = ['party_id' => 'PADPIDA2014120301U', 'recipient_party_id' => 'PADPIDA2015010310U', 'recipient_name' => null];
+
+    expect($label->refresh()->delivery_settings)->toBe(['zebralution' => ['number' => '1100a1'], 'distributors' => ['ddex' => true], 'ddex' => $stored]);
+
+    // A card that sends only its switch leaves the fields alone.
+    $this->put(route('connections.service', 'ddex'), ['enabled' => '0'])->assertSessionHasNoErrors();
+
+    expect($label->refresh()->deliverySetting('ddex'))->toBe($stored)->and($label->usesService('ddex'))->toBeFalse();
+});
+
 test('a service card refuses what is not its own and a service this installation does not know', function (string $service, array $input, string $error) {
     $label = Label::factory()->create();
 
@@ -420,6 +439,8 @@ test('a service card refuses what is not its own and a service this installation
     'a Zebralution price group that does not exist' => ['zebralution', ['number' => '1', 'price_group' => 15], 'price_group'],
     'Zebralution rights in other words' => ['zebralution', ['number' => '1', 'work_rights' => 'ours'], 'work_rights'],
     'a country of origin that is no code' => ['zebralution', ['number' => '1', 'origin_country' => 'Germany'], 'origin_country'],
+    'a DDEX party ID that is none' => ['ddex', ['party_id' => 'Example Records'], 'party_id'],
+    'a DDEX party ID of the recipient that is none' => ['ddex', ['party_id' => 'PADPIDA2014120301U', 'recipient_party_id' => '4000000000017'], 'recipient_party_id'],
 ]);
 
 test('a service this installation does not know has no card', function () {

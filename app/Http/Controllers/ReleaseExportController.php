@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Release;
 use App\Services\Releases\BandcampPackage;
+use App\Services\Releases\DdexMessage;
 use App\Services\Releases\ReleaseMetadataExport;
 use App\Services\Releases\ReleasePackage;
 use App\Services\Releases\SubvertPackage;
@@ -20,7 +21,7 @@ class ReleaseExportController extends Controller
 
     /**
      * The metadata of every release, or of one, as a CSV sheet with one
-     * line per track.
+     * line per track, or with "format=json" as a file programs read.
      */
     public function metadata(Request $request, ReleaseMetadataExport $export): StreamedResponse
     {
@@ -32,9 +33,13 @@ class ReleaseExportController extends Controller
 
         abort_if($request->integer('release') !== 0 && $releases->isEmpty(), 404);
 
-        $name = $releases->count() === 1 && $request->integer('release') !== 0
-            ? str($releases[0]->catalog_number ?: $releases[0]->name)->slug().'-metadata.csv'
-            : 'release-metadata.csv';
+        $one = $request->integer('release') !== 0;
+        $format = $request->query('format') === 'json' ? 'json' : 'csv';
+        $name = ($one ? str($releases[0]->catalog_number ?: $releases[0]->name)->slug().'-metadata' : 'release-metadata').".{$format}";
+
+        if ($format === 'json') {
+            return response()->streamDownload(fn () => print ($export->json($releases, asList: ! $one)), $name, ['Content-Type' => 'application/json']);
+        }
 
         return response()->streamDownload(function () use ($releases, $export): void {
             $stream = fopen('php://output', 'w');
@@ -46,6 +51,23 @@ class ReleaseExportController extends Controller
             $export->write($stream, $releases->flatMap(fn (Release $release): array => $export->rows($release)));
             fclose($stream);
         }, $name, ['Content-Type' => 'text/csv']);
+    }
+
+    /**
+     * One release as a DDEX release message. While the party IDs or
+     * something a recipient identifies the release by are missing, the
+     * release page says what instead.
+     */
+    public function ddex(Release $release, DdexMessage $message): StreamedResponse|RedirectResponse
+    {
+        $release->load(['artist', 'artists', 'label', 'tracks.artist', 'tracks.artists']);
+        $problems = $message->problems($release);
+
+        if ($problems !== []) {
+            return to_route('releases.show', $release)->withErrors(['ddex_message' => implode("\n", $problems)]);
+        }
+
+        return response()->streamDownload(fn () => print ($message->xml($release)), $message->fileName($release), ['Content-Type' => 'application/xml']);
     }
 
     /**

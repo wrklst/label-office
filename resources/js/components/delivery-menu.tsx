@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
     bandcampPackage,
+    ddex,
     discogs,
     metadata,
     musicbrainz,
@@ -35,12 +36,15 @@ import {
  */
 export function DeliveryMenu({ releaseId }: { releaseId: number }) {
     const { errors, label } = usePage().props;
-    const store = errors?.zebralution_package
-        ? 'Zebralution'
-        : errors?.bandcamp_package
-          ? 'Bandcamp'
-          : 'Subvert';
+    const store = errors?.ddex_message
+        ? 'DDEX'
+        : errors?.zebralution_package
+          ? 'Zebralution'
+          : errors?.bandcamp_package
+            ? 'Bandcamp'
+            : 'Subvert';
     const problems = (
+        errors?.ddex_message ??
         errors?.zebralution_package ??
         errors?.bandcamp_package ??
         errors?.subvert_package ??
@@ -54,7 +58,8 @@ export function DeliveryMenu({ releaseId }: { releaseId: number }) {
     const options = [
         {
             label: 'Full package',
-            description: 'All masters, cover, artwork, documents and metadata.',
+            description:
+                'All masters, cover, artwork and documents, with the metadata as CSV, JSON and DDEX.',
             href: packageMethod.url(releaseId),
         },
         ...(uses('subvert')
@@ -92,6 +97,24 @@ export function DeliveryMenu({ releaseId }: { releaseId: number }) {
             description: 'Release and track metadata as a spreadsheet.',
             href: metadata.url({ query: { release: releaseId } }),
         },
+        {
+            label: 'Metadata JSON',
+            description:
+                'The same metadata as a file for programs: the release with its tracks as a list.',
+            href: metadata.url({
+                query: { release: releaseId, format: 'json' },
+            }),
+        },
+        ...(uses('ddex')
+            ? [
+                  {
+                      label: 'DDEX message',
+                      description:
+                          'The release in the format distributors and stores exchange (ERN 4.3): metadata only, no files and no deals.',
+                      href: ddex.url(releaseId),
+                  },
+              ]
+            : []),
     ];
     const databases = [
         {
@@ -163,12 +186,16 @@ export function DeliveryMenu({ releaseId }: { releaseId: number }) {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>
-                            The {store} ZIP cannot be made yet
+                            The{' '}
+                            {store === 'DDEX' ? 'DDEX message' : `${store} ZIP`}{' '}
+                            cannot be made yet
                         </DialogTitle>
                         <DialogDescription>
-                            {store === 'Zebralution'
-                                ? 'Zebralution sends a release back when any of this is missing. Fix the following, then try again.'
-                                : `${store} needs the cover and one audio file per track. Fix the following under Files, then try again.`}
+                            {store === 'DDEX'
+                                ? 'A DDEX message names who sends and who receives it by their party IDs, and the release and its tracks by their codes. Fix the following, then try again.'
+                                : store === 'Zebralution'
+                                  ? 'Zebralution sends a release back when any of this is missing. Fix the following, then try again.'
+                                  : `${store} needs the cover and one audio file per track. Fix the following under Files, then try again.`}
                         </DialogDescription>
                     </DialogHeader>
                     <ul

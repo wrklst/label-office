@@ -54,6 +54,11 @@ type Props = {
         work_rights: string;
         work_rights_options: string[];
     };
+    ddex: {
+        party_id: string | null;
+        recipient_party_id: string | null;
+        recipient_name: string | null;
+    };
     search: {
         connected: boolean;
         login: string | null;
@@ -1002,6 +1007,60 @@ function ZebralutionOptions({
     );
 }
 
+function DdexOptions({
+    ddex,
+    errors,
+    enabled,
+}: {
+    ddex: Props['ddex'];
+    errors: Record<string, string>;
+    enabled: boolean;
+}) {
+    return (
+        <div className={enabled ? 'grid gap-4 sm:grid-cols-2' : 'hidden'}>
+            <Field
+                label="Party ID of the label"
+                htmlFor="ddex_party_id"
+                error={errors.party_id}
+                hint="The ID DDEX gave the label with its implementation licence, which is free at ddex.net. It names the label as the sender of every message."
+                className="sm:col-span-2"
+            >
+                <Input
+                    id="ddex_party_id"
+                    name="party_id"
+                    defaultValue={ddex.party_id ?? ''}
+                    placeholder="PADPIDA2014120301U"
+                    className="font-mono"
+                />
+            </Field>
+            <Field
+                label="Party ID of the recipient"
+                htmlFor="ddex_recipient_party_id"
+                error={errors.recipient_party_id}
+                hint="Whoever takes the message, a distributor or a store, tells you theirs."
+            >
+                <Input
+                    id="ddex_recipient_party_id"
+                    name="recipient_party_id"
+                    defaultValue={ddex.recipient_party_id ?? ''}
+                    className="font-mono"
+                />
+            </Field>
+            <Field
+                label="Name of the recipient"
+                htmlFor="ddex_recipient_name"
+                error={errors.recipient_name}
+            >
+                <Input
+                    id="ddex_recipient_name"
+                    name="recipient_name"
+                    defaultValue={ddex.recipient_name ?? ''}
+                />
+            </Field>
+        </div>
+    );
+}
+
 function BandcampOptions({
     bandcamp,
     enabled,
@@ -1032,8 +1091,9 @@ function BandcampOptions({
 function ServiceCards({
     services,
     zebralution,
+    ddex,
     bandcamp,
-}: Pick<Props, 'services' | 'zebralution' | 'bandcamp'>) {
+}: Pick<Props, 'services' | 'zebralution' | 'ddex' | 'bandcamp'>) {
     return (
         <>
             {services.map((service) => {
@@ -1091,6 +1151,12 @@ function ServiceCards({
                                         errors={errors}
                                         enabled={enabled}
                                     />
+                                ) : service.key === 'ddex' ? (
+                                    <DdexOptions
+                                        ddex={ddex}
+                                        errors={errors}
+                                        enabled={enabled}
+                                    />
                                 ) : isBandcamp ? (
                                     <BandcampOptions
                                         bandcamp={bandcamp}
@@ -1109,6 +1175,7 @@ function ServiceCards({
 export default function Connections({
     services,
     zebralution,
+    ddex,
     search,
     ai,
     lexware,
@@ -1124,6 +1191,7 @@ export default function Connections({
             <ServiceCards
                 services={services}
                 zebralution={zebralution}
+                ddex={ddex}
                 bandcamp={bandcamp}
             />
             <WebSearch search={search} />

@@ -19,7 +19,7 @@ test('a label that never chose works with every service, and the stored choice o
 
     expect(Label::factory()->create()->services())->toBe(Services::keys())
         ->and($label->usesService('zebralution'))->toBeFalse()
-        ->and($label->services())->toBe(['bandcamp', 'subvert', 'rightz-audio'])
+        ->and($label->services())->toBe(['bandcamp', 'subvert', 'rightz-audio', 'ddex'])
         ->and($label->usesService('example'))->toBeFalse();
 });
 
@@ -38,7 +38,7 @@ test('a service that is switched off no longer shows what is built for it', func
     $this->get(route('play-counts.index'))->assertInertia(fn (Assert $page) => $page->where('zebralutionExport', null));
     $this->get(route('data-imports.create'))->assertInertia(fn (Assert $page) => $page
         ->where('sources', fn ($sources): bool => ! collect($sources)->pluck('key')->contains('zebralution') && collect($sources)->pluck('key')->contains('bandcamp')));
-    $this->get(route('releases.edit', $release->id))->assertInertia(fn (Assert $page) => $page->where('genreOptions', [])->where('label.services', ['bandcamp', 'subvert', 'rightz-audio']));
+    $this->get(route('releases.edit', $release->id))->assertInertia(fn (Assert $page) => $page->where('genreOptions', [])->where('label.services', ['bandcamp', 'subvert', 'rightz-audio', 'ddex']));
     $this->get(route('releases.zebralution-package', $release->id))->assertNotFound();
 });
 
@@ -66,6 +66,7 @@ test('the delivery ZIPs of a switched-off service refuse and the others still an
     'Subvert' => ['subvert', 'releases.subvert-package'],
     'Bandcamp' => ['bandcamp', 'releases.bandcamp-package'],
     'Zebralution' => ['zebralution', 'releases.zebralution-package'],
+    'DDEX' => ['ddex', 'releases.ddex'],
 ]);
 
 test('a delivery ZIP of a service the label works with is not refused as switched off', function (string $route) {
@@ -74,7 +75,7 @@ test('a delivery ZIP of a service the label works with is not refused as switche
 
     // The release has no cover and no tracks: the release page says what is missing instead of a 404.
     $this->actingAs(labelAdmin($label))->get(route($route, $release->id))->assertRedirect(route('releases.show', $release));
-})->with(['releases.subvert-package', 'releases.bandcamp-package', 'releases.zebralution-package']);
+})->with(['releases.subvert-package', 'releases.bandcamp-package', 'releases.zebralution-package', 'releases.ddex']);
 
 test('the Bandcamp page and its sync refuse a label that switched Bandcamp off', function () {
     $this->actingAs(labelAdmin(labelWithout('bandcamp')));
@@ -95,5 +96,5 @@ test('a stored Bandcamp login can still be removed after Bandcamp was switched o
 
 test('the shared label says which services it works with', function () {
     $this->actingAs(labelAdmin(labelWithout('subvert', 'bandcamp')))->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->where('label.services', ['zebralution', 'rightz-audio']));
+        ->assertInertia(fn (Assert $page) => $page->where('label.services', ['zebralution', 'rightz-audio', 'ddex']));
 });

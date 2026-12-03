@@ -29,7 +29,7 @@ Secrets are stored encrypted and never shown again.
 
 ## Services
 
-A label that never chose works with all four, so nothing disappears for an existing label. Each card says what the switch hides in its hint: "Switched off, the label no longer sees its … What is imported stays." Switching a service off hides what is built for it and keeps everything already imported or entered. The generic delivery package (**Full package**) and the **Metadata CSV** are never hidden. Other chapters name the same control "the label works with" the service.
+A label that never chose works with all five, so nothing disappears for an existing label. Each card says what the switch hides in its hint: "Switched off, the label no longer sees its … What is imported stays." Switching a service off hides what is built for it and keeps everything already imported or entered. The generic delivery package (**Full package**), the **Metadata CSV** and the **Metadata JSON** are never hidden. Other chapters name the same control "the label works with" the service.
 
 | Service          | Kind           | What the switch shows                                                                                                                                                                                                          |
 | ---------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -37,12 +37,24 @@ A label that never chose works with all four, so nothing disappears for an exist
 | **Bandcamp**     | Shop           | The **Bandcamp ZIP** under **Delivery**, its statement layouts in the source list, the weekly sync and the Bandcamp page                                                                                                       |
 | **Subvert**      | Shop           | The **Subvert ZIP** under **Delivery**                                                                                                                                                                                         |
 | **Rightz Audio** | Rights society | Its statement layouts in the source list; its airplay comes in with them                                                                                                                                                       |
+| **DDEX**         | Format         | The **DDEX message** under **Delivery** on a release, and the same message in the full package                                                                                                                                 |
 
 A download of a switched-off service answers "not found", and the weekly Bandcamp sync skips the label, also when it is started on the command line with `--label`. A statement of a switched-off service is still recognised when uploaded with **Detect automatically**.
 
 ### Zebralution
 
 Besides the switch, the card holds what goes into every metadata sheet: **Zebralution number** (the number Zebralution gave the label), **Country of origin**, **Price group** and **Rights in compositions and lyrics**. See [Files, audio and delivery](22-files-audio-and-delivery.md#the-zebralution-zip).
+
+### DDEX
+
+DDEX is not a company the label has an account with but the format distributors and stores exchange release data in. The card is used by one feature: the **DDEX message** under **Delivery** on a release, which is also put into the full package; see [Files, audio and delivery](22-files-audio-and-delivery.md#the-ddex-message).
+
+A message names who sends it and who receives it by their DDEX party IDs, so the card holds:
+
+- **Party ID of the label.** DDEX gives it to every organisation that takes out its implementation licence. The licence is free and is needed by whoever works with DDEX's standards; the form at [dpid.ddex.net](https://dpid.ddex.net/) asks for it and answers with the party ID by email.
+- **Party ID of the recipient** and **Name of the recipient.** Whoever takes the message, a distributor or a store, tells you their party ID. The name is optional.
+
+A party ID is printed with hyphens, such as `PA-DPIDA-2014120301-U`, and written into a message without them; type it either way. Without both party IDs the message is not made, and the release page says so.
 
 ### Bandcamp
 

@@ -7,6 +7,7 @@ use App\Enums\ReleaseFileKind;
 use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Models\Track;
+use App\Support\Services;
 use App\Support\WorkingCopy;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -14,12 +15,13 @@ use ZipArchive;
 
 /**
  * Bundles a release for delivery: cover, audio named after the track
- * list, the metadata sheet and a text sheet to copy from when a store
- * such as Bandcamp only offers a web form.
+ * list, the metadata as a sheet, as JSON and, when the label has its
+ * party IDs entered, as a DDEX message, and a text sheet to copy from
+ * when a store such as Bandcamp only offers a web form.
  */
 class ReleasePackage
 {
-    public function __construct(private readonly ReleaseMetadataExport $metadata) {}
+    public function __construct(private readonly ReleaseMetadataExport $metadata, private readonly DdexMessage $ddex) {}
 
     public function folderName(Release $release): string
     {
@@ -82,16 +84,12 @@ class ReleasePackage
             };
         }
 
-        $sheet = fopen('php://temp', 'r+');
+        $zip->addFromString("{$folder}/metadata.csv", $this->metadata->csv($release));
+        $zip->addFromString("{$folder}/metadata.json", $this->metadata->json([$release]));
 
-        if ($sheet === false) {
-            throw new RuntimeException('The metadata sheet could not be created.');
+        if ($release->label->usesService(Services::DDEX) && $this->ddex->problems($release) === []) {
+            $zip->addFromString("{$folder}/ddex.xml", $this->ddex->xml($release));
         }
-
-        $this->metadata->write($sheet, $this->metadata->rows($release));
-        rewind($sheet);
-        $zip->addFromString("{$folder}/metadata.csv", (string) stream_get_contents($sheet));
-        fclose($sheet);
 
         $zip->addFromString("{$folder}/release.txt", $this->labelCopy($release));
 

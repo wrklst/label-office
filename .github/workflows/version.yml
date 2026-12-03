@@ -2,11 +2,18 @@ name: version
 
 # Once a day main gets the next version tag, when it has moved on since
 # the last one and its tests passed. Installations that update themselves
-# look for these tags.
+# look for these tags. Every version is also published as a release with
+# an archive that runs as it is, with the PHP packages installed and the
+# interface built, for servers that install a download instead of a clone.
 on:
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Build the archive of a version that is tagged already, such as v0.0.9beta, instead of tagging the next one'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -16,6 +23,9 @@ jobs:
   tag:
     runs-on: ubuntu-latest
 
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,9 +34,21 @@ jobs:
           fetch-depth: 0
 
       - name: Tag the next version
+        id: tag
         env:
           GH_TOKEN: ${{ github.token }}
+          ASKED_FOR: ${{ inputs.version }}
         run: |
+          if [ -n "$ASKED_FOR" ]; then
+            if ! git rev-parse --verify --quiet "refs/tags/$ASKED_FOR" > /dev/null; then
+              echo "There is no version $ASKED_FOR."
+              exit 1
+            fi
+
+            echo "version=$ASKED_FOR" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           latest=$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+[a-z]*$' | sort -V | tail -1)
           head=$(git rev-parse HEAD)
 
@@ -49,3 +71,61 @@ jobs:
           git tag -a "$next" -m "$next" -m "$(git log --format='- %s' "$latest"..HEAD)"
           git push origin "$next"
           echo "Tagged $next."
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+
+  # The archive holds what the repository holds at that version, plus the
+  # PHP packages without the development ones and the built interface. It
+  # is built with the oldest PHP version the application supports.
+  archive:
+    needs: tag
+    if: needs.tag.outputs.version != ''
+    runs-on: ubuntu-latest
+
+    env:
+      VERSION: ${{ needs.tag.outputs.version }}
+      # Building the interface starts the application, which wants a database.
+      DB_CONNECTION: sqlite
+      DB_DATABASE: database/database.sqlite
+
+    steps:
+      - name: Checkout the version
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.version }}
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Install the packages and build the interface
+        run: |
+          touch database/database.sqlite
+          composer setup
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+      # Only what git tracks goes into the archive, so the environment file and the database made for the build stay out.
+      - name: Pack the archive
+        run: |
+          name="label-office-$VERSION"
+          mkdir -p "dist/$name"
+          git archive HEAD | tar -x -C "dist/$name"
+          cp -R vendor "dist/$name/vendor"
+          cp -R public/build "dist/$name/public/build"
+          tar -czf "$name.tar.gz" -C dist "$name"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$VERSION" > /dev/null 2>&1 || gh release create "$VERSION" --title "$VERSION" --notes-from-tag --verify-tag
+          gh release upload "$VERSION" "label-office-$VERSION.tar.gz" --clobber

@@ -61,6 +61,11 @@ class ConnectionsController extends Controller
                 'work_rights' => $label->deliverySetting('zebralution.work_rights', ZebralutionSheet::WORK_RIGHTS[0]),
                 'work_rights_options' => ZebralutionSheet::WORK_RIGHTS,
             ],
+            'ddex' => [
+                'party_id' => $label->deliverySetting('ddex.party_id'),
+                'recipient_party_id' => $label->deliverySetting('ddex.recipient_party_id'),
+                'recipient_name' => $label->deliverySetting('ddex.recipient_name'),
+            ],
             // A stored connection is shown as what it is, with secrets cut down to a hint.
             'search' => [
                 'airplay_markets' => $label->airplayMarkets(),
@@ -132,6 +137,10 @@ class ConnectionsController extends Controller
                 'price_group' => (int) ($request->validated('price_group') ?? 20),
                 'work_rights' => $request->validated('work_rights') ?? ZebralutionSheet::WORK_RIGHTS[0],
             ];
+        }
+
+        if ($service === Services::DDEX && $request->has('party_id')) {
+            $delivery['ddex'] = $request->safe()->only(['party_id', 'recipient_party_id', 'recipient_name']);
         }
 
         foreach ($service === Services::BANDCAMP ? ['disable_fee', 'exclude_physical'] : [] as $option) {

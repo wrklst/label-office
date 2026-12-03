@@ -165,6 +165,8 @@ When a track has several audio files, the player uses the first uploaded MP3, M4
 
 ## Metadata CSV
 
+The metadata of a release can be downloaded on its own in three forms, all under **Delivery** on the release: as a spreadsheet (this section), as JSON and as a DDEX message (the two sections below). All three are also part of the full package. None of them is put into the Subvert ZIP or the Bandcamp ZIP, which hold what the store's uploader takes.
+
 The metadata CSV is a spreadsheet with one line per track. A release without tracks gets one line.
 
 - For all releases: open **Catalog → Releases** and click **Metadata CSV**. The file is named `release-metadata.csv`.
@@ -188,6 +190,61 @@ composers, lyricists, producers, publishers, track_p_line, preview_start_seconds
 - `duration` is written as minutes and seconds, for example `3:25`; `duration_seconds` as `205`.
 - Text that a spreadsheet program would treat as a formula gets a leading apostrophe.
 
+## Metadata JSON
+
+**Delivery → Metadata JSON** on a release downloads the same metadata as a file for programs to read, named like the CSV, for example `ex001-metadata.json`. It holds the fields of the CSV under the same names: those of the release once, and the tracks as a list under `tracks`, each with the fields of a track.
+
+```json
+{
+    "catalog_number": "EX001",
+    "upc": "4000000000017",
+    "release_title": "Example Release",
+    "release_artist": "Example Artist",
+    "label": "Example Records",
+    "tracks": [
+        {
+            "disc_number": 1,
+            "track_number": 1,
+            "track_title": "Opening",
+            "track_artist": "Example Artist",
+            "isrc": "ZZTST2600001",
+            "duration": "5:11",
+            "duration_seconds": 311,
+            "composers": "First Writer, Second Writer"
+        }
+    ]
+}
+```
+
+- A field without a value is `null`, and a release without tracks has an empty list.
+- Several names in one field, such as `composers`, `remixers` or `blocked_territories`, are one text with commas between them, as in the CSV.
+- Text is written as it is, without the apostrophe the CSV puts in front of what a spreadsheet would read as a formula.
+- The file is always there, whatever services the label works with.
+
+## The DDEX message
+
+**Delivery → DDEX message** on a release downloads the release as a message in DDEX's format, the one distributors and stores exchange release data in. It is a `NewReleaseMessage` of the standard ERN 4.3, named after the catalog number, for example `ex001-ddex.xml`, and it validates against the schema DDEX publishes for that standard.
+
+| In the message              | From                                                                                                                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sender and recipient        | The party IDs entered under **Settings → Connections → DDEX**, with the name of the label and of the recipient                                                                                        |
+| Parties                     | The label, every artist and everyone credited, each listed once                                                                                                                                       |
+| One sound recording a track | ISRC, ISWC, title and version, artists, credits, ℗ line, duration, explicit content and language                                                                                                      |
+| The release                 | UPC / EAN, catalog number, type, title and version, artists, label, ℗ and © lines, genre and subgenre, release date and original release date, explicit content, and the tracks in order disc by disc |
+
+- **Artists** are the main artist and the credits **Primary** (main artist), **Featuring** (featured artist), and **With**, **Versus**, **Meets** and **Presents** (artist). A track without a main artist of its own is by the artists of the release.
+- **Credits** are the remixers, the producers (as studio producers), the composers, the lyricists and the publishers of a track. Someone with several roles is listed once with all of them.
+- **Explicit** becomes `Explicit`, **Clean** becomes `ExplicitContentEdited`, and a release or track without either is `NotExplicit`.
+- A compilation is sent as an album by several artists.
+- A language is written when the field holds a language code such as `en` or `de`.
+- The ℗ and © signs are put in front of a line entered without them, and ISRC and ISWC are written without hyphens and dots.
+
+The message cannot be made while something a recipient reads it by is missing. The release page then lists what: the party ID of the label or of the recipient, the UPC / EAN, the type, the artist or the genre of the release, a track without ISRC or without duration, or a release without tracks.
+
+> **Note:** The message describes the release and nothing else. It names no audio or image files and no deals (where, from when and at which price a store may offer the release), and it does not list each track as a release of its own. A store that takes deliveries in on its own asks for all of that and for a way to send it, which is agreed with each store. Use the message where someone asks for the metadata of a release in DDEX's format.
+
+DDEX gives every organisation that works with its standards a party ID together with its implementation licence, which is free; see [Connections](42-connections.md#ddex). The entry is only shown while the label works with DDEX.
+
 ## The delivery package
 
 **Delivery → Full package** downloads a ZIP archive with everything that belongs to the release. The archive and the folder inside it are named after the catalog number, artist and release name.
@@ -202,13 +259,16 @@ EX001 - Example Artist - Example Release/
   artwork/booklet-page-1.png
   documents/contract.pdf
   metadata.csv
+  metadata.json
+  ddex.xml
   release.txt
 ```
 
 - `cover` is the current cover.
 - `audio/` holds every audio file of the release. A file attached to a track is renamed to track number, artist, title and version. A file without a track keeps its upload name.
 - `artwork/` holds the files of the type Artwork; `documents/` holds documents, videos and other files. Both keep their upload names.
-- `metadata.csv` is the metadata CSV of this release.
+- `metadata.csv` and `metadata.json` are the metadata CSV and the metadata JSON of this release.
+- `ddex.xml` is the DDEX message of this release. It is left out while the message cannot be made, and for a label that does not work with DDEX.
 - `release.txt` is a plain text sheet to copy from when a store only offers a web form: title, artist, label, catalog number, UPC / EAN, format, release date, genre, ℗ and © lines, blocked services and territories, the track list with lengths and ISRCs, the press release and the key facts.
 
 The package always contains the original files, never playback copies or thumbnails. Two files that would get the same name are numbered: the second becomes `name (2)`.

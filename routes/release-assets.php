@@ -11,6 +11,7 @@ Route::middleware(['auth', 'verified', 'label', 'label.admin'])->group(function 
     Route::get('releases/{release}/subvert-package', [ReleaseExportController::class, 'subvertPackage'])->middleware(['service:subvert', 'throttle:12,1'])->name('releases.subvert-package');
     Route::get('releases/{release}/bandcamp-package', [ReleaseExportController::class, 'bandcampPackage'])->middleware(['service:bandcamp', 'throttle:12,1'])->name('releases.bandcamp-package');
     Route::get('releases/{release}/zebralution-package', [ReleaseExportController::class, 'zebralutionPackage'])->middleware(['service:zebralution', 'throttle:12,1'])->name('releases.zebralution-package');
+    Route::get('releases/{release}/ddex', [ReleaseExportController::class, 'ddex'])->middleware('service:ddex')->name('releases.ddex');
     Route::get('releases/{release}/musicbrainz', [ReleaseDatabaseController::class, 'musicBrainz'])->name('releases.musicbrainz');
     Route::get('releases/{release}/musicbrainz/added', [ReleaseDatabaseController::class, 'musicBrainzAdded'])->name('releases.musicbrainz-added');
     Route::get('releases/{release}/discogs', [ReleaseDatabaseController::class, 'discogs'])->name('releases.discogs');

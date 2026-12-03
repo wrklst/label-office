@@ -5,7 +5,7 @@ use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 
-test('the release page lists what keeps the Subvert ZIP from being made', function () {
+test('the release page lists what keeps a store ZIP or the DDEX message from being made', function () {
     Storage::fake('local');
     $scenario = royaltyScenario();
     $scenario['track']->update(['track_number' => 1]);
@@ -23,6 +23,13 @@ test('the release page lists what keeps the Subvert ZIP from being made', functi
         ->click('Bandcamp ZIP')
         ->assertSee('The Bandcamp ZIP cannot be made yet')
         ->assertSee('Track 1 “Example Track” has no audio file.')
+        ->press('Close')
+        ->click('Delivery')
+        ->assertSee('Metadata JSON')
+        ->click('DDEX message')
+        ->assertSee('The DDEX message cannot be made yet')
+        ->assertSee('The DDEX party ID of the label is missing. Enter it under Settings, Connections, DDEX.')
+        ->assertDontSee('ZIP cannot be made yet')
         ->assertNoJavaScriptErrors();
 });
 

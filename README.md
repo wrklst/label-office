@@ -144,9 +144,11 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   release, or build a queue. Masters are kept exactly as uploaded; an MP3
   copy is made for listening.
 - The pages of every release and track on platforms, found by UPC, ISRC, Bandcamp sales and web search, or added by hand.
-- Export of all metadata as a CSV sheet, a delivery package per release, a
+- Export of all metadata as a CSV sheet, the metadata of a release as CSV,
+  JSON and a DDEX release message (ERN 4.3), a delivery package per release, a
   ZIP for Zebralution, a ZIP for [Subvert](https://subvert.fm)'s uploader and
-  one with everything to put a release on Bandcamp.
+  one with everything to put a release on Bandcamp. The audio files of the
+  store ZIPs carry the tags of their tracks.
 - A release opened in MusicBrainz's release editor already filled in, with its
   ISRCs handed on to MagicISRC; for Discogs, a draft filled in with your Discogs
   account by a userscript (at a risk the page states), or a sheet to copy into
@@ -175,12 +177,12 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
 
 | Component      | Requirement                                                                                                                                                                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PHP            | 8.3 or newer                                                                                                                                                                                                                                                 |
+| PHP            | 8.4 or newer                                                                                                                                                                                                                                                 |
 | PHP extensions | `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `iconv`, `intl`, `mbstring`, `openssl`, `pcntl`, `pdo` with your database's driver, `posix`, `redis`, `session`, `simplexml`, `sockets`, `tokenizer`, `xml`, `xmlreader`, `xmlwriter`, `zip` |
 | Optional       | `gd` (cover thumbnails), `exif` (photo rotation)                                                                                                                                                                                                             |
 | Composer       | 2.x                                                                                                                                                                                                                                                          |
 | Node.js        | 22 or newer, to build the interface                                                                                                                                                                                                                          |
-| Database       | MySQL 8 or SQLite                                                                                                                                                                                                                                            |
+| Database       | MySQL 8, MariaDB 10.11 or SQLite                                                                                                                                                                                                                             |
 | Redis          | For the queue (optional, see [Configuration](docs/03-configuration.md))                                                                                                                                                                                      |
 | ffmpeg         | Built with `libmp3lame`, for playback copies of audio (optional)                                                                                                                                                                                             |
 | poppler-utils  | `pdftotext`, `pdftoppm`, for reading PDF receipts (optional)                                                                                                                                                                                                 |

@@ -19,6 +19,8 @@ final class Services
 
     public const string RIGHTZ_AUDIO = 'rightz-audio';
 
+    public const string DDEX = 'ddex';
+
     /**
      * ponytail: a service is added here together with the first thing built for it.
      *
@@ -48,6 +50,12 @@ final class Services
             'kind' => 'Rights society',
             'purpose' => 'Collects neighbouring rights; its statements also tell where tracks were played.',
             'gates' => 'statement layouts.',
+        ],
+        self::DDEX => [
+            'name' => 'DDEX',
+            'kind' => 'Format',
+            'purpose' => 'The format distributors and stores exchange release data in. Used under Delivery on a release, for the DDEX message, which is also part of the full package. A message names who sends it and who receives it by the party IDs DDEX gives out.',
+            'gates' => 'DDEX message under Delivery.',
         ],
     ];
 

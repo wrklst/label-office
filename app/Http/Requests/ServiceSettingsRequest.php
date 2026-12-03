@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\Releases\DdexMessage;
 use App\Services\Releases\ZebralutionSheet;
 use App\Support\Services;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -19,7 +20,14 @@ class ServiceSettingsRequest extends LabelFormRequest
             $this->merge(['origin_country' => strtoupper(trim($this->input('origin_country')))]);
         }
 
-        $this->nullify(['number', 'origin_country', 'price_group', 'work_rights']);
+        // A party ID is printed as "PA-DPIDA-2014120301-U" and written into a message without the hyphens.
+        foreach (['party_id', 'recipient_party_id'] as $id) {
+            if (is_string($this->input($id))) {
+                $this->merge([$id => strtoupper((string) preg_replace('/[\s\-]+/', '', $this->input($id)))]);
+            }
+        }
+
+        $this->nullify(['number', 'origin_country', 'price_group', 'work_rights', 'party_id', 'recipient_party_id', 'recipient_name']);
     }
 
     /**
@@ -39,6 +47,11 @@ class ServiceSettingsRequest extends LabelFormRequest
                 Services::BANDCAMP => [
                     'disable_fee' => ['boolean'],
                     'exclude_physical' => ['boolean'],
+                ],
+                Services::DDEX => [
+                    'party_id' => ['nullable', 'string', 'max:32', 'regex:'.DdexMessage::PARTY_ID],
+                    'recipient_party_id' => ['nullable', 'string', 'max:32', 'regex:'.DdexMessage::PARTY_ID],
+                    'recipient_name' => ['nullable', 'string', 'max:255'],
                 ],
                 default => [],
             },
