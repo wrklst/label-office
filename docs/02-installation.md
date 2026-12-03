@@ -56,7 +56,7 @@ For MariaDB the values are the same with `DB_CONNECTION=mariadb`.
 Every version is also published under [Releases](https://github.com/wrklst/label-office/releases) on GitHub with an archive, `label-office-{version}.tar.gz`. It holds the application as it is in the repository at that version, with the PHP packages installed and the interface built, so the server needs neither Composer nor Node.js. It is built with PHP 8.4 and runs on 8.4 and newer.
 
 ```sh
-VERSION=v0.0.10beta   # the version to install, as listed under Releases
+VERSION=v0.0.9beta    # the version to install, as listed under Releases
 curl -LO "https://github.com/wrklst/label-office/releases/download/$VERSION/label-office-$VERSION.tar.gz"
 tar -xzf "label-office-$VERSION.tar.gz"
 cd "label-office-$VERSION"
