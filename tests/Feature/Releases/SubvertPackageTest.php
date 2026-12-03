@@ -1,17 +1,26 @@
 <?php
 
 use App\Enums\LabelRole;
+use App\Models\Artist;
 use App\Models\Label;
 use App\Models\Payee;
 use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Models\Track;
 use App\Models\User;
+use App\Services\Releases\AudioTags;
+use Illuminate\Process\Factory;
+use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\Process\ExecutableFinder;
 
 beforeEach(function () {
     Storage::fake('local');
+    // ffmpeg writes nothing here, so every file goes in as it is; the tests about tags stand in for it.
+    Process::fake();
     $this->label = Label::factory()->create();
     $this->release = Release::factory()->create(['label_id' => $this->label->id, 'name' => 'Example Release']);
     $this->actingAs(labelAdmin($this->label));
@@ -41,6 +50,19 @@ function subvertFile(Release $release, string $name, array $attributes = [], ?in
     }
 
     return $file;
+}
+
+/**
+ * Stand in for ffmpeg: write the tagged copy, by default one that names the file it was made of.
+ */
+function fakeTagging(?string $copy = null): void
+{
+    Process::fake(function (PendingProcess $process) use ($copy) {
+        $source = $process->command[array_search('-i', $process->command, true) + 1];
+        file_put_contents((string) last($process->command), $copy ?? 'tagged '.file_get_contents($source));
+
+        return Process::result();
+    });
 }
 
 /**
@@ -297,3 +319,165 @@ test('a track without audio on this release is sent with the audio of its record
     expect(zipContents($this->get(route('releases.subvert-package', $this->release))->assertOk()))->toMatchArray(['01 Opening.wav' => 'contents of single master.wav']);
     expect($onAlbum->refresh()->files)->toHaveCount(0);
 });
+
+test('the audio of a store ZIP is a copy that carries the tags of its track, and the master stays as it is', function () {
+    $artist = Artist::factory()->create(['label_id' => $this->label->id, 'name' => 'Example Artist']);
+    $guest = Artist::factory()->create(['label_id' => $this->label->id, 'name' => 'Example Guest']);
+    $this->label->update(['name' => 'Example Records']);
+    $this->release->update([
+        'artist_id' => $artist->id, 'version' => 'Deluxe', 'catalog_number' => 'EX001', 'upc' => '0828768767023',
+        'released_on' => '2026-11-24', 'genre' => 'Techno', 'p_line' => '2026 Example Records',
+    ]);
+    // "u" and its dots as two characters, as a title typed on a Mac may hold them.
+    $first = subvertTrack($this->release, [
+        'artist_id' => $artist->id, 'name' => "Gru\u{0308}n", 'version' => 'Club Mix', 'track_number' => 1, 'isrc' => 'ZZTST2600001',
+        'credits' => ['composers' => ['Ada Example', 'Ben Example']],
+    ]);
+    $first->artists()->attach($guest->id, ['role' => 'featuring', 'position' => 0]);
+    $second = subvertTrack($this->release, ['name' => 'Closing', 'track_number' => 2]);
+    subvertFile($this->release, 'front.jpg', ['kind' => 'cover', 'mime_type' => 'image/jpeg']);
+    $master = subvertFile($this->release, 'one.FLAC', ['track_id' => $first->id]);
+    subvertFile($this->release, 'two.wav', ['track_id' => $second->id]);
+    fakeTagging();
+
+    $response = $this->get(route('releases.subvert-package', $this->release))->assertOk();
+
+    $source = Storage::disk('local')->path($master->path);
+
+    expect(array_values(zipContents($response)))->toBe(['contents of front.jpg', 'tagged contents of one.FLAC', 'tagged contents of two.wav'])
+        ->and(Storage::disk('local')->get($master->path))->toBe('contents of one.FLAC');
+
+    Process::assertRanTimes(fn (PendingProcess $process): bool => is_array($process->command), 2);
+    Process::assertRan(function (PendingProcess $process) use ($source): bool {
+        return $process->timeout === 600 && array_slice($process->command, 0, -1) === [
+            'ffmpeg', '-hide_banner', '-nostdin', '-y', '-protocol_whitelist', 'file,crypto', '-f', 'flac', '-i', $source,
+            '-map', '0', '-c', 'copy', '-fflags', '+bitexact',
+            '-metadata', "title=Gr\u{00FC}n (Club Mix)",
+            '-metadata', 'artist=Example Artist feat. Example Guest',
+            '-metadata', 'album=Example Release (Deluxe)',
+            '-metadata', 'album_artist=Example Artist',
+            '-metadata', 'track=1/2',
+            '-metadata', 'date=2026-11-24',
+            '-metadata', 'genre=Techno',
+            '-metadata', 'copyright=2026 Example Records',
+            '-metadata', 'composer=Ada Example, Ben Example',
+            '-metadata', 'LABEL=Example Records',
+            '-metadata', 'ISRC=ZZTST2600001',
+            '-metadata', 'CATALOGNUMBER=EX001',
+            '-metadata', 'BARCODE=0828768767023',
+            '-f', 'flac',
+        ] && ! file_exists((string) last($process->command));
+    });
+});
+
+test('the tags are written the way each format keeps them', function (string $name, string $format, array $written, array $notWritten) {
+    $this->label->update(['name' => 'Example Records']);
+    $track = subvertTrack($this->release, ['name' => 'Opening', 'track_number' => 1, 'disc_number' => 2, 'isrc' => 'ZZTST2600001']);
+    subvertTrack($this->release, ['name' => 'Earlier', 'track_number' => 1, 'disc_number' => 1]);
+    subvertFile($this->release, 'front.jpg', ['kind' => 'cover', 'mime_type' => 'image/jpeg']);
+    subvertFile($this->release, $name, ['track_id' => $track->id]);
+    subvertFile($this->release, 'earlier.flac', ['track_id' => Track::query()->where('name', 'Earlier')->value('id')]);
+    fakeTagging();
+
+    $this->get(route('releases.subvert-package', $this->release))->assertOk();
+
+    Process::assertRan(fn (PendingProcess $process): bool => array_slice($process->command, -3, 2) === ['-f', $format]
+        && array_diff([...$written, 'track=1/1', 'disc=2/2'], $process->command) === []
+        && array_intersect($notWritten, $process->command) === []);
+})->with([
+    'MP3' => ['one.mp3', 'mp3', ['-id3v2_version', 'TSRC=ZZTST2600001', 'publisher=Example Records'], ['-write_id3v2', 'ISRC=ZZTST2600001']],
+    'AIFF' => ['one.AIF', 'aiff', ['-id3v2_version', '-write_id3v2', 'TSRC=ZZTST2600001', 'publisher=Example Records'], ['LABEL=Example Records']],
+    'WAV' => ['one.wav', 'wav', ['0:a', 'ISRC=ZZTST2600001', 'LABEL=Example Records'], ['-id3v2_version', '-write_id3v2', 'TSRC=ZZTST2600001']],
+]);
+
+test('a WAV also gets its tags as an ID3 block, where umlauts are written unmistakably', function () {
+    $this->release->update(['catalog_number' => 'EX001', 'released_on' => '2026-11-24']);
+    $track = subvertTrack($this->release, ['name' => 'Übergrößen', 'track_number' => 1, 'isrc' => 'ZZTST2600001']);
+    subvertFile($this->release, 'front.jpg', ['kind' => 'cover', 'mime_type' => 'image/jpeg']);
+    subvertFile($this->release, 'one.wav', ['track_id' => $track->id]);
+    // What ffmpeg hands back: a WAV with four bytes of audio.
+    $wav = 'RIFF'.pack('V', 40).'WAVEfmt '.pack('VvvVVvv', 16, 1, 1, 8000, 16_000, 2, 16).'data'.pack('V', 4).'abcd';
+    fakeTagging($wav);
+    $utf16 = fn (string $text): string => "\xFF\xFE".mb_convert_encoding($text, 'UTF-16LE', 'UTF-8');
+
+    $tagged = array_values(zipContents($this->get(route('releases.subvert-package', $this->release))->assertOk()))[1];
+
+    $block = substr($tagged, strlen($wav));
+    $tag = substr($block, 8, unpack('V', $block, 4)[1]);
+    $size = array_values(unpack('C4', $tag, 6));
+
+    // The block says how long it is, and one of odd length is followed by a filler byte.
+    expect(substr($tagged, 0, strlen($wav)))->toBe('RIFF'.pack('V', strlen($tagged) - 8).substr($wav, 8))
+        ->and(substr($block, 0, 4))->toBe('id3 ')
+        ->and(strlen($block))->toBe(8 + strlen($tag) + strlen($tag) % 2)
+        ->and(substr($tag, 0, 6))->toBe("ID3\x03\x00\x00")
+        ->and(($size[0] << 21) + ($size[1] << 14) + ($size[2] << 7) + $size[3])->toBe(strlen($tag) - 10)
+        ->and($tag)->toContain('TIT2'.pack('N', 23)."\x00\x00\x01".$utf16('Übergrößen'))
+        ->toContain('TSRC'.pack('N', 27)."\x00\x00\x01".$utf16('ZZTST2600001'))
+        ->toContain('TYER'.pack('N', 5)."\x00\x00\x00".'2026')
+        ->toContain('TDAT'.pack('N', 5)."\x00\x00\x00".'2411')
+        ->toContain('TXXX'.pack('N', 43)."\x00\x00\x01".$utf16('CATALOGNUMBER')."\x00\x00".$utf16('EX001'));
+});
+
+test('a file that cannot be tagged goes into the ZIP as it is', function (Closure $ffmpeg, string $reason) {
+    $track = subvertTrack($this->release, ['name' => 'Opening', 'track_number' => 1]);
+    subvertFile($this->release, 'front.jpg', ['kind' => 'cover', 'mime_type' => 'image/jpeg']);
+    subvertFile($this->release, 'one.wav', ['track_id' => $track->id]);
+    Process::fake($ffmpeg);
+    Log::spy();
+
+    $response = $this->get(route('releases.subvert-package', $this->release))->assertOk();
+
+    expect(zipContents($response))->toBe(['cover.jpg' => 'contents of front.jpg', '01 Opening.wav' => 'contents of one.wav']);
+    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context['reason'] === $reason);
+})->with([
+    'ffmpeg fails' => [fn () => Process::result(errorOutput: "Invalid data found when processing input\n", exitCode: 183), 'Invalid data found when processing input'],
+    'ffmpeg writes nothing' => [fn () => Process::result(), 'ffmpeg wrote no file.'],
+    'ffmpeg cannot be started' => [fn () => throw new RuntimeException('The command "ffmpeg" could not be found.'), 'The command "ffmpeg" could not be found.'],
+]);
+
+test('ffmpeg is not asked for a format that cannot be tagged, or without anything to write', function () {
+    expect(AudioTags::copy(Storage::disk('local')->path('unused'), 'ogg', ['title' => 'Opening']))->toBeNull()
+        ->and(AudioTags::copy(Storage::disk('local')->path('unused'), 'wav', []))->toBeNull();
+    Process::assertNothingRan();
+});
+
+test('ffmpeg really tags every format, keeps the audio as it is and writes umlauts readably', function (string $extension) {
+    Process::swap(new Factory);
+    $ffmpeg = (string) config('royalties.audio.ffmpeg');
+
+    // A fifth of a second of a 440 Hz tone: 8 kHz, mono, 16 bit.
+    $samples = '';
+    for ($index = 0; $index < 1600; $index++) {
+        $samples .= pack('v', (int) (12_000 * sin(2 * M_PI * 440 * $index / 8000)) & 0xFFFF);
+    }
+    $wav = tempnam(sys_get_temp_dir(), 'tone-');
+    file_put_contents($wav, 'RIFF'.pack('V', 36 + strlen($samples)).'WAVEfmt '.pack('VvvVVvv', 16, 1, 1, 8000, 16_000, 2, 16).'data'.pack('V', strlen($samples)).$samples);
+    $source = "{$wav}.{$extension}";
+    Process::run([$ffmpeg, '-v', 'error', '-y', '-f', 'wav', '-i', $wav, $source])->throw();
+    $audio = fn (string $path): string => Process::run([$ffmpeg, '-v', 'error', '-i', $path, '-map', '0:a', '-f', 'md5', '-'])->throw()->output();
+
+    $copy = AudioTags::copy($source, $extension, [
+        'title' => 'Übergrößen', 'artist' => 'Die Beispiel-Ärzte', 'track' => '1/2', 'date' => '2026-11-24', 'label' => 'Früh Records',
+        'isrc' => 'ZZTST2600001', 'catalog_number' => 'EX001',
+    ]);
+
+    $read = $copy === null ? '' : Process::run([$ffmpeg, '-v', 'error', '-i', $copy, '-f', 'ffmetadata', '-'])->throw()->output();
+    $original = $audio($source);
+    $copied = $copy === null ? '' : $audio($copy);
+    // ffmpeg signs what it writes, and the tone it made here carries that; the copy must not carry it more often.
+    $signed = fn (?string $path): int => $path === null ? 0 : substr_count((string) file_get_contents($path), 'Lavf');
+    $signatures = [$signed($source), $signed($copy)];
+    array_map(fn (?string $path) => $path === null ? null : @unlink($path), [$wav, $source, $copy]);
+
+    expect($copy)->not->toBeNull()
+        ->and($original)->toStartWith('MD5=')
+        ->and($copied)->toBe($original)
+        ->and($read)->toContain('title=Übergrößen', 'artist=Die Beispiel-Ärzte', 'ZZTST2600001')
+        ->and($signatures[1])->toBeLessThanOrEqual($signatures[0]);
+
+    if ($extension === 'wav') {
+        // ffmpeg has no way to write this field into a WAV: it reads it from the ID3 block added behind the audio.
+        expect($read)->toContain('TSRC=ZZTST2600001', 'publisher=Früh Records');
+    }
+})->with(['wav', 'aiff', 'flac', 'mp3'])->skip(fn (): bool => (new ExecutableFinder)->find((string) config('royalties.audio.ffmpeg')) === null, 'ffmpeg is not installed.');

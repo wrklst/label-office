@@ -62,7 +62,7 @@ export function DeliveryMenu({ releaseId }: { releaseId: number }) {
                   {
                       label: 'Subvert ZIP',
                       description:
-                          "Cover and one audio file per track, ready for Subvert's upload form.",
+                          "Cover and one tagged audio file per track, ready for Subvert's upload form.",
                       href: subvertPackage.url(releaseId),
                   },
               ]
@@ -72,7 +72,7 @@ export function DeliveryMenu({ releaseId }: { releaseId: number }) {
                   {
                       label: 'Bandcamp ZIP',
                       description:
-                          'Cover, one lossless file per track and a sheet to copy from, to unpack and add on Bandcamp.',
+                          'Cover, one tagged lossless file per track and a sheet to copy from, to unpack and add on Bandcamp.',
                       href: bandcampPackage.url(releaseId),
                   },
               ]

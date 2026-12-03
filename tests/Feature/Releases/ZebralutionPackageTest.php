@@ -6,6 +6,7 @@ use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Models\Track;
 use App\Services\Releases\ZebralutionSheet;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -208,4 +209,15 @@ test('the Zebralution ZIP is refused for a cover Zebralution does not take', fun
 
 test('the Zebralution ZIP of another label cannot be downloaded', function () {
     $this->get(route('releases.zebralution-package', Release::factory()->create()))->assertNotFound();
+});
+
+test('the masters go to Zebralution as they are, without tags', function () {
+    Process::fake();
+    $track = zebralutionTrack($this->release, ['name' => 'Opening']);
+    zebralutionCover($this->release);
+    zebralutionFile($this->release, 'one.wav', ['track_id' => $track->id]);
+
+    $this->get(route('releases.zebralution-package', $this->release))->assertOk();
+
+    Process::assertNothingRan();
 });

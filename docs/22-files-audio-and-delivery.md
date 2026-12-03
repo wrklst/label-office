@@ -228,6 +228,7 @@ Example Release.zip
 - Each track is sent with one file. Audio belongs to the recording: a track without audio on this release is sent with the audio of the same recording (the same ISRC) from another release, such as the single. A lossless file (WAV, AIFF or FLAC) is preferred over an MP3; among equals, the most recent upload is used. The format is judged by the file ending.
 - Files are numbered by track number. If a track has no number, or two tracks of a disc share one, all tracks are numbered by their position instead.
 - When the release has more than one disc, the disc number comes first: `1-01 Opening.wav`.
+- Each audio file is a copy that carries the tags of its track, so a file still says what it is once it has left the ZIP. The stored master is not changed. See [Tags in the audio files](#tags-in-the-audio-files).
 - Pricing, credits and rights are not part of the ZIP. Enter them on Subvert's form.
 
 If the release is not ready, no file is downloaded. A dialog **The Subvert ZIP cannot be made yet** lists every reason:
@@ -287,8 +288,33 @@ Example Release - Bandcamp.zip
 
 - Files are chosen, named and numbered as in the Subvert ZIP, with one difference: Bandcamp takes WAV, AIFF or FLAC only. A track that only has an MP3 keeps the ZIP from being made, and the release page says which track it is.
 - `release.txt` is the same sheet as in the full package: title, artist, catalog number, UPC / EAN, release date, genre, the track list with ISRCs, the press release and the key facts.
+- The audio files carry the tags of their tracks, as in the Subvert ZIP. See [Tags in the audio files](#tags-in-the-audio-files).
 - Sizes are not checked. Bandcamp's limit per track depends on your account there.
-- Prices, tags and lyrics are entered on Bandcamp.
+- Prices, Bandcamp's own tags and lyrics are entered on Bandcamp.
+
+## Tags in the audio files
+
+In the Subvert ZIP and the Bandcamp ZIP every audio file is a copy with what the catalog knows about its track written into it. A file that is taken out of the ZIP, passed on or found on a disk years later still says which track of which release it is, and a store that reads tags does not have to be told by hand.
+
+| Tag                            | From                                                                                                                                                |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title                          | The track's name, with its version in brackets.                                                                                                     |
+| Artist                         | The track's artists as they are credited, such as "Example Artist feat. Guest".                                                                     |
+| Album, album artist            | The release's name with its version, and the release's artists.                                                                                     |
+| Track and disc number          | The number the file carries in the ZIP and the number of tracks on its disc, such as `3/8`. The disc is written when the release has more than one. |
+| Date                           | The release date.                                                                                                                                   |
+| Genre                          | The track's genre, otherwise the release's.                                                                                                         |
+| Copyright                      | The ℗ line of the track, otherwise of the release, otherwise the release's © line.                                                                  |
+| Composer                       | The composers from the track's credits.                                                                                                             |
+| Label, catalog number, barcode | The label's name, the catalog number and the UPC / EAN of the release.                                                                              |
+| ISRC                           | The track's ISRC.                                                                                                                                   |
+
+- An empty field is not written. A tag the file already had stays unless the catalog has a value for it; in a WAV only those the INFO list has room for.
+- The audio itself is copied, not converted: the copy plays the same samples as the master. The stored master is never changed, and the **Full package** and the Zebralution ZIP hold the masters as they are.
+- MP3 and AIFF get ID3 tags (version 2.3), FLAC gets its comments. WAV gets two things: an ID3 block behind the audio, which is what tagging programs and DJ software read, and the older INFO list, which only has room for title, artist, album, track number, date, genre, copyright and ISRC.
+- Umlauts, accents and other scripts are written so that programs cannot misread them: as UTF-16 in ID3, as UTF-8 in FLAC. A letter typed as two characters ("u" and its dots, as a Mac may store it) is written as one. The one place without an agreed character set is the INFO list of a WAV: it holds UTF-8, and a program that reads only that list and expects the Windows character set there shows "ü" as "Ã¼".
+- Tags are written by ffmpeg. Without ffmpeg on the server, or when ffmpeg cannot read a file as the format its ending names, the file goes into the ZIP as it is, and `storage/logs/laravel.log` says why.
+- What a master carries besides audio and tags is not in the copy: a cover picture inside a WAV, its broadcast and cue blocks, the seek table of a FLAC. A picture inside an MP3, AIFF or FLAC stays.
 
 ## MusicBrainz
 

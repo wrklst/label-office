@@ -21,6 +21,11 @@ use ZipArchive;
  * title. Bonus files, pricing, credits and rights are entered on its
  * form and are not part of the ZIP.
  *
+ * Each audio file goes in as a copy that carries the tags of its track,
+ * so a file still says what it is once it has left the ZIP.
+ *
+ * ponytail: no metadata sheet in this ZIP, nobody could tell whether the uploader takes a file that is neither cover nor audio; add 'metadata.csv' to sheets() once it is known to.
+ *
  * @see https://help.subvert.fm/hc/en-us/articles/57627270385299
  */
 class SubvertPackage
@@ -40,6 +45,9 @@ class SubvertPackage
     protected const array LOSSLESS = ['wav', 'aif', 'aiff', 'flac'];
 
     protected const array LOSSY = ['mp3'];
+
+    /** Whether the audio goes in with the tags of its track, or as the untouched master. */
+    protected const bool TAGS = true;
 
     /** What a zip entry costs on top of its content: headers and its name, generously. */
     private const int ENTRY_OVERHEAD = 1024;
@@ -117,22 +125,38 @@ class SubvertPackage
             $entries[$this->coverName($release).$this->suffix($cover)] = $cover;
         }
 
+        foreach ($this->audio($release) as $name => $audio) {
+            $entries[$name] = $audio['file'];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * The audio of the package: name inside the ZIP => the file sent
+     * for a track, the track and the number it is filed under.
+     *
+     * @return array<string, array{file: ReleaseFile, track: Track, number: int}>
+     */
+    private function audio(Release $release): array
+    {
+        $audio = [];
         $tracks = $this->tracks($release);
         $severalDiscs = $tracks->map(fn (Track $track): int => $track->disc_number ?? 1)->unique()->count() > 1;
         $numbers = $this->numbers($tracks);
         $width = max(2, strlen((string) max([0, ...$numbers])));
 
         foreach ($tracks as $track) {
-            $audio = $this->pick($this->audioFiles($release, $track));
+            $file = $this->pick($this->audioFiles($release, $track));
 
-            if ($audio === null) {
+            if ($file === null) {
                 continue;
             }
 
-            $entries[$this->audioName($release, $track, $numbers[$track->id], $width, $severalDiscs).$this->suffix($audio)] = $audio;
+            $audio[$this->audioName($release, $track, $numbers[$track->id], $width, $severalDiscs).$this->suffix($file)] = ['file' => $file, 'track' => $track, 'number' => $numbers[$track->id]];
         }
 
-        return $entries;
+        return $audio;
     }
 
     /**
@@ -149,12 +173,16 @@ class SubvertPackage
             throw new RuntimeException('The package could not be created.');
         }
 
-        // Files from a bucket are downloaded first and have to stay until the archive is closed.
+        // Files from a bucket are downloaded first and have to stay until the archive is closed, as do the tagged copies.
         $copies = [];
+        $tagged = [];
+        $audio = static::TAGS ? $this->audio($release) : [];
 
         foreach ($this->entries($release) as $name => $file) {
             $copies[] = $copy = WorkingCopy::of($file->disk, $file->path);
-            $zip->addFile($copy->path, $name);
+            $track = $audio[$name] ?? null;
+            $tagged[] = $withTags = $track === null ? null : AudioTags::copy($copy->path, $this->extension($file), AudioTags::of($release, $track['track'], $track['number']));
+            $zip->addFile($withTags ?? $copy->path, $name);
             $zip->setCompressionName($name, ZipArchive::CM_STORE);
         }
 
@@ -162,7 +190,10 @@ class SubvertPackage
             $zip->addFromString($name, $text);
         }
 
-        if (! $zip->close()) {
+        $written = $zip->close();
+        array_map(unlink(...), array_filter($tagged));
+
+        if (! $written) {
             @unlink($path);
 
             throw new RuntimeException('The package could not be written.');

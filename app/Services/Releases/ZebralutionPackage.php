@@ -35,6 +35,9 @@ class ZebralutionPackage extends SubvertPackage
 
     protected const array LOSSY = [];
 
+    /** The masters go to the distributor as they are; what it needs to know is in its sheet. */
+    protected const bool TAGS = false;
+
     public function __construct(private readonly ZebralutionSheet $sheet) {}
 
     public function fileName(Release $release): string
