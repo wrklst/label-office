@@ -56,7 +56,7 @@ For MariaDB the values are the same with `DB_CONNECTION=mariadb`.
 Every version is also published under [Releases](https://github.com/wrklst/label-office/releases) on GitHub with an archive, `label-office-{version}.tar.gz`. It holds the application as it is in the repository at that version, with the PHP packages installed and the interface built, so the server needs neither Composer nor Node.js. It is built with PHP 8.4 and runs on 8.4 and newer.
 
 ```sh
-VERSION=v0.0.9beta    # the version to install, as listed under Releases
+VERSION=v0.0.10beta   # the version to install, as listed under Releases
 curl -LO "https://github.com/wrklst/label-office/releases/download/$VERSION/label-office-$VERSION.tar.gz"
 tar -xzf "label-office-$VERSION.tar.gz"
 cd "label-office-$VERSION"
@@ -111,9 +111,9 @@ MAIL_FROM_ADDRESS=office@example.com
 - **The application key** is made on the first start and kept in the volume as `storage/app/key`. It encrypts the passwords stored under **Settings → Connections**; keep a copy outside the server. To use a key of your own instead, set `APP_KEY` in `label-office.env`.
 - **The log** of the web server and the worker is what `docker compose logs` shows. Everything, including what the scheduler starts, is also in `storage/logs` inside the volume, one file a day, kept for 14 days.
 
-**Updating:** `docker compose pull` and then `docker compose up -d` fetch the newest version and start it; the `app` container runs the migrations. The installation is no git clone, so **Settings → Updates** says that it cannot update itself. To stay on one version, start with `LABEL_OFFICE_VERSION=v0.0.9beta docker compose up -d`, with a version as listed under Releases.
+**Updating:** `docker compose pull` and then `docker compose up -d` fetch the newest version and start it; the `app` container runs the migrations. The installation is no git clone, so **Settings → Updates** says that it cannot update itself. To stay on one version, start with `LABEL_OFFICE_VERSION=v0.0.10beta docker compose up -d`, with a version as listed under Releases.
 
-To build the image yourself, for example on a server with an ARM processor, unpack a release archive newer than v0.0.9beta, which holds the `Dockerfile`, and run `docker build --build-arg VERSION=$VERSION -t ghcr.io/wrklst/label-office:latest .` in its folder. `docker compose up -d` then starts the image you built.
+To build the image yourself, for example on a server with an ARM processor, unpack the release archive of v0.0.10beta or a newer version, which holds the `Dockerfile`, and run `docker build --build-arg VERSION=$VERSION -t ghcr.io/wrklst/label-office:latest .` in its folder. `docker compose up -d` then starts the image you built.
 
 ## Create the first account
 
