@@ -9,8 +9,12 @@
 # under "With Docker":
 # https://github.com/wrklst/label-office/blob/main/docs/02-installation.md
 
+# Compose's own settings go into a file ".env" beside this one:
+# LABEL_OFFICE_PORT, LABEL_OFFICE_VERSION and LABEL_OFFICE_PLATFORM.
 x-label-office: &label-office
     image: ghcr.io/wrklst/label-office:${LABEL_OFFICE_VERSION:-latest}
+    # ponytail: the image is built for Intel and AMD processors only, which a Mac with Apple silicon runs emulated: slower, but enough to try it. linux/arm64 for an image built on an ARM processor; publish an ARM image as well when someone runs it on ARM for real.
+    platform: ${LABEL_OFFICE_PLATFORM:-linux/amd64}
     restart: unless-stopped
     environment:
         DB_CONNECTION: mariadb
@@ -29,7 +33,7 @@ services:
     app:
         <<: *label-office
         ports:
-            - '8080:8080'
+            - '${LABEL_OFFICE_PORT:-8080}:8080'
         depends_on:
             db:
                 condition: service_healthy

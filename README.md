@@ -217,8 +217,8 @@ Step by step, including MySQL: [docs/02-installation.md](docs/02-installation.md
 ### With Docker
 
 Every version is also published as an image, `ghcr.io/wrklst/label-office`
-(amd64). [compose.yaml](compose.yaml) starts it with a MariaDB database, a
-queue worker and the scheduler:
+(amd64; a Mac with Apple silicon runs it emulated). [compose.yaml](compose.yaml)
+starts it with a MariaDB database, a queue worker and the scheduler:
 
 ```sh
 curl -LO https://raw.githubusercontent.com/wrklst/label-office/main/compose.yaml

@@ -71,7 +71,7 @@ An installation from an archive is no git clone, so it cannot update itself and 
 
 ### With Docker
 
-Every version is also published as a Docker image, `ghcr.io/wrklst/label-office`, built from the release archive. It holds the web server (Apache with PHP 8.4), ffmpeg, poppler-utils and the MariaDB client, so the server needs Docker with Compose 2.24 or newer and nothing else from the table above. The image is made for 64-bit Intel and AMD processors (`amd64`).
+Every version is also published as a Docker image, `ghcr.io/wrklst/label-office`, built from the release archive. It holds the web server (Apache with PHP 8.4), ffmpeg, poppler-utils and the MariaDB client, so the server needs Docker with Compose 2.24 or newer and nothing else from the table above. The image is made for 64-bit Intel and AMD processors (`amd64`). A Mac with Apple silicon runs it emulated, with Docker Desktop as with Colima: slower, but enough to try it out.
 
 `compose.yaml` from the repository starts it together with a MariaDB database:
 
@@ -82,7 +82,7 @@ docker compose up -d
 docker compose exec app php artisan royalties:create-user you@example.com --name="Your Name"
 ```
 
-The application is then at `http://localhost:8080`. Until a mail account is entered, emails are written to the log instead of being sent: `docker compose logs worker` shows the email with the sign-in code.
+The application is then at `http://localhost:8080`. Until a mail account is entered, emails are written to the log instead of being sent: `docker compose logs worker` shows the email with the sign-in code. If another program already uses port 8080, choose another one with `LABEL_OFFICE_PORT`, see below.
 
 | Container   | What it does                                                                    |
 | ----------- | ------------------------------------------------------------------------------- |
@@ -106,14 +106,24 @@ MAIL_PASSWORD=your-password
 MAIL_FROM_ADDRESS=office@example.com
 ```
 
+**Compose's own settings** go into a file `.env` beside `compose.yaml`, which Compose reads by itself. The application does not see them.
+
+| Setting                 | Default       | Purpose                                                                                                                     |
+| ----------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `LABEL_OFFICE_PORT`     | `8080`        | The port the application is reached at. `127.0.0.1:8080` lets in only programs on the same server, such as a reverse proxy. |
+| `LABEL_OFFICE_VERSION`  | `latest`      | The version to run, as listed under Releases.                                                                               |
+| `LABEL_OFFICE_PLATFORM` | `linux/amd64` | `linux/arm64` for an image built on an ARM processor, see the end of this section.                                          |
+
+For example, with port 8080 taken by another program: `LABEL_OFFICE_PORT=8090` in `.env`, and `APP_URL=http://localhost:8090` in `label-office.env`.
+
 - **`APP_URL`** has to be the address people open, as soon as that is not `http://localhost:8080`. A request for any other host is refused with "400 Bad Request", and the `worker` and the `scheduler` wait until the `app` container answers under that name.
-- **HTTPS:** the image speaks plain HTTP. On a server others reach, put a reverse proxy that holds the certificate in front (Caddy, Traefik, nginx), set `TRUSTED_PROXIES` as described under "Behind a reverse proxy" in [Configuration](03-configuration.md), and change the port in `compose.yaml` to `127.0.0.1:8080:8080` so that only the proxy reaches it. The proxy has to allow uploads of 1 GB.
+- **HTTPS:** the image speaks plain HTTP. On a server others reach, put a reverse proxy that holds the certificate in front (Caddy, Traefik, nginx), set `TRUSTED_PROXIES` as described under "Behind a reverse proxy" in [Configuration](03-configuration.md), and set `LABEL_OFFICE_PORT=127.0.0.1:8080` so that only the proxy reaches it. The proxy has to allow uploads of 1 GB.
 - **The application key** is made on the first start and kept in the volume as `storage/app/key`. It encrypts the passwords stored under **Settings → Connections**; keep a copy outside the server. To use a key of your own instead, set `APP_KEY` in `label-office.env`.
 - **The log** of the web server and the worker is what `docker compose logs` shows. Everything, including what the scheduler starts, is also in `storage/logs` inside the volume, one file a day, kept for 14 days.
 
-**Updating:** `docker compose pull` and then `docker compose up -d` fetch the newest version and start it; the `app` container runs the migrations. The installation is no git clone, so **Settings → Updates** says that it cannot update itself. To stay on one version, start with `LABEL_OFFICE_VERSION=v0.0.10beta docker compose up -d`, with a version as listed under Releases.
+**Updating:** `docker compose pull` and then `docker compose up -d` fetch the newest version and start it; the `app` container runs the migrations. The installation is no git clone, so **Settings → Updates** says that it cannot update itself. To stay on one version, set it as `LABEL_OFFICE_VERSION`, for example `v0.0.10beta`.
 
-To build the image yourself, for example on a server with an ARM processor, unpack the release archive of v0.0.10beta or a newer version, which holds the `Dockerfile`, and run `docker build --build-arg VERSION=$VERSION -t ghcr.io/wrklst/label-office:latest .` in its folder. `docker compose up -d` then starts the image you built.
+To build the image yourself, for example on a server with an ARM processor, unpack the release archive of v0.0.10beta or a newer version, which holds the `Dockerfile`, and run `docker build --build-arg VERSION=$VERSION -t ghcr.io/wrklst/label-office:latest .` in its folder. On an ARM processor also set `LABEL_OFFICE_PLATFORM=linux/arm64`. `docker compose up -d` then starts the image you built.
 
 ## Create the first account
 
