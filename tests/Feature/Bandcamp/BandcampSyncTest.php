@@ -328,7 +328,7 @@ test('a month whose import fails does not advance the cursor', function () {
         ->and($connection->last_sync_status)->toBe('failed')
         ->and(DataImport::query()->sole()->status)->toBe(ImportStatus::Failed)
         ->and(Transaction::query()->count())->toBe(0);
-});
+})->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'The trigger that makes the import fail is written for SQLite.');
 
 test('a time budget stops after the running month and reports that more is waiting', function () {
     $this->travelTo('2026-04-10 12:00:00');

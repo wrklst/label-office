@@ -87,7 +87,7 @@ class PeriodController extends Controller
     {
         $report = $calculator->forPeriod($period);
         $settledLater = $payouts->laterPayoutPeriods($period);
-        $waiting = Transaction::query()->where('type', TransactionType::Income->value)->whereNull('paid_timestamp')->selectRaw('COUNT(*) as lines, SUM(converted_total) as total')->first();
+        $waiting = Transaction::query()->where('type', TransactionType::Income->value)->whereNull('paid_timestamp')->selectRaw('COUNT(*) as line_count, SUM(converted_total) as total')->first();
         $statements = Statement::query()->where('period_id', $period->id)->where('archived', false)->get()->keyBy('payee_id');
 
         return Inertia::render('periods/show', [
@@ -97,7 +97,7 @@ class PeriodController extends Controller
             'flow' => MoneyFlow::of(Transaction::query()->whereBetween('paid_timestamp', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])),
             'report' => IncomeReport::of(Transaction::query()->whereBetween('paid_timestamp', [$period->starts_on->toDateString(), $period->ends_on->toDateString()])),
             'audit' => $report['audit'],
-            'waiting' => ['lines' => (int) $waiting?->getAttribute('lines'), 'total' => Decimal::parse($waiting?->getAttribute('total')) ?? '0'],
+            'waiting' => ['lines' => (int) $waiting?->getAttribute('line_count'), 'total' => Decimal::parse($waiting?->getAttribute('total')) ?? '0'],
             'payees' => collect($report['payees'])->map(fn (array $payee): array => [
                 'payee_id' => $payee['payee_id'],
                 'payee_name' => $payee['payee_name'],

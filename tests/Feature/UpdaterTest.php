@@ -3,6 +3,7 @@
 use App\Models\Label;
 use App\Support\Updater;
 use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
@@ -83,7 +84,7 @@ test('the database is copied before the update', function () {
 
     expect($backup)->toStartWith($this->storage.'/app/update-backups/')->toEndWith('-before-v1.10.0.sqlite')
         ->and(File::get($backup))->toBe('the database');
-});
+})->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'Only an SQLite database is backed up by copying its file.');
 
 test('without a backup of the database nothing is updated', function () {
     fakeRepository();
@@ -92,7 +93,7 @@ test('without a backup of the database nothing is updated', function () {
     $this->artisan('royalties:update')->expectsOutputToContain('The database file could not be copied.')->assertFailed();
 
     expect(updateScriptRan())->toBeFalse();
-});
+})->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'Only an SQLite database is backed up by copying its file.');
 
 test('an installation that has the newest version is left alone', function () {
     fakeRepository(['git merge-base --is-ancestor v1.10.0 HEAD' => 0]);

@@ -61,10 +61,10 @@ test('mechanicals rates and switches are saved for the release and each track', 
         ->assertSessionHasNoErrors()
         ->assertInertiaFlash('toast.message', 'Rates saved.');
 
-    expect($this->release->refresh())->accounts_mechanicals->toBeTrue()->mechanicals_rate->toEqual('0.091')
-        ->and($on->refresh())->accounts_mechanicals->toBeTrue()->mechanicals_rate->toEqual('0.12')
+    expect($this->release->refresh())->accounts_mechanicals->toBeTrue()->mechanicals_rate->toEqual(0.091)
+        ->and($on->refresh())->accounts_mechanicals->toBeTrue()->mechanicals_rate->toEqual(0.12)
         ->and($off->refresh())->accounts_mechanicals->toBeFalse()->mechanicals_rate->toBeNull()
-        ->and($follows->refresh())->accounts_mechanicals->toBeNull()->ppd_rate->toEqual('9');
+        ->and($follows->refresh())->accounts_mechanicals->toBeNull()->ppd_rate->toEqual(9);
 });
 
 test('PPD rates are saved for the release, its tracks and its items without touching mechanicals', function () {
@@ -79,9 +79,9 @@ test('PPD rates are saved for the release, its tracks and its items without touc
         'items' => [['id' => $item->id, 'rate' => '5.25'], ['id' => $cleared->id, 'rate' => null]],
     ])->assertSessionHasNoErrors();
 
-    expect($this->release->refresh())->ppd_rate->toEqual('2')->accounts_mechanicals->toBeTrue()->mechanicals_rate->toEqual('0.1')
-        ->and($track->refresh())->ppd_rate->toEqual('3')->accounts_mechanicals->toBeFalse()
-        ->and($item->refresh()->ppd_rate)->toEqual('5.25')
+    expect($this->release->refresh())->ppd_rate->toEqual(2)->accounts_mechanicals->toBeTrue()->mechanicals_rate->toEqual(0.1)
+        ->and($track->refresh())->ppd_rate->toEqual(3)->accounts_mechanicals->toBeFalse()
+        ->and($item->refresh()->ppd_rate)->toEqual(5.25)
         ->and($cleared->refresh()->ppd_rate)->toBeNull();
 });
 
@@ -141,5 +141,5 @@ test('the track and item forms accept the switch and the rate the tools read', f
     $this->put(route('items.update', $item), ['release_id' => $this->release->id, 'ppd_rate' => '-1'])->assertSessionHasErrors('ppd_rate');
 
     expect($track->refresh()->accounts_mechanicals)->toBeTrue()
-        ->and($item->refresh()->ppd_rate)->toEqual('4.5');
+        ->and($item->refresh()->ppd_rate)->toEqual(4.5);
 });

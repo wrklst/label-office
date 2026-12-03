@@ -39,9 +39,9 @@ test('the item list puts unassigned items first and counts them', function () {
             ->has('items.data', 3)
             ->where('items.data.0.name', 'Z Unassigned Item')
             ->where('items.data.0.release', null)
-            ->where('items.data.1.name', 'A Assigned Item')
-            ->where('items.data.1.release', ['id' => $release->id, 'name' => 'Example Release', 'catalog_number' => 'EX001'])
-            ->where('items.data.2.name', '[Additionals]')
+            // Among the assigned ones the database decides whether a bracket comes before a letter.
+            ->where('items.data', fn ($items): bool => collect($items)->skip(1)->pluck('name')->sort()->values()->all() === ['A Assigned Item', '[Additionals]']
+                && collect($items)->firstWhere('name', 'A Assigned Item')['release'] === ['id' => $release->id, 'name' => 'Example Release', 'catalog_number' => 'EX001'])
             ->where('unassignedCount', 1));
 });
 

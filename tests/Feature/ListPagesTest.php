@@ -203,8 +203,9 @@ test('the items of a release have pages of their own and sort across them', func
 
     $this->actingAs($admin)->get(route('releases.show', $release))->assertInertia(fn (Assert $page) => $page->has('items.data', 25)->where('items.total', 26));
     $this->actingAs($admin)->get(route('releases.show', [$release, 'items_page' => 2]))->assertInertia(fn (Assert $page) => $page->has('items.data', 1));
+    // The last name comes first, from the second page; where "[Additionals]" falls among letters is up to the database.
     $this->actingAs($admin)->get(route('releases.show', [$release, 'items_sort' => 'name', 'items_direction' => 'desc']))->assertInertia(fn (Assert $page) => $page
-        ->where('items.data.0.is_additionals', true));
+        ->where('items.data', fn ($items): bool => collect($items)->where('is_additionals', false)->pluck('name')->take(2)->all() === ['Item 25', 'Item 24']));
 });
 
 test('the statements and payouts a payee sees have pages of their own and sort across them', function () {

@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    if (DB::getDriverName() !== 'sqlite') {
+        $this->markTestSkipped('These tests back up an SQLite file; on another database the backup calls its dump program.');
+    }
+
     Storage::fake('local');
     Storage::fake('s3');
     Storage::fake('backup');
@@ -25,7 +29,7 @@ beforeEach(function () {
     $this->travelTo('2026-11-24 02:15:00');
 });
 
-afterEach(fn () => File::deleteDirectory($this->scratch));
+afterEach(fn () => File::deleteDirectory($this->scratch ?? ''));
 
 test('the first backup holds every file, the next only what changed, and each can be put together whole', function () {
     Storage::disk('local')->put('releases/1/master.wav', 'master');
