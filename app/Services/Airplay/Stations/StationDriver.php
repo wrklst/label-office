@@ -85,6 +85,16 @@ abstract class StationDriver
     }
 
     /**
+     * What a play found in the station's documents means, kept as the
+     * note of the play when its finding is kept: a list of plays that
+     * were not paid out says so. Null for ordinary pages.
+     */
+    public function note(): ?string
+    {
+        return null;
+    }
+
+    /**
      * Whether a page of the station at this path can show a broadcast of
      * the track. Return false for its overview pages (an artist, a
      * programme list) and for pages about other tracks: they are no findings.

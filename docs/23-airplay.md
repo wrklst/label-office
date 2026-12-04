@@ -126,6 +126,8 @@ Some societies publish lists of radio plays as one large document. The Irish IMR
 
 The research therefore reads the whole document when it finds it, keeps the rows for your track with the finding and takes the station from them. Once such a list was found for one track, it is read for every other track at its next research. A row belongs to the longest of your titles it names: the row of "Title - Example Remix" is the remix's, though it names the title and the artist of the original too.
 
+A play on IMRO's list was not paid out: IMRO could not match it to a registered work, so its royalties were not distributed. A play kept from the list says so in its notes. The writer's society can still claim it with the IMRO identifier of the row. IMRO pays writers and publishers; the label's share of the same broadcast comes from the neighbouring rights society of that country, through your neighbouring rights statements.
+
 Reading PDF documents needs the program `pdftotext` on the server (package `poppler-utils`); without it they show **Page could not be opened**.
 
 For a finding you choose **Keep** (it becomes a play, or a link on the play it belongs to) or **Dismiss**. A dismissed page is not suggested again.

@@ -128,6 +128,7 @@ Optional methods:
 | `queries()`            | The search words to use for this station. A search with `site:` is billed as five.                                                                       |
 | `coversTrack()`        | Return `false` for the paths of the station's overview pages and of pages about other tracks: results there are not kept as findings.                    |
 | `listsManyTracks()`    | Return `true` when the station publishes documents that list the plays of many tracks. One found for any track is then read for every other track.       |
+| `note()`               | Text kept as the note of a play whose finding is kept from the station's pages, such as `Imro` saying that its plays were not paid out.                  |
 
 `describe()` is also given the lines of the page that name the track as a third argument, `string $excerpt = ''`; `Imro` reads the station of a play from the row of a list that way.
 

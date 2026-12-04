@@ -102,6 +102,13 @@ class AirplayResearchController extends Controller
                 ]);
             }
 
+            $note = $stations->forDomain((string) $finding->domain)?->note();
+
+            // A list of plays that were not paid out says so on the play.
+            if ($note !== null && ! str_contains((string) $airplay->notes, $note)) {
+                $airplay->notes = trim("{$airplay->notes}\n\n{$note}");
+            }
+
             $airplay->addLink([
                 'url' => $finding->url,
                 'title' => $finding->page_title ?? $finding->title,

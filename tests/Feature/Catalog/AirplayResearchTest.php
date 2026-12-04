@@ -485,7 +485,8 @@ test('a list of plays found for one track is read for every other track of the l
         ->and($finding->only(['url', 'station', 'verification', 'query']))->toBe([
             'url' => 'https://imro.ie/uploads/Unmatched-Performances.pdf', 'station' => 'RTÉ Raidió na Gaeltachta', 'verification' => 'confirmed', 'query' => 'The list itself, found for another track',
         ])
-        ->and(Airplay::query()->withoutGlobalScope('label')->sole()->only(['station', 'region']))->toBe(['station' => 'RTÉ Raidió na Gaeltachta', 'region' => 'IE']);
+        ->and(Airplay::query()->withoutGlobalScope('label')->sole()->only(['station', 'region']))->toBe(['station' => 'RTÉ Raidió na Gaeltachta', 'region' => 'IE'])
+        ->and(Airplay::query()->withoutGlobalScope('label')->sole()->notes)->toStartWith('On IMRO\'s list of unmatched performances: IMRO could not match this play to a registered work and did not distribute its royalties.');
 });
 
 test('the row of a remix is the remix\'s, though it names the title and artist of the original too', function () {
