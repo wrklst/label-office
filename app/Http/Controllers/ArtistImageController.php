@@ -69,7 +69,7 @@ class ArtistImageController extends Controller
      *
      * @return array{string, string}|null
      */
-    private static function stored(Artist $artist): ?array
+    public static function stored(Artist $artist): ?array
     {
         $parts = explode(':', (string) $artist->image_path, 2);
 

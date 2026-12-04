@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ApiToken;
 use App\Models\DownloadLink;
 use App\Services\Releases\LinkPageCounts;
 use App\Support\DirectUploads;
@@ -37,6 +38,10 @@ Schedule::command('model:prune', ['--model' => [DownloadLink::class]])->dailyAt(
 
 // Link pages collect their visits and clicks outside the database; what gathered there is written to it in one go.
 Schedule::call(fn () => LinkPageCounts::write())->name('write-link-page-counts')->everyMinute()->withoutOverlapping(5)->onOneServer();
+
+// Tokens that were deleted or ran out a week ago go, and so do apps that registered themselves and were never connected.
+Schedule::command('passport:purge')->dailyAt('03:50')->onOneServer();
+Schedule::call(fn () => ApiToken::pruneUnusedApps())->name('prune-unconnected-apps')->dailyAt('03:55')->onOneServer();
 
 // Does nothing unless an update was asked for under Settings → Updates, or automatic updates are due.
 Schedule::command('royalties:update --scheduled')->everyMinute()->withoutOverlapping(120)->onOneServer();

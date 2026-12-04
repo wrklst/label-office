@@ -65,6 +65,7 @@ A role belongs to the combination of a person and a label. There are two.
 | Profitability, overheads, optional tools         | Yes                  | No                  |
 | All statements, drafts and live figures          | Yes                  | No                  |
 | **Settings → Label**, **Team**, **Connections**  | Yes                  | No                  |
+| **Settings → API tokens**, connecting an app     | Yes                  | No                  |
 | Handbook and the **?** button                    | Yes                  | No                  |
 | Own **published** statements and their download  | Yes, for every payee | Yes, only their own |
 | Payouts recorded for them                        | Yes, for every payee | Yes, only their own |
@@ -76,6 +77,8 @@ A role belongs to the combination of a person and a label. There are two.
 **Payee** means access to **My statements** and **My agreements** and nothing else. A payee who opens any other page of the label is sent back to **My statements**. In every label a payee user is linked to exactly one payee record, and that link decides whose statements they see in that label. A payee role without a linked payee gives access to nothing. Someone who runs one label and is a payee of another is a full admin of the first and sees nothing of the second beyond their own published statements. An admin can also be a payee of the label they run, see [Inviting team members and payees](#inviting-team-members-and-payees).
 
 A label always keeps at least one admin: the last admin cannot be removed or turned into a payee.
+
+An admin can let programs act for them: a token made under **Settings → API tokens**, or an AI assistant connected to their account. Both have the rights of that admin and lose them with that admin: removing someone from the label, or making them a payee, stops their tokens and apps in that label at once. See [API and MCP server](53-api-and-mcp.md).
 
 Besides the role, one account in the whole installation is the **installation admin**. That is not a third role of a label: see [Roles and security](#roles-and-security).
 

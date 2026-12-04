@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\ApiAccess;
 use App\Enums\LabelRole;
+use App\Models\ApiToken;
 use App\Models\Artist;
 use App\Models\Contract;
 use App\Models\ContractSplit;
@@ -15,6 +17,7 @@ use App\Models\User;
 use App\Support\CurrentLabel;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
@@ -89,6 +92,25 @@ function labelAdmin(Label $label): User
     $label->users()->attach($user, ['role' => LabelRole::Admin->value]);
 
     return $user;
+}
+
+/**
+ * A token for the label, as Settings → API tokens makes one: what a program sends as its bearer token.
+ */
+function apiToken(Label $label, ApiAccess $access = ApiAccess::Write, ?User $user = null): string
+{
+    return ApiToken::issue($label, $user ?? labelAdmin($label), 'Example integration', $access)[1];
+}
+
+/**
+ * The test, sending the token with its next request. A test is one process, where the
+ * guard would keep whoever signed in first: each request signs in anew, as on a server.
+ */
+function withApiToken(string $token): TestCase
+{
+    Auth::forgetGuards();
+
+    return test()->withToken($token);
 }
 
 /**

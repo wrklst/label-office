@@ -35,11 +35,19 @@ return [
     |
     | Supported: "session"
     |
+    | The "api" guard is Laravel Passport's: programs sign in to the API and
+    | the MCP server with an access token, never with the browser's session.
+    |
     */
 
     'guards' => [
         'web' => [
             'driver' => 'session',
+            'provider' => 'users',
+        ],
+
+        'api' => [
+            'driver' => 'passport',
             'provider' => 'users',
         ],
     ],

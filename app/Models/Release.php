@@ -195,6 +195,20 @@ class Release extends Model
     }
 
     /**
+     * Only the releases the public may know of: the ones that are out and
+     * the ones open for pre-order. A release without a release date is not
+     * among them. This is all a website token reads.
+     *
+     * @param  Builder<Release>  $query
+     */
+    public function scopeAnnounced(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereDate('releases.released_on', '<=', today())
+            ->orWhereDate('releases.preorder_on', '<=', today()));
+    }
+
+    /**
      * The tracks on the release in their order, each with the number it has
      * here: a track that is on several releases has one per release.
      *

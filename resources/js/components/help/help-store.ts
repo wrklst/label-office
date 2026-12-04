@@ -39,6 +39,7 @@ const EMPTY: HelpState = {
  * first match wins, so longer addresses come first.
  */
 export const HELP_TOPICS: [string, string][] = [
+    ['/settings/api-tokens', '53-api-and-mcp'],
     ['/settings/bandcamp', '11-bandcamp'],
     ['/settings/connections', '42-connections'],
     ['/settings/label', '41-label-settings'],

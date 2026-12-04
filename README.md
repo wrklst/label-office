@@ -190,6 +190,23 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   hand or, if the label turns that on, by its AI service: shops, label
   websites and the like are ignored.
 
+**API and MCP server**
+
+- A label's website reads its catalog from the application: the releases that
+  are out with their tracks, covers and links, and the artists with their
+  profiles and press files. These endpoints show only what is public, so
+  their token may sit in the code of a page.
+- The API does everything an admin does in the application, with the same
+  checks and messages, because it serves the application's own actions. A
+  new page or button is in the API the day it is in the application.
+- An MCP server lets an AI assistant such as Claude or ChatGPT read and work
+  in a label through that API. An assistant is connected by signing in
+  (OAuth 2.1 with PKCE) or with a token; nothing reaches an AI service unless
+  an admin connects one.
+- Tokens are made under **Settings → API tokens** for one label, at one of
+  three levels (website, read, read and change), with an end date, shown
+  once and stored only as a fingerprint.
+
 **A handbook inside the application**
 
 - The **?** button opens the documentation for the screen you are on, in a
@@ -197,19 +214,19 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
 
 ## Server requirements
 
-| Component      | Requirement                                                                                                                                                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PHP            | 8.4 or newer                                                                                                                                                                                                                                                 |
-| PHP extensions | `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `iconv`, `intl`, `mbstring`, `openssl`, `pcntl`, `pdo` with your database's driver, `posix`, `redis`, `session`, `simplexml`, `sockets`, `tokenizer`, `xml`, `xmlreader`, `xmlwriter`, `zip` |
-| Optional       | `gd` (cover thumbnails), `exif` (photo rotation)                                                                                                                                                                                                             |
-| Composer       | 2.x                                                                                                                                                                                                                                                          |
-| Node.js        | 22 or newer, to build the interface                                                                                                                                                                                                                          |
-| Database       | MySQL 8, MariaDB 10.11 or SQLite                                                                                                                                                                                                                             |
-| Redis          | For the queue (optional, see [Configuration](docs/03-configuration.md))                                                                                                                                                                                      |
-| ffmpeg         | Built with `libmp3lame`, for playback copies of audio (optional)                                                                                                                                                                                             |
-| poppler-utils  | `pdftotext`, `pdftoppm`, for reading PDF receipts (optional)                                                                                                                                                                                                 |
-| Cron           | One entry for the scheduler                                                                                                                                                                                                                                  |
-| Mail           | SMTP or a mail service: sign-in codes are sent by email                                                                                                                                                                                                      |
+| Component      | Requirement                                                                                                                                                                                                                                                            |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PHP            | 8.4 or newer                                                                                                                                                                                                                                                           |
+| PHP extensions | `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `iconv`, `intl`, `mbstring`, `openssl`, `pcntl`, `pdo` with your database's driver, `posix`, `redis`, `session`, `simplexml`, `sockets`, `sodium`, `tokenizer`, `xml`, `xmlreader`, `xmlwriter`, `zip` |
+| Optional       | `gd` (cover thumbnails), `exif` (photo rotation)                                                                                                                                                                                                                       |
+| Composer       | 2.x                                                                                                                                                                                                                                                                    |
+| Node.js        | 22 or newer, to build the interface                                                                                                                                                                                                                                    |
+| Database       | MySQL 8, MariaDB 10.11 or SQLite                                                                                                                                                                                                                                       |
+| Redis          | For the queue (optional, see [Configuration](docs/03-configuration.md))                                                                                                                                                                                                |
+| ffmpeg         | Built with `libmp3lame`, for playback copies of audio (optional)                                                                                                                                                                                                       |
+| poppler-utils  | `pdftotext`, `pdftoppm`, for reading PDF receipts (optional)                                                                                                                                                                                                           |
+| Cron           | One entry for the scheduler                                                                                                                                                                                                                                            |
+| Mail           | SMTP or a mail service: sign-in codes are sent by email                                                                                                                                                                                                                |
 
 ## Installation
 
@@ -359,6 +376,8 @@ and file storage. Everything a label can change is in the interface under
   and Rightz Audio, the Bandcamp account, the DataForSEO login and research
   countries for the airplay research, the AI service that reads receipts and,
   for the installation admin, the file storage.
+- **API tokens**: the tokens of programs that reach the label through the API
+  or the MCP server, and the apps connected to your account.
 - **Updates** (installation admin only), **Profile**, **Security** and
   **Appearance**.
 
@@ -427,6 +446,9 @@ shows in its help panel, to label admins.
 - [Command line](docs/50-command-line.md)
 - [Extending](docs/51-extending.md): importers, station drivers, tests
 - [Troubleshooting](docs/52-troubleshooting.md)
+- [API and MCP server](docs/53-api-and-mcp.md): tokens, a website on the
+  API, AI assistants
+- [API reference](docs/54-api-reference.md): every endpoint with its fields
 
 ## Command line
 
@@ -441,6 +463,7 @@ php artisan royalties:restore-backup
 php artisan royalties:research-airplay --label=example-records
 php artisan royalties:update --check
 php artisan royalties:hand-over-installation new-admin@example.com
+php artisan royalties:api-reference
 ```
 
 All commands and options: [docs/50-command-line.md](docs/50-command-line.md).

@@ -90,17 +90,18 @@ One cron entry runs everything that happens on its own:
 * * * * * cd /path/to/label-office && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-| When            | What                                                                                                                                                                     |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Every minute    | Checks whether an update was asked for under **Settings → Updates**, or automatic updates are due, and does nothing otherwise                                            |
-| Every minute    | Writes what the link pages counted to the database; see [Releases](20-releases.md#what-is-counted)                                                                       |
-| Every 5 minutes | Records queue metrics for the Horizon dashboard                                                                                                                          |
-| Every minute    | Checks whether the nightly backup is due at the hour set under **Settings → Backups**, or one was asked for there; see [Deployment](04-deployment.md#the-nightly-backup) |
-| Daily, 03:30    | Cleans up direct uploads of files that were never reported as finished                                                                                                   |
-| Daily, 04:00    | Books recurring label costs that have come due                                                                                                                           |
-| Monday, 05:00   | Fetches new Bandcamp sales for labels that work with Bandcamp and have **Sync automatically every week** ticked                                                          |
-| Monday, 05:30   | Reads the lists collecting societies publish of plays they could not pay out, for every track; see [Airplay](23-airplay.md)                                              |
-| Daily, 06:30    | Queues the airplay research for the ten tracks researched longest ago                                                                                                    |
+| When            | What                                                                                                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every minute    | Checks whether an update was asked for under **Settings → Updates**, or automatic updates are due, and does nothing otherwise                                                |
+| Every minute    | Writes what the link pages counted to the database; see [Releases](20-releases.md#what-is-counted)                                                                           |
+| Every 5 minutes | Records queue metrics for the Horizon dashboard                                                                                                                              |
+| Every minute    | Checks whether the nightly backup is due at the hour set under **Settings → Backups**, or one was asked for there; see [Deployment](04-deployment.md#the-nightly-backup)     |
+| Daily, 03:30    | Cleans up direct uploads of files that were never reported as finished                                                                                                       |
+| Daily, 03:50    | Removes API tokens that ended or were deleted, and at 03:55 apps that registered at the MCP server without ever being connected; see [API and MCP server](53-api-and-mcp.md) |
+| Daily, 04:00    | Books recurring label costs that have come due                                                                                                                               |
+| Monday, 05:00   | Fetches new Bandcamp sales for labels that work with Bandcamp and have **Sync automatically every week** ticked                                                              |
+| Monday, 05:30   | Reads the lists collecting societies publish of plays they could not pay out, for every track; see [Airplay](23-airplay.md)                                                  |
+| Daily, 06:30    | Queues the airplay research for the ten tracks researched longest ago                                                                                                        |
 
 Times are in the server's time zone.
 
@@ -204,27 +205,28 @@ Nothing to configure here. Each label connects its own Bandcamp account from the
 
 ## All settings at a glance
 
-| Setting                                   | Default                 | Purpose                                                                                           |
-| ----------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
-| `APP_URL`                                 | `http://localhost:8000` | Public address                                                                                    |
-| `TRUSTED_PROXIES`                         | empty                   | Reverse proxies that are believed about HTTPS and the visitor's address                           |
-| `DB_*`                                    | SQLite                  | Database connection                                                                               |
-| `MAIL_*`                                  | `log`                   | Outgoing mail                                                                                     |
-| `QUEUE_CONNECTION`                        | `redis`                 | Where background jobs wait                                                                        |
-| `REDIS_*`                                 | local Redis             | Redis connection                                                                                  |
-| `HORIZON_ALLOWED_EMAILS`                  | empty                   | Who may open `/horizon`                                                                           |
-| `ROYALTIES_FILES_DISK`                    | `local`                 | `local` or `s3`                                                                                   |
-| `AWS_*`                                   | empty                   | Bucket connection                                                                                 |
-| `RELEASE_UPLOAD_MAX_KB`                   | `1048576`               | Largest release file                                                                              |
-| `FFMPEG_BINARY`                           | `ffmpeg`                | Path to ffmpeg                                                                                    |
-| `AUDIO_PREVIEW_BITRATE`                   | `320`                   | MP3 bitrate in kbit/s                                                                             |
-| `AUDIO_PREVIEW_SAMPLE_RATE`               | `44100`                 | MP3 sample rate in Hz                                                                             |
-| `AUDIO_PREVIEW_TIMEOUT`                   | `600`                   | Seconds per conversion                                                                            |
-| `AUDIO_PREVIEW_QUEUE`                     | `true`                  | Convert in the background                                                                         |
-| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | empty                   | Installation-wide search login                                                                    |
-| `HORIZON_MAX_PROCESSES`                   | `4`                     | Most queue workers Horizon runs                                                                   |
-| `APP_PREVIOUS_KEYS`                       | empty                   | Old application keys, comma-separated, after a key change                                         |
-| `SESSION_COOKIE`, `CACHE_PREFIX`          | from the app name       | Names of the cookie and cache keys; set them when several installations share a domain or a cache |
+| Setting                                       | Default                 | Purpose                                                                                           |
+| --------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `APP_URL`                                     | `http://localhost:8000` | Public address                                                                                    |
+| `TRUSTED_PROXIES`                             | empty                   | Reverse proxies that are believed about HTTPS and the visitor's address                           |
+| `DB_*`                                        | SQLite                  | Database connection                                                                               |
+| `MAIL_*`                                      | `log`                   | Outgoing mail                                                                                     |
+| `QUEUE_CONNECTION`                            | `redis`                 | Where background jobs wait                                                                        |
+| `REDIS_*`                                     | local Redis             | Redis connection                                                                                  |
+| `HORIZON_ALLOWED_EMAILS`                      | empty                   | Who may open `/horizon`                                                                           |
+| `ROYALTIES_FILES_DISK`                        | `local`                 | `local` or `s3`                                                                                   |
+| `AWS_*`                                       | empty                   | Bucket connection                                                                                 |
+| `RELEASE_UPLOAD_MAX_KB`                       | `1048576`               | Largest release file                                                                              |
+| `FFMPEG_BINARY`                               | `ffmpeg`                | Path to ffmpeg                                                                                    |
+| `AUDIO_PREVIEW_BITRATE`                       | `320`                   | MP3 bitrate in kbit/s                                                                             |
+| `AUDIO_PREVIEW_SAMPLE_RATE`                   | `44100`                 | MP3 sample rate in Hz                                                                             |
+| `AUDIO_PREVIEW_TIMEOUT`                       | `600`                   | Seconds per conversion                                                                            |
+| `AUDIO_PREVIEW_QUEUE`                         | `true`                  | Convert in the background                                                                         |
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`     | empty                   | Installation-wide search login                                                                    |
+| `HORIZON_MAX_PROCESSES`                       | `4`                     | Most queue workers Horizon runs                                                                   |
+| `APP_PREVIOUS_KEYS`                           | empty                   | Old application keys, comma-separated, after a key change                                         |
+| `PASSPORT_PRIVATE_KEY`, `PASSPORT_PUBLIC_KEY` | empty                   | Keys of your own to sign API tokens with, instead of the ones the application makes and stores    |
+| `SESSION_COOKIE`, `CACHE_PREFIX`              | from the app name       | Names of the cookie and cache keys; set them when several installations share a domain or a cache |
 
 ## Good to know
 

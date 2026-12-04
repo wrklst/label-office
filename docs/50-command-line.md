@@ -262,6 +262,14 @@ php artisan make:importer Zebralution2027 --source=zebralution --layout="2027 on
 
 With `--source` the new class is another layout of an existing source, named by `--layout`.
 
+### royalties:api-reference
+
+Writes the [API reference](54-api-reference.md) from the routes of the application: every endpoint with the access it needs, what it does and the fields it takes. Run it after adding or changing a route or the rules of a form; a test fails while the file is out of date.
+
+```sh
+php artisan royalties:api-reference
+```
+
 ## Updating
 
 ### royalties:update
@@ -305,13 +313,14 @@ php artisan royalties:credit-remixers
 | ----------------------------------- | ------------------------------------------------------------------- |
 | `royalties:update --scheduled`      | Every minute; does nothing unless an update was asked for or is due |
 | `royalties:backup --scheduled`      | Every minute; does nothing unless a backup is due or was asked for  |
+| `passport:purge`                    | Daily at 03:50; removes API tokens that ended or were deleted       |
 | `royalties:book-recurring-expenses` | Daily at 04:00                                                      |
 | `royalties:research-airplay`        | Daily at 06:30                                                      |
 | `royalties:read-airplay-lists`      | Mondays at 05:30                                                    |
 | `royalties:sync-bandcamp`           | Mondays at 05:00                                                    |
 | `horizon:snapshot`                  | Every five minutes, while the queue is on Redis                     |
 
-A daily job at 03:30 also removes files that were uploaded straight to a bucket and never reported. Every minute, what the link pages counted is written to the database.
+A daily job at 03:30 also removes files that were uploaded straight to a bucket and never reported. Every minute, what the link pages counted is written to the database. A daily job at 03:55 removes apps that registered at the MCP server and were never connected.
 
 ## Useful framework commands
 

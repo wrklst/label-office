@@ -26,6 +26,7 @@ use App\Http\Controllers\PlatformLinkController;
 use App\Http\Controllers\PlayCountController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ReleaseController;
+use App\Http\Controllers\Settings\ApiTokensController;
 use App\Http\Controllers\Settings\BackupsController;
 use App\Http\Controllers\Settings\ConnectionsController;
 use App\Http\Controllers\Settings\LabelBrandingController;
@@ -38,6 +39,7 @@ use App\Http\Controllers\TrackController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UploadController;
 use App\Support\Services;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -213,6 +215,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('settings/team', [TeamController::class, 'store'])->middleware('throttle:30,60')->name('team.store');
             Route::put('settings/team/{user}', [TeamController::class, 'update'])->name('team.update');
             Route::delete('settings/team/{user}', [TeamController::class, 'destroy'])->name('team.destroy');
+
+            // A token outlasts the session it was made in, so making one asks for the password again.
+            Route::get('settings/api-tokens', [ApiTokensController::class, 'index'])->middleware(RequirePassword::class)->name('api-tokens.index');
+            Route::post('settings/api-tokens', [ApiTokensController::class, 'store'])->middleware([RequirePassword::class, 'throttle:20,1'])->name('api-tokens.store');
+            Route::delete('settings/api-tokens/apps/{client}', [ApiTokensController::class, 'disconnect'])->name('api-tokens.disconnect');
+            Route::delete('settings/api-tokens/{token}', [ApiTokensController::class, 'destroy'])->name('api-tokens.destroy');
         });
     });
 });

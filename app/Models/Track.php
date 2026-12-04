@@ -110,6 +110,16 @@ class Track extends Model
     }
 
     /**
+     * The track's own pages on platforms, including the ones dismissed.
+     *
+     * @return HasMany<PlatformLink, $this>
+     */
+    public function platformLinks(): HasMany
+    {
+        return $this->hasMany(PlatformLink::class);
+    }
+
+    /**
      * @return BelongsTo<Release, $this>
      */
     public function release(): BelongsTo

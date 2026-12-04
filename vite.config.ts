@@ -72,6 +72,8 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            // Written by `php artisan royalties:api-reference`; a test compares the file with what the command writes.
+            'docs/54-api-reference.md',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

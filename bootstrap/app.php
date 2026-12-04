@@ -7,18 +7,23 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetCurrentLabel;
+use App\Http\Middleware\UseTokenLabel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Facades\Route;
+use Laravel\Passport\Http\Middleware\CheckTokenForAnyScope;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // The API serves the actions of the pages, so its routes are made once those are known.
+        then: fn () => Route::middleware('api')->prefix('api/v1')->name('api.')->group(__DIR__.'/../routes/api.php'),
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
@@ -36,22 +41,31 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        $middleware->throttleApi();
+
         // The label scope must be in place before route model binding
         // resolves records, or a record of another label could be loaded.
+        // The same holds for a request that signed in with a token.
         $middleware->prependToPriorityList(
             before: SubstituteBindings::class,
             prepend: SetCurrentLabel::class,
+        );
+        $middleware->prependToPriorityList(
+            before: SubstituteBindings::class,
+            prepend: UseTokenLabel::class,
         );
 
         $middleware->alias([
             'label' => SetCurrentLabel::class,
             'label.admin' => EnsureLabelAdmin::class,
+            'label.token' => UseTokenLabel::class,
+            'scope' => CheckTokenForAnyScope::class,
             'terms' => EnsureTermsAccepted::class,
             'service' => EnsureServiceEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api/*', 'mcp') || $request->expectsJson(),
         );
     })->create();

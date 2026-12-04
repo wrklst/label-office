@@ -143,7 +143,7 @@ mysqldump --no-create-info --complete-insert --single-transaction \
 mysql new_db < data.sql
 ```
 
-3. **Application key.** Copy `APP_KEY` from the old `.env`. Without it the stored Bandcamp, DataForSEO and AI service credentials and a file storage set in the interface cannot be decrypted and have to be entered again.
+3. **Application key.** Copy `APP_KEY` from the old `.env`. Without it the stored Bandcamp, DataForSEO and AI service credentials and a file storage set in the interface cannot be decrypted and have to be entered again, and every API token and connected app stops working; see [API and MCP server](53-api-and-mcp.md#for-whoever-runs-the-server).
 4. **Passkeys** are bound to the address they were registered on. On a new domain they have to be registered again; sign in with a code or password first.
 5. Compare a few figures (number of transactions, a period total) between old and new before switching over.
 
@@ -249,5 +249,6 @@ The database copy made before the update is in `storage/app/update-backups`.
 ## Good to know
 
 - Building a delivery package, a Zebralution ZIP, a Subvert ZIP or a Bandcamp ZIP writes to the system's temporary directory first. It needs as much free space as the release is large, and the web server has to allow the request to run for several minutes.
+- The API and the MCP server need nothing set up on the server: the keys their tokens are signed with are made on first use and kept encrypted in the database. They are only reached once an admin makes a token under **Settings → API tokens**; see [API and MCP server](53-api-and-mcp.md).
 - Server-side rendering is switched off. The application sits behind a login, so it gains nothing from it, and no Node process has to run in production.
 - Plan a switch-over for a time when you are at your desk. Nothing in it needs a night shift: importing a database dump of a small label takes seconds.

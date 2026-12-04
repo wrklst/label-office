@@ -226,6 +226,8 @@ Click a column heading to sort the table by it. The arrow at the end of a row do
 
 Files of an artist are private like the files of a release: only signed-in admins of the label can open or download them. Ticking **On website** is the only thing that lets a file out, and only that file: a rider or a contract that is not ticked is never given to a website.
 
+A website of the label reads the profile, the artist's public releases and the ticked files through the website endpoints of the API; see [API and MCP server](53-api-and-mcp.md#a-website-on-the-api).
+
 ### Artist credits
 
 A release and a track each have one main artist (the field **Artist** or **Main artist**) and any number of further credits. Add them under **Further artist credits** with **Add artist credit**, then choose the artist and a role. New rows start with the role **Featuring**.
