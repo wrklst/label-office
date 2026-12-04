@@ -114,6 +114,9 @@ test('whoever has the address sees the cover, the release and the links in their
         ->assertSee('<meta property="og:url" content="'.$address.'">', false)
         ->assertSee('<meta name="twitter:card" content="summary">', false)
         ->assertSee('href="https://www.shop.example.com/vinyl?a=1&amp;b=2"', false)
+        // Subvert is drawn with its mark; a shop nobody has a mark for with its first letter.
+        ->assertSee('<svg class="mark" viewBox="0 0 20 20"', false)
+        ->assertSee('<span class="mark letter" aria-hidden="true">s</span>', false)
         ->assertSee('background: #141440', false)
         ->assertSee('color: #fff', false)
         ->assertDontSee('Bandcamp');

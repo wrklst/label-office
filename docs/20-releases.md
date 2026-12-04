@@ -260,7 +260,7 @@ The address is the address of your installation followed by `/lnk/`, a code of e
 
 On the right, **On a phone** shows the saved page as a visitor sees it, and **Shared in a message or post** what an app that shows a preview of the address takes from it: the cover, the title and one line. Each app draws them its own way, and one that has shown the address before may keep its old preview for some days.
 
-A platform whose mark is not among the icons, such as Subvert, shows its first letter in a ring.
+A platform whose mark is not among the icons, such as Boomkat or a shop of your own, shows its first letter in a ring.
 
 ### What is counted
 

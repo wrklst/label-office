@@ -5,8 +5,9 @@ import marks from './platform-marks.json';
 /**
  * The marks of the platforms, drawn in the colour of the text around
  * them. From the Simple Icons set (CC0), except Anghami and Qobuz, which
- * are the public domain and CC0 files of Wikimedia Commons. The marks
- * remain trademarks of their owners and only name the service here.
+ * are the public domain and CC0 files of Wikimedia Commons, and Subvert,
+ * whose mark is Subvert's own as its site draws it. The marks remain
+ * trademarks of their owners and only name the service here.
  * They are kept as data, so the public link page, which is drawn by
  * the server, shows the same ones.
  */

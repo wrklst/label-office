@@ -558,6 +558,11 @@ into it:
 - [MagicISRC](https://github.com/kepstin/magicisrc) by Calvin Walton: how ISRCs
   are handed over for a release on MusicBrainz.
 
+The marks of the platforms are from [Simple Icons](https://simpleicons.org)
+(CC0) and Wikimedia Commons; the mark of [Subvert](https://subvert.fm) is
+Subvert's own. They remain trademarks of their owners, only name the service a
+link leads to, and are not covered by the license of this repository.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
