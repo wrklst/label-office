@@ -15,14 +15,21 @@ use Throwable;
  * load covers and press photos of several megabytes.
  *
  * A variant is made with GD the first time it is asked for and kept on
- * the same private disk as its source, in a "thumbs" folder next to it.
+ * the disk of this server, in a "thumbs" folder at the path its source
+ * has on its own disk: next to the source where files are kept on the
+ * server, and on the server alone where they are kept in a bucket. One
+ * that is there is sent without a request to the bucket, and one that is
+ * missing is made again, so the folders may be emptied at any time.
  * Variants are always JPEG on a white background: covers are opaque, and
  * one format keeps the cache and the response headers simple. The file
- * name carries a fingerprint of the source, so a changed source gets a
+ * name carries a fingerprint of the source, so another source gets a
  * new variant and the outdated one is removed.
  */
 class ReleaseImageVariants
 {
+    /** The disk variants are kept on, whatever disk their sources are on. */
+    public const string DISK = 'local';
+
     /**
      * Images with more pixels are not decoded (a decompression bomb
      * guard). 40 megapixels is a square of about 6300 pixels, twice the
@@ -35,8 +42,8 @@ class ReleaseImageVariants
     private const int MEMORY_HEADROOM = 32 * 1024 * 1024;
 
     /**
-     * The path on the file's disk of the variant, made now if it is not
-     * there yet. Null when no variant can be made (not an image, missing,
+     * The path of the variant on the disk variants are kept on, made now
+     * if it is not there yet. Null when no variant can be made (not an image, missing,
      * corrupt, of a type GD cannot read, or GD is not installed): the
      * caller serves the original.
      *
@@ -44,16 +51,19 @@ class ReleaseImageVariants
      */
     public function path(ReleaseFile|ArtistFile $file, ReleaseImageSize $size): ?string
     {
-        $disk = Storage::disk($file->disk);
-
-        if (! extension_loaded('gd') || ! $file->isImage() || ! $disk->exists($file->path)) {
+        if (! extension_loaded('gd') || ! $file->isImage()) {
             return null;
         }
 
-        $variant = $this->directory($file).'/'.$this->name($file, $size, $disk);
+        $disk = Storage::disk(self::DISK);
+        $variant = $this->directory($file).'/'.$this->name($file, $size);
 
         if ($disk->exists($variant)) {
             return $variant;
+        }
+
+        if (! Storage::disk($file->disk)->exists($file->path)) {
+            return null;
         }
 
         $copy = WorkingCopy::of($file->disk, $file->path);
@@ -84,9 +94,9 @@ class ReleaseImageVariants
 
         // Written under a temporary name first so a request arriving in
         // the meantime never reads half a file.
-        $temporary = WorkingCopy::scratch($file->disk, $variant);
+        $temporary = WorkingCopy::scratch(self::DISK, $variant);
 
-        if (! imagejpeg($resized, $temporary, self::JPEG_QUALITY) || ! WorkingCopy::publish($file->disk, $variant, $temporary)) {
+        if (! imagejpeg($resized, $temporary, self::JPEG_QUALITY) || ! WorkingCopy::publish(self::DISK, $variant, $temporary)) {
             @unlink($temporary);
 
             return null;
@@ -109,7 +119,7 @@ class ReleaseImageVariants
             return null;
         }
 
-        $image = $thumb === null ? false : @imagecreatefromstring((string) Storage::disk($file->disk)->get($thumb));
+        $image = $thumb === null ? false : @imagecreatefromstring((string) Storage::disk(self::DISK)->get($thumb));
 
         if (! $image instanceof GdImage || ! imagetruecolortopalette($image, false, 6)) {
             return null;
@@ -129,17 +139,22 @@ class ReleaseImageVariants
     }
 
     /**
-     * Remove the stored variants of a file: all of them, or those of one size.
+     * Remove the stored variants of a file: all of them, or those of one
+     * size. Also those an earlier version kept in the bucket of a file
+     * that is stored in one.
      */
     public function forget(ReleaseFile|ArtistFile $file, ?ReleaseImageSize $size = null): void
     {
-        $disk = Storage::disk($file->disk);
         $prefix = $file->id.'-'.($size === null ? '' : $size->value.'-');
 
-        $disk->delete(array_values(array_filter(
-            $this->stored($disk, $this->directory($file)),
-            fn (string $path): bool => str_starts_with(basename($path), $prefix),
-        )));
+        foreach (array_unique([self::DISK, $file->disk]) as $name) {
+            $disk = Storage::disk($name);
+
+            $disk->delete(array_values(array_filter(
+                $this->stored($disk, $this->directory($file)),
+                fn (string $path): bool => str_starts_with(basename($path), $prefix),
+            )));
+        }
     }
 
     private function directory(ReleaseFile|ArtistFile $file): string
@@ -148,13 +163,14 @@ class ReleaseImageVariants
     }
 
     /**
-     * "{file id}-{size}-{fingerprint}.jpg". The fingerprint covers the
-     * recorded checksum and the size and modification time of the stored
-     * file, so a replaced source is noticed without reading it.
+     * "{file id}-{size}-{fingerprint}.jpg". The fingerprint covers what
+     * the record says of the stored file: its checksum, size and path. A
+     * stored file is never changed in place, so the disk of the source,
+     * where every question is a request when it is a bucket, is not asked.
      */
-    private function name(ReleaseFile|ArtistFile $file, ReleaseImageSize $size, Filesystem $disk): string
+    private function name(ReleaseFile|ArtistFile $file, ReleaseImageSize $size): string
     {
-        $fingerprint = substr(hash('sha256', implode('|', [$file->checksum, $disk->size($file->path), $disk->lastModified($file->path)])), 0, 16);
+        $fingerprint = substr(hash('sha256', implode('|', [$file->checksum, $file->size, $file->path])), 0, 16);
 
         return "{$file->id}-{$size->value}-{$fingerprint}.jpg";
     }

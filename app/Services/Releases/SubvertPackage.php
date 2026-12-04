@@ -257,6 +257,7 @@ class SubvertPackage
 
         // ponytail: an unsaved copy of the cover that points at the JPEG; nothing ever saves it.
         return $variant === null ? $cover : $cover->replicate()->forceFill([
+            'disk' => ReleaseImageVariants::DISK,
             'path' => $variant,
             'original_name' => pathinfo($cover->original_name, PATHINFO_FILENAME).'.jpg',
         ]);

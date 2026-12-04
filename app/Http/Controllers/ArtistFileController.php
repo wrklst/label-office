@@ -106,9 +106,6 @@ class ArtistFileController extends Controller
     public function show(Request $request, ArtistFile $artistFile, ReleaseImageVariants $variants): Response
     {
         $validated = $request->validate(['size' => ['nullable', Rule::enum(ReleaseImageSize::class)]]);
-
-        abort_unless(Storage::disk($artistFile->disk)->exists($artistFile->path), 404);
-
         $size = ReleaseImageSize::tryFrom((string) ($validated['size'] ?? ''));
 
         if ($size !== null && ! $request->boolean('download')) {
@@ -120,9 +117,12 @@ class ArtistFileController extends Controller
 
             // Without a variant (not an image, or one that cannot be read) the original is sent.
             if ($variant !== null) {
-                return $this->variant($request, $artistFile->disk, $artistFile->original_name, $variant);
+                return $this->variant($request, $artistFile->original_name, $variant);
             }
         }
+
+        // Asked only here: a resized image that is kept is sent without a request to the bucket.
+        abort_unless(Storage::disk($artistFile->disk)->exists($artistFile->path), 404);
 
         $inline = ! $request->boolean('download') && $artistFile->isImage();
 

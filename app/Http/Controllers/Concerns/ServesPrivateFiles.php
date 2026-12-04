@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Services\Releases\ReleaseImageVariants;
 use App\Support\WorkingCopy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,22 +42,17 @@ trait ServesPrivateFiles
     }
 
     /**
-     * A resized image, named after the file it was made of. Its file name
-     * changes with its content, so the browser of the signed-in user may
-     * keep it for a day and then ask whether it changed; shared caches
-     * never may.
+     * A resized image, named after the file it was made of. It is kept
+     * on this server whatever disk its source is on, and sent from here.
+     * Its file name changes with its content, so the browser of the
+     * signed-in user may keep it for a day and then ask whether it
+     * changed; shared caches never may.
      */
-    private function variant(Request $request, string $disk, string $originalName, string $path): Response
+    private function variant(Request $request, string $originalName, string $path): Response
     {
-        $disposition = $this->disposition(true, pathinfo($originalName, PATHINFO_FILENAME).'.jpg');
-
-        if (! WorkingCopy::isLocal($disk)) {
-            return $this->bucketFile($disk, $path, 'image/jpeg', $disposition);
-        }
-
-        $response = response()->file(Storage::disk($disk)->path($path), [
+        $response = response()->file(Storage::disk(ReleaseImageVariants::DISK)->path($path), [
             'Content-Type' => 'image/jpeg',
-            'Content-Disposition' => $disposition,
+            'Content-Disposition' => $this->disposition(true, pathinfo($originalName, PATHINFO_FILENAME).'.jpg'),
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox",
         ]);

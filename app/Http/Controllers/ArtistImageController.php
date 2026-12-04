@@ -149,7 +149,9 @@ class ArtistImageController extends Controller
             throw ValidationException::withMessages([$field => __('This file cannot be used as a picture. Choose a PNG, JPEG or WebP image.')]);
         }
 
-        $source = Storage::disk($file->disk)->readStream($reduced ?? $file->path);
+        $source = $reduced === null
+            ? Storage::disk($file->disk)->readStream($file->path)
+            : Storage::disk(ReleaseImageVariants::DISK)->readStream($reduced);
 
         if ($source === null) {
             throw ValidationException::withMessages([$field => __('The file is not in the storage any more.')]);

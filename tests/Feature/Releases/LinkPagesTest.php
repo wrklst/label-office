@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Releases\LinkPageCounts;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -180,6 +181,19 @@ test('the cover of a page is public, resized and may be kept', function () {
 
     // The size made for stores is not handed out: what follows the code is then only a name, and the page answers.
     $this->get("/lnk/{$page->code}/cover-large.jpg")->assertOk()->assertHeader('Content-Type', 'text/html; charset=utf-8');
+});
+
+test('the cover of a page is made from a cover kept in a bucket and sent from the server', function () {
+    config(['filesystems.disks.s3.driver' => 's3']);
+    $cover = ReleaseFile::factory()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id, 'kind' => 'cover', 'mime_type' => 'image/jpeg', 'disk' => 's3', 'path' => 'releases/cover.jpg']);
+    Storage::disk('s3')->put('releases/cover.jpg', UploadedFile::fake()->image('cover.jpg', 700, 700)->getContent());
+    $page = LinkPage::factory()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id]);
+    auth()->logout();
+
+    $response = $this->get(route('link-pages.cover', ['code' => $page->code, 'size' => 'medium', 'v' => $cover->id]));
+
+    $response->assertOk();
+    expect(getimagesizefromstring($response->streamedContent())[0])->toBe(600);
 });
 
 test('a page of a release without a cover has no cover', function () {

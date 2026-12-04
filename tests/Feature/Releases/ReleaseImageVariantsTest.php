@@ -168,14 +168,13 @@ test('a variant may be kept by the browser of the user but not by shared caches'
     $this->get(route('release-files.show', [$file->id, 'size' => 'thumb']), ['If-None-Match' => $etag])->assertStatus(304);
 });
 
-test('a variant is made again when its source changes and the outdated one is removed', function () {
+test('a variant is made again when the record of its source names other content, and the outdated one is removed', function () {
     $file = storedImage($this->release, twoColourImage(300, 300));
-    $source = Storage::disk('local')->path($file->path);
     $old = variantPath($this->get(route('release-files.show', [$file->id, 'size' => 'medium']))->assertOk());
+    $replacement = twoColourImage(900, 300);
+    Storage::disk('local')->put($file->path, $replacement);
+    $file->update(['checksum' => hash('sha256', $replacement), 'size' => strlen($replacement)]);
 
-    file_put_contents($source, twoColourImage(900, 300));
-    touch($source, time() + 60);
-    clearstatcache();
     $new = variantPath($this->get(route('release-files.show', [$file->id, 'size' => 'medium']))->assertOk());
 
     expect($new)->not->toBe($old)

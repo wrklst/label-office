@@ -128,7 +128,7 @@ class WebsiteController extends Controller
             abort(404);
         }
 
-        return Storage::disk($file->disk)->response($path, "cover-{$size->value}.jpg", self::imageHeaders('image/jpeg'));
+        return Storage::disk(ReleaseImageVariants::DISK)->response($path, "cover-{$size->value}.jpg", self::imageHeaders('image/jpeg'));
     }
 
     /**
@@ -181,7 +181,7 @@ class WebsiteController extends Controller
             abort(404);
         }
 
-        return Storage::disk($artistFile->disk)->response($path, "{$size->value}.jpg", [...self::imageHeaders('image/jpeg'), 'Cache-Control' => 'public, max-age=86400']);
+        return Storage::disk(ReleaseImageVariants::DISK)->response($path, "{$size->value}.jpg", [...self::imageHeaders('image/jpeg'), 'Cache-Control' => 'public, max-age=86400']);
     }
 
     /**

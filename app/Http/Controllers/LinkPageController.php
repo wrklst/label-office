@@ -259,17 +259,16 @@ class LinkPageController extends Controller
     }
 
     /**
-     * The cover of the page, resized. It is passed through this server
-     * also from a bucket, so that a service that shows a preview of the
-     * address gets the picture itself, and it may be kept by anyone: its
-     * address changes when the release gets another cover.
+     * The cover of the page, resized. It is sent from this server, where
+     * resized images are kept, so that a service that shows a preview of
+     * the address gets the picture itself, and it may be kept by anyone:
+     * its address changes when the release gets another cover.
      */
     public function cover(string $code, string $size, ReleaseImageVariants $variants): StreamedResponse
     {
         $cover = LinkPage::findByCode($code)?->release->cover ?? abort(404);
 
         try {
-            // ponytail: asks the disk where the copy is on every request; remember the path per cover once a bucket makes that slow.
             $path = $variants->path($cover, ReleaseImageSize::from($size));
         } catch (ImageTooLarge) {
             $path = null;
@@ -277,7 +276,7 @@ class LinkPageController extends Controller
 
         abort_if($path === null, 404);
 
-        return Storage::disk($cover->disk)->response($path, 'cover.jpg', [
+        return Storage::disk(ReleaseImageVariants::DISK)->response($path, 'cover.jpg', [
             'Content-Type' => 'image/jpeg',
             'Cache-Control' => 'public, max-age=31536000, immutable',
         ]);

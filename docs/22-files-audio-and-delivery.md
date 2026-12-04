@@ -70,7 +70,7 @@ Click a column heading to sort the table by it. The arrow at the end of a row do
 - A release shows one cover. When you upload a new one, or change another file to the type **Cover**, the previous cover becomes **Artwork**. Nothing is deleted.
 - The release page shows a reduced copy of the cover (at most 600 pixels on the longest edge). Click it to open the original.
 - The release list and the player show a square thumbnail of 96 pixels, cut from the centre of the image.
-- Reduced copies are JPEG files on a white background. They are made the first time they are needed and kept with the release files. The original is never changed.
+- Reduced copies are JPEG files on a white background. They are made the first time they are needed and kept on the server, in folders named `thumbs` under `storage/app/private`, also when the files themselves are in a bucket: a list then shows its covers without asking the bucket. A copy that is missing is made again, so these folders can be emptied at any time. The original is never changed.
 - Until a cover exists, the release page shows **No cover yet. Upload one under Files.**
 
 ## Audio masters and playback copies

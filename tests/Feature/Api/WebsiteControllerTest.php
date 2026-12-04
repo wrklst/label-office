@@ -216,6 +216,32 @@ test('the cover of a public release opens under its signed address without a tok
         ->and(getimagesizefromstring($image->streamedContent())[0])->toBe(600);
 });
 
+test('the cover of a public release is made from a cover kept in a bucket and sent from the server', function () {
+    config(['filesystems.disks.s3.driver' => 's3']);
+    $label = Label::factory()->create();
+    $release = releaseThatIsOut($label);
+    Storage::disk('s3')->put('releases/cover.jpg', UploadedFile::fake()->image('cover.jpg', 800, 800)->getContent());
+    ReleaseFile::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'kind' => ReleaseFileKind::Cover, 'disk' => 's3', 'path' => 'releases/cover.jpg', 'original_name' => 'cover.jpg', 'mime_type' => 'image/jpeg']);
+
+    $image = $this->get(URL::signedRoute('api.website.cover', ['release' => $release->id, 'size' => 'medium']));
+
+    $image->assertOk();
+    expect(getimagesizefromstring($image->streamedContent())[0])->toBe(600);
+});
+
+test('a smaller copy of a picture marked for the website is made from a picture kept in a bucket and sent from the server', function () {
+    config(['filesystems.disks.s3.driver' => 's3']);
+    $label = Label::factory()->create();
+    $release = releaseThatIsOut($label);
+    Storage::disk('s3')->put('artists/press.jpg', UploadedFile::fake()->image('press.jpg', 1600, 1200)->getContent());
+    $photo = ArtistFile::factory()->public()->create(['label_id' => $label->id, 'artist_id' => $release->artist_id, 'disk' => 's3', 'path' => 'artists/press.jpg', 'original_name' => 'press.jpg']);
+
+    $image = $this->get(URL::signedRoute('api.website.artist-file-image', ['artist_file' => $photo->id, 'size' => 'medium']));
+
+    $image->assertOk();
+    expect(getimagesizefromstring($image->streamedContent())[0])->toBe(600);
+});
+
 test('a cover address without its signature gets 403, and one of a release no longer public 404', function () {
     $label = Label::factory()->create();
     $release = releaseThatIsOut($label);

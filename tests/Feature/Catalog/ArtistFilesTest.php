@@ -9,6 +9,7 @@ use App\Models\Payee;
 use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Models\User;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -97,6 +98,21 @@ test('an image of an artist is sent in a small size for the list', function () {
     expect(Storage::disk('local')->files('artists/example/thumbs'))->toBeEmpty();
 })->skip(! extension_loaded('gd'), 'Needs the GD extension.');
 
+test('a small size of an image kept in a bucket is sent from the server, and again without a request to the bucket', function () {
+    config(['filesystems.disks.s3.driver' => 's3']);
+    $photo = ArtistFile::factory()->create(['label_id' => $this->label->id, 'artist_id' => $this->artist->id, 'disk' => 's3', 'path' => 'artists/example/photo.jpg']);
+    Storage::disk('s3')->put('artists/example/photo.jpg', UploadedFile::fake()->image('photo.jpg', 400, 300)->getContent());
+    $address = route('artist-files.show', ['artist_file' => $photo->id, 'size' => 'thumb']);
+    $this->get($address)->assertOk();
+    // From here on any request to the bucket fails.
+    Storage::set('s3', Mockery::mock(Filesystem::class));
+
+    $response = $this->get($address);
+
+    $response->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+    expect(Storage::disk('local')->files('artists/example/thumbs'))->toHaveCount(1);
+})->skip(! extension_loaded('gd'), 'Needs the GD extension.');
+
 test('a file is given another type or marked for a website, one without the other', function () {
     $file = storedArtistFile($this->artist);
 
@@ -176,6 +192,17 @@ test('an image stored with the artist becomes their picture as a reduced copy of
 
     Storage::disk('local')->assertMissing($photo->path);
     $this->get(route('artists.image.show', $this->artist))->assertOk();
+})->skip(! extension_loaded('gd'), 'Needs the GD extension.');
+
+test('an image kept in a bucket becomes the picture of the artist as a reduced copy', function () {
+    config(['filesystems.disks.s3.driver' => 's3']);
+    $photo = ArtistFile::factory()->create(['label_id' => $this->label->id, 'artist_id' => $this->artist->id, 'disk' => 's3', 'mime_type' => 'image/png', 'path' => 'artists/example/photo.png']);
+    Storage::disk('s3')->put('artists/example/photo.png', UploadedFile::fake()->image('photo.png', 1600, 900)->getContent());
+
+    $this->post(route('artists.image.store', $this->artist), ['artist_file' => $photo->id])->assertRedirect();
+
+    [$disk, $path] = explode(':', (string) $this->artist->refresh()->image_path, 2);
+    expect(getimagesizefromstring(Storage::disk($disk)->get($path))[0])->toBe(1200);
 })->skip(! extension_loaded('gd'), 'Needs the GD extension.');
 
 test('a file of another artist is not found as a picture, and a file that is no image is refused', function () {

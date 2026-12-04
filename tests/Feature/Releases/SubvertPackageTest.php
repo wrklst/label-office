@@ -235,21 +235,22 @@ test('a cover just under 10 MB is accepted', function () {
     $this->get(route('releases.subvert-package', $this->release))->assertOk();
 });
 
-test('a cover of 10 MB or more is sent as a JPEG made from it', function () {
+test('a cover of 10 MB or more is sent as a JPEG made from it, on the server or in a bucket', function (string $disk) {
+    config(['filesystems.disks.s3.driver' => 's3']);
     $track = subvertTrack($this->release, ['name' => 'Opening', 'track_number' => 1]);
     subvertFile($this->release, 'one.wav', ['track_id' => $track->id]);
-    $cover = subvertFile($this->release, 'Front.png', ['kind' => 'cover', 'mime_type' => 'image/png']);
+    $cover = subvertFile($this->release, 'Front.png', ['kind' => 'cover', 'mime_type' => 'image/png', 'disk' => $disk]);
     $image = imagecreatetruecolor(40, 40);
     ob_start();
     imagepng($image);
     // A real image, made as large as a print-ready cover by padding after its end, which readers skip.
-    Storage::disk('local')->put($cover->path, ob_get_clean().str_repeat("\0", 10_000_000));
+    Storage::disk($disk)->put($cover->path, ob_get_clean().str_repeat("\0", 10_000_000));
 
     $contents = zipContents($this->get(route('releases.subvert-package', $this->release))->assertOk());
 
     expect(array_keys($contents))->toBe(['cover.jpg', '01 Opening.wav'])
         ->and(getimagesizefromstring($contents['cover.jpg']))->toMatchArray([0 => 40, 1 => 40, 'mime' => 'image/jpeg']);
-});
+})->with(['local', 's3']);
 
 test('the ZIP for a store is out of reach for other labels, payees and guests', function (string $route) {
     $url = route($route, $this->release);
