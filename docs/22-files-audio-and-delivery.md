@@ -8,6 +8,8 @@ Files are private. Only signed-in admins of the label can open, play or download
 
 Files are stored on the server or in a storage bucket, depending on your setup; see [Configuration](03-configuration.md).
 
+An artist has files of their own, such as press photos and riders; see [Files of an artist](21-tracks-artists-and-items.md#files-of-an-artist).
+
 ## Upload files to a release
 
 1. Open the release and scroll to the panel **Files**.

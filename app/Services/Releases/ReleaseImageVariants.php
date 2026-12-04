@@ -2,6 +2,7 @@
 
 namespace App\Services\Releases;
 
+use App\Models\ArtistFile;
 use App\Models\ReleaseFile;
 use App\Support\WorkingCopy;
 use GdImage;
@@ -10,8 +11,8 @@ use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
- * Small copies of the images of a release, so lists do not load covers
- * of several megabytes.
+ * Small copies of the images of a release or an artist, so lists do not
+ * load covers and press photos of several megabytes.
  *
  * A variant is made with GD the first time it is asked for and kept on
  * the same private disk as its source, in a "thumbs" folder next to it.
@@ -41,7 +42,7 @@ class ReleaseImageVariants
      *
      * @throws ImageTooLarge when the image has too many pixels to decode safely
      */
-    public function path(ReleaseFile $file, ReleaseImageSize $size): ?string
+    public function path(ReleaseFile|ArtistFile $file, ReleaseImageSize $size): ?string
     {
         $disk = Storage::disk($file->disk);
 
@@ -130,7 +131,7 @@ class ReleaseImageVariants
     /**
      * Remove the stored variants of a file: all of them, or those of one size.
      */
-    public function forget(ReleaseFile $file, ?ReleaseImageSize $size = null): void
+    public function forget(ReleaseFile|ArtistFile $file, ?ReleaseImageSize $size = null): void
     {
         $disk = Storage::disk($file->disk);
         $prefix = $file->id.'-'.($size === null ? '' : $size->value.'-');
@@ -141,7 +142,7 @@ class ReleaseImageVariants
         )));
     }
 
-    private function directory(ReleaseFile $file): string
+    private function directory(ReleaseFile|ArtistFile $file): string
     {
         return trim(dirname($file->path), './').'/thumbs';
     }
@@ -151,7 +152,7 @@ class ReleaseImageVariants
      * recorded checksum and the size and modification time of the stored
      * file, so a replaced source is noticed without reading it.
      */
-    private function name(ReleaseFile $file, ReleaseImageSize $size, Filesystem $disk): string
+    private function name(ReleaseFile|ArtistFile $file, ReleaseImageSize $size, Filesystem $disk): string
     {
         $fingerprint = substr(hash('sha256', implode('|', [$file->checksum, $disk->size($file->path), $disk->lastModified($file->path)])), 0, 16);
 

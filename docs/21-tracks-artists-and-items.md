@@ -153,18 +153,78 @@ Rules:
 
 ### The artist page
 
-Click an artist name anywhere to open the page. It shows:
+Click an artist name anywhere to open the page. Tabs under the title divide it, and one part is shown at a time. The tab that is open is part of the address, so it stays open when you sort or page a list, save, or reload, and a link to the page opens on it.
 
-- **Four tiles.** **Income to date** (with the units and transactions behind it), **Expenses to date**, **Net** (income less expenses, before any split) and **Airplay**. They count everything booked on the artist's releases and what the artist's tracks earned on other releases; a release shared with other artists counts in full for each of them.
-- **Income by release**: a bar of what each release brought in. Shown only when more than one release has income.
-- **The report**: how the income developed and which platforms it came from, and **Releases by income**; see [Reports and play counts](12-reports-and-play-counts.md).
-- **Releases**: every release the artist is on, as main artist, in any credit role or with one of their tracks, newest first by default. The columns are **Release**, **Catalog number**, **Released** and **Income**, with the buttons to play or queue the whole release. Sortable, 25 to a page. On a release of another artist, **Income** is what this artist's tracks earned on it.
-- **Contracts and payees**: the contracts of these releases and tracks, each with its payees and their share. A track has its own contract, or none.
-- **Tracks**: every track the artist is on, as main artist or in any credit role, with **Release**, **ISRC**, **Airplay** (the number of airplay entries) and **Income**. Sortable, 25 to a page. A recording that is on several releases is one row naming all of them, with airplay and income added up.
+| Tab       | What it shows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview  | **Four tiles**: **Income to date** (with the units and transactions behind it), **Expenses to date**, **Net** (income less expenses, before any split) and **Airplay**. They count everything booked on the artist's releases and what the artist's tracks earned on other releases; a release shared with other artists counts in full for each of them. Below them **Income by release**, a bar of what each release brought in, shown only when more than one release has income, then **the report** of how the income developed and which platforms it came from, and **Releases by income**; see [Reports and play counts](12-reports-and-play-counts.md). |
+| Profile   | What a website of the label shows about the artist, and the artist's picture. See [The profile of an artist](#the-profile-of-an-artist).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Releases  | Every release the artist is on, as main artist, in any credit role or with one of their tracks, newest first by default. The columns are **Release**, **Catalog number**, **Released** and **Income**, with the buttons to play or queue the whole release. Sortable, 25 to a page. On a release of another artist, **Income** is what this artist's tracks earned on it.                                                                                                                                                                                                                                                                                        |
+| Tracks    | Every track the artist is on, as main artist or in any credit role, with **Release**, **ISRC**, **Airplay** (the number of airplay entries) and **Income**. Sortable, 25 to a page. A recording that is on several releases is one row naming all of them, with airplay and income added up.                                                                                                                                                                                                                                                                                                                                                                     |
+| Contracts | The contracts of these releases and tracks, each with its payees and their share. A track has its own contract, or none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Files     | The files kept with the artist. See [Files of an artist](#files-of-an-artist).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+The tabs **Releases**, **Tracks**, **Contracts** and **Files** show how many there are.
 
 When a **Spotify ID** is stored, a link **Spotify artist page** under the title opens the artist on Spotify.
 
-**Edit** in the header opens a dialog with the same fields as **New artist**. **Delete** opens the dialog **Delete {artist name}?**; after you confirm you return to the artist list.
+**Edit** in the header opens a dialog with the same fields as **New artist**. **Delete** opens the dialog **Delete {artist name}?**; after you confirm you return to the artist list. The files of the artist are deleted with it.
+
+### The profile of an artist
+
+The tab **Profile** holds what a website of the label shows about the artist. Fill it in and click **Save profile**. What you typed stays in the form while you look at another tab, but it is only saved by the button.
+
+| Field         | What it is                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| On the roster | Tick it for an artist of the label, who has a page of their own on a website. Everyone else on a release is a collaborator, such as a remixer or an artist on a compilation.                                                                                                                                                                                                                                 |
+| Address       | How the artist is named in the address of their page, such as `example-artist`: lower-case letters, digits and single hyphens. Every artist gets one from their name when they are created; a second `Example Artist` gets `example-artist-2`. No two artists of a label have the same. A website finds the artist by it, so change it only when the page moves too. Renaming the artist does not change it. |
+| Biography     | The text about the artist. An empty line starts a new paragraph.                                                                                                                                                                                                                                                                                                                                             |
+| Links         | The pages of the artist, features, videos and mixes. See below.                                                                                                                                                                                                                                                                                                                                              |
+| Booking       | Who books the artist: a name, an agency, or both.                                                                                                                                                                                                                                                                                                                                                            |
+| Booking email | The address booking requests go to.                                                                                                                                                                                                                                                                                                                                                                          |
+| Promo email   | Where others send their music to the artist.                                                                                                                                                                                                                                                                                                                                                                 |
+
+To add a link:
+
+1. Click **Add link**.
+2. Enter the address in the right field. It has to start with `https://` or `http://`.
+3. Optionally enter the text to show in the left field, such as `Feature in Example Magazine`. Left empty, the link is shown under the name of the place it leads to, such as Bandcamp, Instagram or Resident Advisor, which the empty field shows in grey once the profile is saved. A place that is not known is named by its host, such as `magazine.example`.
+4. Click **Save profile**.
+
+Links are shown in the order of the rows. The arrow at the end of a row moves it up by one; the cross removes it.
+
+The **Picture** beside the form is shown beside the artist in lists and dropdowns. Without one, the cover of their latest release stands in.
+
+A website shows only releases that are out or can be ordered ahead: those whose release date or pre-order date is today or earlier. A release that is not announced yet is never part of a profile.
+
+### Files of an artist
+
+The tab **Files** keeps press photos, a banner, logos, the press kit, riders and other documents with the artist. Uploading works as for a release: choose a type under **Upload as** or leave **Detect type**, then drop the files on the drop area or click **browse**. The size limit and the refused file types are the same; see [Files, audio and delivery](22-files-audio-and-delivery.md#size-limit-and-refused-files).
+
+| Type        | Used for                                          | Chosen by **Detect type** for                                      |
+| ----------- | ------------------------------------------------- | ------------------------------------------------------------------ |
+| Press photo | Pictures of the artist.                           | All images.                                                        |
+| Banner      | The wide picture at the top of the artist's page. | Never. Choose **As banner**, or change the type afterwards.        |
+| Logo        | The artist's logo.                                | Never.                                                             |
+| Press kit   | The press kit.                                    | Never.                                                             |
+| Rider       | Technical and hospitality riders.                 | Never.                                                             |
+| Document    | Texts.                                            | Files ending in `pdf`, `doc`, `docx`, `txt`, `rtf`, `md` or `odt`. |
+| Video       | Videos.                                           | Video files.                                                       |
+| Other       | Anything else.                                    | Everything not listed above.                                       |
+
+Above the table is one tab per type that has files, each with its number of files, and **All**.
+
+| Column     | What it shows                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------- |
+| File       | The original file name, with a small preview in front of an image. An image is a link that opens it in a new tab. |
+| Type       | A field to change the type. The change is saved at once.                                                          |
+| On website | Whether a website of the label may show the file. Saved at once. A new file is not ticked.                        |
+| Size       | The file size.                                                                                                    |
+| Uploaded   | The upload date.                                                                                                  |
+
+Click a column heading to sort the table by it. The arrow at the end of a row downloads the file exactly as it was uploaded. The bin opens the dialog **Delete {file name}?**; confirming removes the file from the server for good.
+
+Files of an artist are private like the files of a release: only signed-in admins of the label can open or download them. Ticking **On website** is the only thing that lets a file out, and only that file: a rider or a contract that is not ticked is never given to a website.
 
 ### Artist credits
 

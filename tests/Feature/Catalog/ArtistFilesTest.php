@@ -1,0 +1,159 @@
+<?php
+
+use App\Enums\ArtistFileKind;
+use App\Enums\LabelRole;
+use App\Models\Artist;
+use App\Models\ArtistFile;
+use App\Models\Label;
+use App\Models\Payee;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    Storage::fake('local');
+    $this->label = Label::factory()->create();
+    $this->artist = Artist::factory()->create(['label_id' => $this->label->id, 'name' => 'Example Artist']);
+    $this->actingAs(labelAdmin($this->label));
+});
+
+function storedArtistFile(Artist $artist, array $attributes = [], string $contents = 'file contents'): ArtistFile
+{
+    $file = ArtistFile::factory()->create(['label_id' => $artist->label_id, 'artist_id' => $artist->id, ...$attributes]);
+    Storage::disk('local')->put($file->path, $contents);
+
+    return $file;
+}
+
+test('an uploaded file is kept with the artist on the private disk, under an unguessable name and not for a website', function () {
+    $this->post(route('artist-files.store', $this->artist), ['file' => UploadedFile::fake()->create('Press shot.jpg', 20, 'image/jpeg')])
+        ->assertSessionHasNoErrors();
+
+    $file = ArtistFile::query()->withoutGlobalScopes()->sole();
+
+    expect($file->original_name)->toBe('Press shot.jpg')
+        ->and($file->artist_id)->toBe($this->artist->id)
+        ->and($file->label_id)->toBe($this->label->id)
+        ->and($file->is_public)->toBeFalse()
+        ->and($file->path)->toStartWith("artists/{$this->label->id}/{$this->artist->id}/")
+        ->and($file->path)->not->toContain('Press')
+        ->and($file->checksum)->toHaveLength(64);
+
+    Storage::disk('local')->assertExists($file->path);
+    Storage::disk('public')->assertMissing($file->path);
+});
+
+test('an uploaded file is typed by what it is unless a type is chosen', function (string $name, string $mimeType, ?string $chosen, ArtistFileKind $expected) {
+    $this->post(route('artist-files.store', $this->artist), ['file' => UploadedFile::fake()->create($name, 20, $mimeType), 'kind' => $chosen])
+        ->assertSessionHasNoErrors();
+
+    expect(ArtistFile::query()->withoutGlobalScopes()->sole()->kind)->toBe($expected);
+})->with([
+    'an image' => ['photo.png', 'image/png', null, ArtistFileKind::Photo],
+    'a video' => ['live.mp4', 'video/mp4', null, ArtistFileKind::Video],
+    'a text' => ['biography.pdf', 'application/pdf', null, ArtistFileKind::Document],
+    'anything else' => ['stems.zip', 'application/zip', null, ArtistFileKind::Other],
+    'a chosen type' => ['hospitality.pdf', 'application/pdf', 'rider', ArtistFileKind::Rider],
+]);
+
+test('files that could run in a browser or on a server are refused', function (string $name) {
+    $this->post(route('artist-files.store', $this->artist), ['file' => UploadedFile::fake()->create($name, 5)])
+        ->assertSessionHasErrors(['file' => 'Files of this type cannot be stored here.']);
+
+    $this->assertDatabaseCount('artist_files', 0);
+})->with(['shell.php', 'page.html', 'logo.svg']);
+
+test('an upload of an unknown type is refused', function () {
+    $this->post(route('artist-files.store', $this->artist), ['file' => UploadedFile::fake()->create('photo.jpg', 5, 'image/jpeg'), 'kind' => 'passport'])
+        ->assertSessionHasErrors('kind');
+
+    $this->assertDatabaseCount('artist_files', 0);
+});
+
+test('an image is shown in place and any other file, or any file on request, is sent as a download', function () {
+    $photo = storedArtistFile($this->artist, ['original_name' => 'Press shot.jpg', 'mime_type' => 'image/jpeg']);
+    $rider = storedArtistFile($this->artist, ['kind' => 'rider', 'original_name' => 'Rider.pdf', 'mime_type' => 'application/pdf', 'path' => 'artists/example/rider.pdf']);
+
+    $shown = $this->get(route('artist-files.show', $photo->id))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+    expect($shown->headers->get('Content-Disposition'))->toStartWith('inline')
+        ->and($shown->headers->get('Cache-Control'))->toContain('no-store');
+
+    $this->get(route('artist-files.show', ['artist_file' => $photo->id, 'download' => 1]))->assertOk()->assertDownload('Press shot.jpg');
+    $this->get(route('artist-files.show', $rider->id))->assertOk()->assertDownload('Rider.pdf')->assertHeader('Content-Type', 'application/octet-stream');
+});
+
+test('an image of an artist is sent in a small size for the list', function () {
+    $photo = storedArtistFile($this->artist, ['original_name' => 'Press shot.png', 'mime_type' => 'image/png', 'path' => 'artists/example/photo.png'], UploadedFile::fake()->image('photo.png', 400, 300)->getContent());
+
+    $this->get(route('artist-files.show', ['artist_file' => $photo->id, 'size' => 'thumb']))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+
+    expect(Storage::disk('local')->files('artists/example/thumbs'))->toHaveCount(1);
+
+    $photo->delete();
+
+    expect(Storage::disk('local')->files('artists/example/thumbs'))->toBeEmpty();
+})->skip(! extension_loaded('gd'), 'Needs the GD extension.');
+
+test('a file is given another type or marked for a website, one without the other', function () {
+    $file = storedArtistFile($this->artist);
+
+    $this->patch(route('artist-files.update', $file->id), ['kind' => 'banner'])->assertSessionHasNoErrors();
+    expect($file->refresh()->kind)->toBe(ArtistFileKind::Banner)->and($file->is_public)->toBeFalse();
+
+    $this->patch(route('artist-files.update', $file->id), ['is_public' => true])->assertSessionHasNoErrors();
+    expect($file->refresh()->is_public)->toBeTrue()->and($file->kind)->toBe(ArtistFileKind::Banner);
+
+    $this->patch(route('artist-files.update', $file->id), ['kind' => 'passport'])->assertSessionHasErrors('kind');
+    expect($file->refresh()->kind)->toBe(ArtistFileKind::Banner);
+});
+
+test('files of an artist are out of reach for other labels, payees and guests', function () {
+    $file = storedArtistFile($this->artist);
+
+    $this->actingAs(labelAdmin(Label::factory()->create()));
+    $this->get(route('artist-files.show', $file->id))->assertNotFound();
+    $this->patch(route('artist-files.update', $file->id), ['is_public' => true])->assertNotFound();
+    $this->delete(route('artist-files.destroy', $file->id))->assertNotFound();
+    $this->post(route('artist-files.store', $this->artist), ['file' => UploadedFile::fake()->create('photo.jpg', 5, 'image/jpeg')])->assertNotFound();
+
+    $payeeUser = User::factory()->create(['current_label_id' => $this->label->id]);
+    $this->label->users()->attach($payeeUser, ['role' => LabelRole::Payee->value, 'payee_id' => Payee::factory()->create(['label_id' => $this->label->id])->id]);
+    $this->actingAs($payeeUser)->get(route('artist-files.show', $file->id))->assertRedirect(route('portal.index'));
+
+    auth()->logout();
+    $this->get(route('artist-files.show', $file->id))->assertRedirect(route('login'));
+
+    expect($file->refresh()->is_public)->toBeFalse();
+    $this->assertDatabaseCount('artist_files', 1);
+    Storage::disk('local')->assertExists($file->path);
+});
+
+test('deleting a file or its artist removes the stored file', function () {
+    $first = storedArtistFile($this->artist, ['path' => 'artists/example/first.jpg']);
+    $second = storedArtistFile($this->artist, ['path' => 'artists/example/second.jpg']);
+
+    $this->delete(route('artist-files.destroy', $first->id))->assertSessionHasNoErrors();
+    Storage::disk('local')->assertMissing($first->path);
+    Storage::disk('local')->assertExists($second->path);
+
+    $this->delete(route('artists.destroy', $this->artist->id));
+    Storage::disk('local')->assertMissing($second->path);
+    $this->assertDatabaseCount('artist_files', 0);
+});
+
+test('the artist page lists the files without saying where they are stored', function () {
+    storedArtistFile($this->artist, ['kind' => 'banner', 'is_public' => true, 'original_name' => 'Banner.jpg']);
+    storedArtistFile(Artist::factory()->create(['label_id' => $this->label->id]));
+
+    $this->get(route('artists.show', $this->artist->id))->assertInertia(fn (Assert $page) => $page
+        ->has('files', 1)
+        ->where('files.0.original_name', 'Banner.jpg')
+        ->where('files.0.kind', 'banner')
+        ->where('files.0.is_public', true)
+        ->where('files.0.is_image', true)
+        ->missing('files.0.path')
+        ->missing('files.0.disk')
+        ->has('fileKinds', count(ArtistFileKind::cases()))
+        ->where('fileKinds.0', ['value' => 'photo', 'label' => 'Press photo']));
+});

@@ -138,6 +138,7 @@ test('an airplay leads to its track, the track to its artist, and back to its ai
         ->assertSee('Example Release')
         ->click('Example Artist')
         ->assertPathIs("/artists/{$artist->id}")
+        ->click('[role="tab"]:has-text("Tracks")')
         ->assertSee('Example Release')
         ->click('Example Track')
         ->assertPathIs("/tracks/{$track->id}")

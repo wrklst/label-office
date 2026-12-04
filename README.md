@@ -142,6 +142,10 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   recording, composition and lyrics, press release, key facts and to-dos.
 - Files per release (cover, audio masters, artwork, documents), on the server
   or in an S3-compatible bucket, served only to signed-in admins of the label.
+- A profile per artist for a website of the label: whether they are on the
+  roster, an address, biography, links, booking and promo contacts, and files
+  such as press photos, a banner and riders, of which only those ticked for a
+  website ever leave the label.
 - An audio player that keeps playing while you work: play a track, a whole
   release, or build a queue. Masters are kept exactly as uploaded; an MP3
   copy is made for listening.

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ArtistFileKind;
 use App\Enums\TransactionType;
+use App\Http\Requests\ArtistProfileRequest;
 use App\Http\Requests\ArtistRequest;
 use App\Models\Artist;
 use App\Models\Contract;
@@ -13,6 +15,7 @@ use App\Models\Track;
 use App\Models\Transaction;
 use App\Services\Releases\PlayableAudio;
 use App\Services\Reports\IncomeReport;
+use App\Services\Website\ArtistProfile;
 use App\Support\CollectionPage;
 use App\Support\Decimal;
 use App\Support\Filters;
@@ -77,13 +80,8 @@ class ArtistController extends Controller
      */
     public function show(Request $request, Artist $artist): Response
     {
-        $tracks = Track::query()->where(fn ($query) => $query->where('artist_id', $artist->id)->orWhereHas('artists', fn ($query) => $query->whereKey($artist->id)))
-            ->with(['release:id,name', 'releases:id,name'])->withCount('airplays')->orderBy('name')->get();
-
-        // Also the releases of others that carry one of the artist's tracks, such as a remix or a compilation.
-        $releases = Release::query()->where(fn ($query) => $query->where('artist_id', $artist->id)->orWhereHas('artists', fn ($query) => $query->whereKey($artist->id))
-            ->orWhereIn('id', DB::table('release_track')->whereIn('track_id', $tracks->modelKeys())->select('release_id')))
-            ->orderByDesc('released_on')->orderBy('name')->get(['id', 'name', 'catalog_number', 'released_on', 'artist_id']);
+        $tracks = $artist->tracksInAnyRole()->with(['release:id,name', 'releases:id,name'])->withCount('airplays')->orderBy('name')->get();
+        $releases = $artist->releasesInAnyRole()->orderByDesc('released_on')->orderBy('name')->get(['id', 'name', 'catalog_number', 'released_on', 'artist_id']);
         $own = $releases->filter(fn (Release $release): bool => $release->artist_id === $artist->id || $release->artists->contains($artist))->modelKeys();
         $contracts = Contract::query()->with('splits.payee:id,name')->orderBy('name')
             ->findMany($tracks->pluck('contract_id')->filter()->unique());
@@ -114,6 +112,8 @@ class ArtistController extends Controller
         $releasePage = CollectionPage::of($releaseRows, $request, ['name', 'catalog_number', 'released_on', 'income'], 'releases');
         $albums = PlayableAudio::albums($releases->whereIn('id', $releasePage['page']->pluck('id')));
         $releasePage['page']->through(fn (array $row): array => [...$row, 'player_tracks' => $albums[$row['id']]]);
+        // The other pages of a list open on the tab the list is on.
+        $releasePage['page']->appends('tab', 'releases');
 
         // Tracks of one ISRC that were not merged are listed once.
         $trackRows = $tracks->toBase()->groupBy(fn (Track $track): string => $track->isrc ?? "track {$track->id}")->values()
@@ -125,6 +125,7 @@ class ArtistController extends Controller
                 'income' => $entries->reduce(fn (string $sum, Track $track): string => Decimal::add($sum, Decimal::parse($incomeByTrack[$track->id] ?? 0) ?? '0'), '0'),
             ]);
         $trackPage = CollectionPage::of($trackRows, $request, ['name', 'release', 'isrc', 'airplays_count', 'income'], 'tracks');
+        $trackPage['page']->appends('tab', 'tracks');
 
         return Inertia::render('artists/show', [
             'artist' => [
@@ -156,7 +157,16 @@ class ArtistController extends Controller
                 ])->values(),
             ])->values(),
             'tracks' => $trackPage['page'],
-            'filters' => [...$releasePage['filters'], ...$trackPage['filters']],
+            'profile' => [
+                ...$artist->only(['slug', 'on_roster', 'bio', 'booking_contact', 'booking_email', 'promo_email']),
+                // As typed, with the name of the place each leads to: what stands in for an empty text.
+                'links' => array_map(fn (array $link): array => ['label' => $link['label'] ?? null, 'url' => $link['url'], 'place' => ArtistProfile::placeOf($link['url'])[1]], $artist->links ?? []),
+            ],
+            'files' => ArtistFileController::props($artist),
+            'fileKinds' => array_map(fn (ArtistFileKind $kind): array => ['value' => $kind->value, 'label' => $kind->label()], ArtistFileKind::cases()),
+            'maxUploadMegabytes' => (int) round(config('royalties.uploads.max_kilobytes') / 1024),
+            // The tab that is open, kept through sorting, paging and saving.
+            'filters' => [...$releasePage['filters'], ...$trackPage['filters'], 'tab' => Filters::text($request, 'tab') ?: null],
         ]);
     }
 
@@ -178,6 +188,18 @@ class ArtistController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Artist saved.')]);
+
+        return back();
+    }
+
+    /**
+     * Save what a website shows about the artist.
+     */
+    public function profile(ArtistProfileRequest $request, Artist $artist): RedirectResponse
+    {
+        $artist->update($request->validated());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile saved.')]);
 
         return back();
     }

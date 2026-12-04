@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AudioPreviewStatus;
 use App\Enums\ReleaseFileKind;
+use App\Http\Controllers\Concerns\ServesPrivateFiles;
 use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Services\Releases\AudioPreviews;
@@ -13,14 +14,12 @@ use App\Services\Releases\ReleaseImageSize;
 use App\Services\Releases\ReleaseImageVariants;
 use App\Support\CurrentLabel;
 use App\Support\IncomingFile;
-use App\Support\WorkingCopy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
-use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -30,14 +29,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ReleaseFileController extends Controller
 {
+    use ServesPrivateFiles;
+
     /** Never stored: they could be mistaken for something to run. */
     public const array REFUSED_EXTENSIONS = ['php', 'phtml', 'phar', 'html', 'htm', 'js', 'mjs', 'exe', 'sh', 'bat', 'cmd', 'svg'];
-
-    /** How long a browser may show a resized image before asking again, in seconds. */
-    private const int VARIANT_MAX_AGE = 86400;
-
-    /** How long a link to a file in a bucket works: long enough to start a download or a song. */
-    private const int BUCKET_LINK_MINUTES = 10;
 
     public function store(Request $request, Release $release, ReleaseFileStore $files, CurrentLabel $currentLabel): RedirectResponse
     {
@@ -97,7 +92,7 @@ class ReleaseFileController extends Controller
 
             // Without a variant (not an image, or one that cannot be read) the original is sent.
             if ($variant !== null) {
-                return $this->variant($request, $releaseFile, $variant);
+                return $this->variant($request, $releaseFile->disk, $releaseFile->original_name, $variant);
             }
         }
 
@@ -144,87 +139,6 @@ class ReleaseFileController extends Controller
                 : 'The playback copy of this file is not ready yet.',
             'preview_status' => $releaseFile->preview_status?->value,
         ], 409);
-    }
-
-    /**
-     * A stored file, sent so that it is not kept by any cache and cannot
-     * act as a page. Range requests are answered, so audio can be seeked.
-     * A file in a bucket is not passed through this server: the browser is
-     * sent to a link to it that only works for a few minutes.
-     */
-    private function privateFile(string $disk, string $path, string $contentType, string $disposition): Response
-    {
-        if (! WorkingCopy::isLocal($disk)) {
-            return $this->bucketFile($disk, $path, $contentType, $disposition);
-        }
-
-        $response = response()->file(Storage::disk($disk)->path($path), [
-            'Content-Type' => $contentType,
-            'Content-Disposition' => $disposition,
-            'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'; sandbox",
-        ]);
-
-        // Private files must not end up in shared caches.
-        $response->setPrivate();
-        $response->headers->addCacheControlDirective('no-store');
-
-        return $response;
-    }
-
-    /**
-     * A resized image. Its file name changes with its content, so the
-     * browser of the signed-in user may keep it for a while and then ask
-     * whether it changed; shared caches never may.
-     */
-    private function variant(Request $request, ReleaseFile $releaseFile, string $path): Response
-    {
-        $disposition = $this->disposition(true, pathinfo($releaseFile->original_name, PATHINFO_FILENAME).'.jpg');
-
-        if (! WorkingCopy::isLocal($releaseFile->disk)) {
-            return $this->bucketFile($releaseFile->disk, $path, 'image/jpeg', $disposition);
-        }
-
-        $response = response()->file(Storage::disk($releaseFile->disk)->path($path), [
-            'Content-Type' => 'image/jpeg',
-            'Content-Disposition' => $disposition,
-            'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'; sandbox",
-        ]);
-
-        $response->setEtag(pathinfo($path, PATHINFO_FILENAME));
-        $response->setPrivate();
-        $response->setMaxAge(self::VARIANT_MAX_AGE);
-        $response->isNotModified($request);
-
-        return $response;
-    }
-
-    /**
-     * Send the browser to the file in its bucket. The link is signed, says
-     * how the file is to be served and stops working after a few minutes.
-     */
-    private function bucketFile(string $disk, string $path, string $contentType, string $disposition): RedirectResponse
-    {
-        $response = redirect()->away(Storage::disk($disk)->temporaryUrl($path, now()->addMinutes(self::BUCKET_LINK_MINUTES), [
-            'ResponseContentType' => $contentType,
-            'ResponseContentDisposition' => $disposition,
-            'ResponseCacheControl' => 'private, no-store',
-        ]));
-
-        // The link itself must not be remembered either.
-        $response->headers->set('Cache-Control', 'private, no-store');
-
-        return $response;
-    }
-
-    private function disposition(bool $inline, string $name): string
-    {
-        return HeaderUtils::makeDisposition(
-            $inline ? HeaderUtils::DISPOSITION_INLINE : HeaderUtils::DISPOSITION_ATTACHMENT,
-            $name,
-            preg_replace('/[^\x20-\x7E]|[%\/\\\\]/', '_', $name) ?? 'file',
-        );
     }
 
     /**
