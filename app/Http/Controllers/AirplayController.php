@@ -7,6 +7,7 @@ use App\Enums\AirplaySiteCategory;
 use App\Http\Requests\AirplayRequest;
 use App\Models\Airplay;
 use App\Models\AirplayFinding;
+use App\Models\AirplayList;
 use App\Models\AirplaySearch;
 use App\Models\AirplaySite;
 use App\Models\Track;
@@ -56,6 +57,9 @@ class AirplayController extends Controller
         ], fn (Builder $query) => $query->orderByRaw('station is null')->orderBy('station')->orderByDesc('period_end')->orderBy('track_name'));
 
         $sites = AirplaySite::query()->orderBy('domain')->get(['id', 'domain', 'category', 'decided_by']);
+        $lists = AirplayList::query()->orderBy('society')->orderBy('title')->get();
+        $findingsOfLists = AirplayFinding::query()->whereIn('url_hash', $lists->pluck('url_hash'))
+            ->selectRaw('url_hash, COUNT(*) as findings')->groupBy('url_hash')->toBase()->pluck('findings', 'url_hash');
 
         return Inertia::render('airplays/index', [
             'findings' => AirplayFinding::query()->where('status', AirplayFinding::NEW)->when($only, fn ($query) => $query->whereIn('track_id', $onlyIds))->with(['track:id,name', 'airplay:id,track_name,station'])
@@ -69,6 +73,11 @@ class AirplayController extends Controller
                     'found_at' => $finding->created_at?->toIso8601String(),
                 ]),
             'sites' => $sites->map(fn (AirplaySite $site): array => ['domain' => $site->domain, 'category' => $site->category->value, 'decided_by' => $site->decided_by])->all(),
+            'lists' => $lists->map(fn (AirplayList $list): array => [
+                ...$list->only(['id', 'society', 'title', 'url', 'rows_count', 'error']),
+                'read_at' => $list->read_at?->toIso8601String(),
+                'findings' => (int) ($findingsOfLists[$list->url_hash] ?? 0),
+            ])->all(),
             'siteCategories' => array_map(fn (AirplaySiteCategory $category): array => ['id' => $category->value, 'name' => $category->label()], AirplaySiteCategory::cases()),
             'searches' => AirplaySearch::query()->when($only, fn ($query) => $query->whereIn('track_id', $onlyIds))->with(['track:id,name', 'airplay:id,track_name,station'])->latest('id')->paginate(PageSize::SECONDARY, pageName: 'log_page')->withQueryString()
                 ->through(fn (AirplaySearch $entry): array => [

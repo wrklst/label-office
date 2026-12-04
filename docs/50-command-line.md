@@ -163,6 +163,20 @@ php artisan royalties:research-airplay --label=example-records --days=31 --limit
 
 Tracks never researched come first. Scheduled daily at 06:30. Labels without a web search login, their own or the server's, are skipped with a warning.
 
+### royalties:read-airplay-lists
+
+Looks at the pages of the collecting societies for the lists of plays and works they could not pay out, and queues a reading of each list for every track of every label; see [Airplay](23-airplay.md#unpaid-plays-the-lists-of-the-collecting-societies).
+
+```sh
+php artisan royalties:read-airplay-lists
+```
+
+| Option    | Meaning                                                                          |
+| --------- | -------------------------------------------------------------------------------- |
+| `--force` | Fetch and read every list again, also one that has not changed since it was read |
+
+A society whose page shows no list is named with a warning, and the lists known from before are read. Scheduled on Mondays at 05:30. The lists are read by the queue worker.
+
 ## Accounting
 
 ### royalties:book-recurring-expenses
@@ -293,6 +307,7 @@ php artisan royalties:credit-remixers
 | `royalties:backup --scheduled`      | Every minute; does nothing unless a backup is due or was asked for  |
 | `royalties:book-recurring-expenses` | Daily at 04:00                                                      |
 | `royalties:research-airplay`        | Daily at 06:30                                                      |
+| `royalties:read-airplay-lists`      | Mondays at 05:30                                                    |
 | `royalties:sync-bandcamp`           | Mondays at 05:00                                                    |
 | `horizon:snapshot`                  | Every five minutes, while the queue is on Redis                     |
 

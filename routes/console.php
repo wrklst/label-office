@@ -20,6 +20,9 @@ Schedule::command('royalties:book-recurring-expenses')->dailyAt('04:00')->withou
 // Ten tracks a day keep a catalog of a few hundred tracks researched about once a month.
 Schedule::command('royalties:research-airplay')->dailyAt('06:30')->withoutOverlapping(60)->onOneServer();
 
+// The societies publish their lists of unpaid plays a few times a year; a file that has not changed is not fetched again.
+Schedule::command('royalties:read-airplay-lists')->weeklyOn(1, '05:30')->withoutOverlapping(60)->onOneServer();
+
 // Does nothing unless a backup is due at the hour set under Settings → Backups, or one was asked for there.
 Schedule::command('royalties:backup --scheduled')->everyMinute()->withoutOverlapping(720)->onOneServer()->runInBackground();
 

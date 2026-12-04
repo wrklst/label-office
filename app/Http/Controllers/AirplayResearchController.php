@@ -19,6 +19,7 @@ use App\Services\Releases\ArtistCredits;
 use App\Support\CurrentLabel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -118,6 +119,20 @@ class AirplayResearchController extends Controller
 
             $finding->update(['status' => AirplayFinding::KEPT, 'airplay_id' => $airplay->id]);
         });
+
+        return back();
+    }
+
+    /**
+     * Queue a look at the societies' pages and a reading of the lists
+     * they link. The lists are the same for every label, so this reads
+     * them for all of them.
+     */
+    public function lists(): RedirectResponse
+    {
+        Artisan::queue('royalties:read-airplay-lists');
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('The lists of the societies are being read. What they say about your tracks appears under the findings.')]);
 
         return back();
     }

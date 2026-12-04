@@ -38,9 +38,17 @@ class Imro extends StationDriver
         return ['imro.ie'];
     }
 
-    public function listsManyTracks(): bool
+    public function listPage(): string
     {
-        return true;
+        return 'https://imro.ie/music-creators/royalties/';
+    }
+
+    /**
+     * The list of commercials beside it names adverts, not recordings.
+     */
+    public function isList(string $url): bool
+    {
+        return preg_match('#/Unmatched-Performances[^/]*\.pdf$#i', $url) === 1;
     }
 
     public function note(): ?string

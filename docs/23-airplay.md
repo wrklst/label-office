@@ -1,6 +1,6 @@
 # Airplay
 
-Where your tracks were played on the radio. Plays come from neighbouring rights statements, from a web research, or are entered by hand, and each one can collect links to playlists and articles. This page explains the list, the research and what it costs. Rightz Audio statements are only offered while the label works with Rightz Audio (**Settings → Connections**); plays already imported stay either way.
+Where your tracks were played on the radio. Plays come from neighbouring rights statements, from a web research, from the lists collecting societies publish of plays they could not pay out, or are entered by hand, and each one can collect links to playlists and articles. This page explains the list, the research, the societies' lists and what it costs. Rightz Audio statements are only offered while the label works with Rightz Audio (**Settings → Connections**); plays already imported stay either way.
 
 ## Where plays come from
 
@@ -9,7 +9,7 @@ Every entry under **Catalog → Airplay** says in the column **Known from** how 
 | Known from                        | Meaning                                                                                                 |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | **Neighbouring rights statement** | A line of an imported neighbouring rights statement (Rightz Audio). The amount is what the play earned. |
-| **Web search**                    | Found by a web research and kept by you.                                                                |
+| **Web search**                    | Found by a web research or on a society's list of unpaid plays, and kept by you.                        |
 | **Entered by hand**               | Entered by hand.                                                                                        |
 
 ### From a statement
@@ -71,11 +71,10 @@ For a track by "Example Artist" called "Opening", with the countries `DE GB`:
 3. [MixID](https://www.mixid.fm) is searched for the track. It lists DJ sets and radio shows with the tracks recognised in them, mostly electronic music, and Google only shows its pages when asked for that site. It is asked once, from the first of your countries.
 4. For each station the track is already known to have been played on, one more search names that station. At most two stations are searched this way. The same words in the same country are searched once.
 5. Plays at an unknown station in countries outside your list get a search in their country, again at most two.
-6. A list of plays that was found before for any of your tracks, such as the list of a collecting society, is read for this track too, without a search.
-7. Overview pages are dropped, because they list many tracks and no broadcast: a site's front page, a search, and the page of an artist, a label, a DJ, a genre, a tag or a category. On MixID only a set and the page of the track itself count.
-8. A result is kept as a finding when it names the artist and the title as whole words, whatever the case and punctuation; of several credited artists one is enough. In a search result the two have to stand together too, in its title or in one piece of its text: Google strings unrelated entries of a tracklist together, and a title of one word is a word in any of them. The title counts in every spelling entered under **Other spellings** on the track: a platform that shows a title with a typo hands it on to the stations and lists that take their titles from it. The search itself asks for the track's name. A result that names only one of the two is kept when its page names both together: on one line of a list, or on neighbouring lines of a web page.
-9. Only radio and mix sites give findings. What kind of site a result is on is looked up in the **site register**, see below; results on shops, streaming services, the website of the label or the artist and anything else are dropped.
-10. The first 15 pages of a run are opened and read, PDF documents too. What a page says about the track is saved with the finding at that moment, because the page may say something else a week later. A finding after the first 15 is kept without the check and shows **Page not checked**; a result that needed its page to decide is left for the next research.
+6. Overview pages are dropped, because they list many tracks and no broadcast: a site's front page, a search, and the page of an artist, a label, a DJ, a genre, a tag or a category. On MixID only a set and the page of the track itself count.
+7. A result is kept as a finding when it names the artist and the title as whole words, whatever the case and punctuation; of several credited artists one is enough. In a search result the two have to stand together too, in its title or in one piece of its text: Google strings unrelated entries of a tracklist together, and a title of one word is a word in any of them. The title counts in every spelling entered under **Other spellings** on the track: a platform that shows a title with a typo hands it on to the stations and lists that take their titles from it. The search itself asks for the track's name. A result that names only one of the two is kept when its page names both together: on one line of a list, or on neighbouring lines of a web page.
+8. Only radio and mix sites give findings. What kind of site a result is on is looked up in the **site register**, see below; results on shops, streaming services, the website of the label or the artist and anything else are dropped.
+9. The first 15 pages of a run are opened and read, PDF documents too. What a page says about the track is saved with the finding at that moment, because the page may say something else a week later. A finding after the first 15 is kept without the check and shows **Page not checked**; a result that needed its page to decide is left for the next research.
 
 A run stops starting new searches after seven minutes, and a search that fails does not stop the others.
 
@@ -94,6 +93,8 @@ Results appear in the panel **Findings to review (N)**, which is only there whil
 Under the address of the page stand the day it was found and what it said about the track then: the lines of the page that name it, or the text of the search result when the page could not be opened. A list of plays shows its rows for the track.
 
 Beside that, a badge says where the play was: the station when one is recognised, **Radio or mix site** when only the kind of site is known, or **Site not categorised** when nobody has said yet what the site is. Where a station's page says which show it was, the show is quoted too.
+
+For a finding you choose **Keep** (it becomes a play, or a link on the play it belongs to) or **Dismiss**. A dismissed page is not suggested again.
 
 ### The site register
 
@@ -120,18 +121,6 @@ The panel **Sites (N)** below the list, **Show the sites**, has every entry with
 
 Once a day, before the automatic research, the findings that still wait are looked at again with the register and the rules as they are then, and those that would no longer be listed are removed.
 
-### Lists of plays
-
-Some societies publish lists of radio plays as one large document. The Irish IMRO, for example, publishes the plays it could not match to a work, a PDF of some 2,000 pages with a row per play: title, composer, performer, distribution and station. A browser opens such a file at page one, and the file is replaced with every distribution.
-
-The research therefore reads the whole document when it finds it, keeps the rows for your track with the finding and takes the station from them. Once such a list was found for one track, it is read for every other track at its next research. A row belongs to the longest of your titles it names: the row of "Title - Example Remix" is the remix's, though it names the title and the artist of the original too.
-
-A play on IMRO's list was not paid out: IMRO could not match it to a registered work, so its royalties were not distributed. A play kept from the list says so in its notes. The writer's society can still claim it with the IMRO identifier of the row. IMRO pays writers and publishers; the label's share of the same broadcast comes from the neighbouring rights society of that country, through your neighbouring rights statements.
-
-Reading PDF documents needs the program `pdftotext` on the server (package `poppler-utils`); without it they show **Page could not be opened**.
-
-For a finding you choose **Keep** (it becomes a play, or a link on the play it belongs to) or **Dismiss**. A dismissed page is not suggested again.
-
 ### Starting a research
 
 **Research** on the airplay page offers:
@@ -151,11 +140,53 @@ Ten tracks a day are also researched automatically at 06:30, the ones researched
 
 Every search is recorded under **Research log**, which is only there once a search was run, with the columns **When**, **For** (the track, or the play it was for), **Searched** (the words and the country) and **Result**: how many results and new findings, which you can open to read the results, or the error if it failed. Use it to see what was already tried before spending on a search again.
 
+## Unpaid plays: the lists of the collecting societies
+
+A collecting society that cannot match a play to a registered recording or work does not pay it out. European law asks the societies to make known what they could not match, and several publish it as a file anyone can download. A play on such a list should have earned money and did not. Whoever registers the recording or the work, or claims the row, can still be paid for it.
+
+Label Office reads these lists in full, for every track of every label of the installation: once a week, on Mondays at 05:30 if the scheduler runs, and when an admin clicks **Read the lists now** in the panel **Lists of collecting societies** at the end of the airplay page. This needs no web search login and costs nothing. The panel shows each list with the day it was read, its number of rows and how many findings you have from it.
+
+| Society | Country     | What its list holds                                                                                                                                                                        | Who is owed            |
+| ------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| IMRO    | Ireland     | Radio plays it could not match to a registered work. A PDF with a row per play: title, composer, performer and station.                                                                    | Writers and publishers |
+| GVL     | Germany     | Broadcasts it could not assign to a registered recording, sound recordings and video clips. A PDF per distribution year, some 200,000 rows each: artist, title, ISRC, day and broadcaster. | Label and performers   |
+| Gramex  | Finland     | Recordings it could not identify, with the number of plays. Excel workbooks for radio and for other uses.                                                                                  | Label and performers   |
+| GEMA    | Germany     | Works of a distribution whose rightsholders it could not determine or locate. An Excel workbook with a row per work and writer.                                                            | Writers and publishers |
+| SUISA   | Switzerland | Its inquiry list: works that were used but are documented incompletely, so their royalties are held back. An Excel workbook with a row per work and writer.                                | Writers and publishers |
+
+### How a row is matched
+
+- By the **ISRC**, where the list has one: a row with the ISRC of a track is that track's, whatever title it gives.
+- Otherwise by **title and performer** on one row. The title counts in every spelling entered under **Other spellings**, the performer also with the family name first, "Family, Given".
+- On the lists of GEMA and SUISA, which name writers and no performers, by **title and composer**: the names under **Composers** in the credits of the track. Enter the legal names there, since an artist name is on no such list. A track without composers is not found on these two.
+- A row belongs to the longest of your titles it names: the row of "Title - Example Remix" is the remix's, though it names the title of the original too.
+
+A match becomes a finding like one of the web research, with the rows of the list quoted under it, and is listed under **Findings to review**. **Keep** makes it a play in the country of the society; its notes say what the list means and how to claim. The number at the start of a row is the identifier the society asks for.
+
+The societies replace their files with every distribution. A new file is read when the society's page links it, and rows you already have from the file before are not listed again. A file that has not changed is not fetched again, unless your catalog changed: a new track, another spelling, another composer.
+
+### What to do with a finding
+
+- **GVL and Gramex** collect neighbouring rights: the money belongs to the label and the performers. Send the rows to whoever collects your neighbouring rights, or register the recording with the society yourself.
+- **IMRO, GEMA and SUISA** collect performing rights: the money belongs to the writers and their publishers. The writer's own society claims it from the society of the list; the writer sends it the rows.
+
+### Why a play is not matched
+
+A station reports what it played with the data it was given. A promo that went out before the track had an ISRC, or under a title that changed later, is reported without the ISRC or under the old title, and the society finds no registration for it. Send promos with the ISRC and the composers in the tags of the file, and enter a title that stations use under **Other spellings** of the track.
+
+### What is not covered
+
+- PRS (United Kingdom), SACEM (France) and PPI (Ireland) show their unmatched plays to members only. Ask your neighbouring rights collector or the writer's society to look there.
+- A title or a name that a PDF breaks over two lines of its cell is found only by the ISRC.
+- A society that is not in the table can be added, see [Extending](51-extending.md).
+
+Reading PDF documents needs the program `pdftotext` on the server (package `poppler-utils`), and reading a list needs the queue worker. A list that could not be read shows the reason in the panel and is tried again with the next run. `royalties:read-airplay-lists` starts a reading by hand; see [The command line](50-command-line.md).
+
 ## What it costs
 
 DataForSEO bills every search: ten results are one billed search, so the general search with 30 results counts as three. A search limited to one site counts five times, so the one on MixID is five billed searches. A track with two countries costs about 12 billed searches; at DataForSEO's live rate that is around two to three cents. Failed searches are not billed.
 
-A research never starts on its own for a label without a login, and the daily automatic run is limited to ten tracks.
+A research never starts on its own for a label without a login, and the daily automatic run is limited to ten tracks. Reading the societies' lists is free.
 
 ## The track page
 

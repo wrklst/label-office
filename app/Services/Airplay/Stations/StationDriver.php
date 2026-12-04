@@ -64,11 +64,31 @@ abstract class StationDriver
     }
 
     /**
-     * Whether the station's documents list the plays of many tracks. One
-     * that was found for any track of a label is then read for every
-     * other track too, without a search.
+     * For a collecting society that publishes the plays or works it could
+     * not pay out: the page that links the current lists. They are read
+     * in full for every track, see ListScan. The files are replaced with
+     * every distribution, so only the page has a lasting address.
      */
-    public function listsManyTracks(): bool
+    public function listPage(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * Whether a document linked from listPage() is one of those lists.
+     * Only documents on the society's own domains are asked about.
+     */
+    public function isList(string $url): bool
+    {
+        return false;
+    }
+
+    /**
+     * Whether the lists name the writers of a work instead of the
+     * performers of a recording: a row is then a track's when it names
+     * its title and one of its composers.
+     */
+    public function listsWriters(): bool
     {
         return false;
     }

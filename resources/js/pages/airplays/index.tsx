@@ -47,7 +47,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useFilters } from '@/hooks/use-filters';
 import { serverSorter } from '@/hooks/use-table-sort';
 import type { SortDirection } from '@/hooks/use-table-sort';
-import { country, date, dateTime, plural } from '@/lib/format';
+import { count, country, date, dateTime, plural } from '@/lib/format';
 import { index } from '@/routes/airplays';
 import type { Paginated } from '@/types';
 import { ORIGINS } from '@/lib/origins';
@@ -90,6 +90,18 @@ type Site = {
 };
 
 type SiteCategory = { id: string; name: string };
+
+/** A list of unpaid plays or works that a collecting society publishes. */
+type SocietyList = {
+    id: number;
+    society: string;
+    title: string;
+    url: string;
+    rows_count: number | null;
+    read_at: string | null;
+    error: string | null;
+    findings: number;
+};
 
 /** Enter what kind of site a domain is. Findings on a site that is no radio or mix site go. */
 function categoriseSite(domain: string, category: string) {
@@ -968,6 +980,93 @@ function Sites({
     );
 }
 
+/**
+ * The lists collecting societies publish of the plays and works they
+ * could not pay out. Each is read in full for every track.
+ */
+function SocietyLists({ lists }: { lists: SocietyList[] }) {
+    return (
+        <Panel
+            title={`Lists of collecting societies (${lists.length})`}
+            description="Societies publish the plays and works they could not match and did not pay out. Each list is read in full once a week, and a row that names one of your tracks becomes a finding."
+            actions={
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                        router.post(
+                            AirplayResearchController.lists.url(),
+                            {},
+                            { preserveScroll: true },
+                        )
+                    }
+                >
+                    Read the lists now
+                </Button>
+            }
+            flush
+        >
+            {lists.length === 0 ? (
+                <p className="px-4 py-3 text-sm text-muted-foreground">
+                    No list was read yet.
+                </p>
+            ) : (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Society</TableHead>
+                            <TableHead>List</TableHead>
+                            <TableHead>Read</TableHead>
+                            <TableHead className="text-right">Rows</TableHead>
+                            <TableHead className="text-right">
+                                Your findings
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {lists.map((list) => (
+                            <TableRow key={list.id}>
+                                <TableCell className="align-top font-medium">
+                                    {list.society}
+                                </TableCell>
+                                <TableCell className="max-w-md align-top whitespace-normal">
+                                    <a
+                                        href={list.url}
+                                        target="_blank"
+                                        rel="noreferrer noopener"
+                                        className="hover:underline"
+                                    >
+                                        {list.title}
+                                    </a>
+                                </TableCell>
+                                <TableCell className="max-w-sm align-top whitespace-normal text-muted-foreground">
+                                    {list.error !== null ? (
+                                        <span className="text-red-600 dark:text-red-400">
+                                            {list.error}
+                                        </span>
+                                    ) : list.read_at !== null ? (
+                                        dateTime(list.read_at)
+                                    ) : (
+                                        'Not read yet'
+                                    )}
+                                </TableCell>
+                                <TableCell className="text-right align-top tabular-nums">
+                                    {list.rows_count === null
+                                        ? '–'
+                                        : count(list.rows_count)}
+                                </TableCell>
+                                <TableCell className="text-right align-top tabular-nums">
+                                    {count(list.findings)}
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
+        </Panel>
+    );
+}
+
 function ResearchLog({ searches }: { searches: Paginated<SearchEntry> }) {
     return (
         <Panel
@@ -1059,6 +1158,7 @@ export default function Airplays({
     findings,
     sites,
     siteCategories,
+    lists,
     searches,
     filters,
     trackResearch,
@@ -1072,6 +1172,7 @@ export default function Airplays({
     findings: Paginated<Finding>;
     sites: Site[];
     siteCategories: SiteCategory[];
+    lists: SocietyList[];
     searches: Paginated<SearchEntry>;
     filters: {
         search: string;
@@ -1393,6 +1494,7 @@ export default function Airplays({
             {sites.length > 0 && (
                 <Sites sites={sites} categories={siteCategories} />
             )}
+            <SocietyLists lists={lists} />
             {searches.total > 0 && <ResearchLog searches={searches} />}
         </Page>
     );

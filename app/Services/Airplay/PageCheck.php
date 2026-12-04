@@ -141,7 +141,7 @@ class PageCheck
      * together ("Example ArtistNext Title"): a capital after a small
      * letter starts a new word.
      */
-    private static function plain(string $words): string
+    public static function plain(string $words): string
     {
         return ' '.trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', Str::lower((string) preg_replace('/(?<=\p{Ll})(?=\p{Lu})/u', ' ', $words)))).' ';
     }

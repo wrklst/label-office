@@ -127,12 +127,18 @@ Optional methods:
 | `searchesEveryTrack()` | Return `true` to search this station for every track in its country, not only for tracks known to have run there. Each one is a billed search per track. |
 | `queries()`            | The search words to use for this station. A search with `site:` is billed as five.                                                                       |
 | `coversTrack()`        | Return `false` for the paths of the station's overview pages and of pages about other tracks: results there are not kept as findings.                    |
-| `listsManyTracks()`    | Return `true` when the station publishes documents that list the plays of many tracks. One found for any track is then read for every other track.       |
+| `listPage()`           | For a collecting society: the address of the page that links its current lists of plays or works it could not pay out. Every list is then read in full.  |
+| `isList()`             | Whether a document linked from that page is one of those lists. Only documents on the society's own domains are asked about.                             |
+| `listsWriters()`       | Return `true` when the lists name the writers of a work and no performers: a row is then matched by title and composer.                                  |
 | `note()`               | Text kept as the note of a play whose finding is kept from the station's pages, such as `Imro` saying that its plays were not paid out.                  |
 
 `describe()` is also given the lines of the page that name the track as a third argument, `string $excerpt = ''`; `Imro` reads the station of a play from the row of a list that way.
 
 Then add `new ExampleRadio` to the registry. `Bbc`, `Bayern2`, `MixId` and `Imro` are the existing examples.
+
+### Adding a collecting society
+
+A society that publishes what it could not pay out is a driver too: `name()`, `region()`, `domains()`, then `listPage()`, `isList()` and a `note()` that says what a play on the list means and how to claim it. `Imro`, `Gvl`, `Gramex`, `Gema` and `Suisa` are the existing ones. The lists may be PDF documents with a row per line or Excel workbooks with a heading row; nothing else has to be written to read them. Give the page and not the file: the file gets a new address with every publication.
 
 ## Adding an AI service
 

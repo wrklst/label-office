@@ -96,6 +96,7 @@ One cron entry runs everything that happens on its own:
 | Daily, 03:30    | Cleans up direct uploads of files that were never reported as finished                                                                                                   |
 | Daily, 04:00    | Books recurring label costs that have come due                                                                                                                           |
 | Monday, 05:00   | Fetches new Bandcamp sales for labels that work with Bandcamp and have **Sync automatically every week** ticked                                                          |
+| Monday, 05:30   | Reads the lists collecting societies publish of plays they could not pay out, for every track; see [Airplay](23-airplay.md)                                              |
 | Daily, 06:30    | Queues the airplay research for the ten tracks researched longest ago                                                                                                    |
 
 Times are in the server's time zone.

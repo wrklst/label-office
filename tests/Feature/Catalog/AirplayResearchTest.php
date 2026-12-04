@@ -470,25 +470,6 @@ test('a list of plays is read when it is found: its rows for the track and the s
     ]);
 });
 
-test('a list of plays found for one track is read for every other track of the label, and kept as a play in the country of the list', function () {
-    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
-    AirplayFinding::factory()->create(['label_id' => $label->id, 'track_id' => Track::factory()->create(['label_id' => $label->id]), 'url' => 'https://imro.ie/uploads/Unmatched-Performances.pdf', 'title' => 'UP Members All - IMRO', 'domain' => 'imro.ie', 'status' => AirplayFinding::DISMISSED]);
-    AirplayFinding::factory()->create(['url' => 'https://imro.ie/uploads/Another-Label.pdf', 'domain' => 'imro.ie']);
-    $track = researchTrack($label);
-    fakePlayList('https://imro.ie/uploads/Unmatched-Performances.pdf', []);
-
-    $found = app(AirplayResearch::class)->research($track);
-    $finding = AirplayFinding::query()->withoutGlobalScope('label')->where('track_id', $track->id)->sole();
-    $this->actingAs(labelAdmin($label))->post(route('airplay-findings.keep', $finding->id))->assertRedirect();
-
-    expect($found)->toBe(1)
-        ->and($finding->only(['url', 'station', 'verification', 'query']))->toBe([
-            'url' => 'https://imro.ie/uploads/Unmatched-Performances.pdf', 'station' => 'RTÉ Raidió na Gaeltachta', 'verification' => 'confirmed', 'query' => 'The list itself, found for another track',
-        ])
-        ->and(Airplay::query()->withoutGlobalScope('label')->sole()->only(['station', 'region']))->toBe(['station' => 'RTÉ Raidió na Gaeltachta', 'region' => 'IE'])
-        ->and(Airplay::query()->withoutGlobalScope('label')->sole()->notes)->toStartWith('On IMRO\'s list of unmatched performances: IMRO could not match this play to a registered work and did not distribute its royalties.');
-});
-
 test('the row of a remix is the remix\'s, though it names the title and artist of the original too', function () {
     $label = Label::factory()->create(['airplay_markets' => ['DE']]);
     $original = researchTrack($label);
