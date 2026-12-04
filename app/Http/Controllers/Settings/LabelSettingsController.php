@@ -14,7 +14,9 @@ use App\Models\User;
 use App\Services\Royalties\Tools\MechanicalsTool;
 use App\Services\Royalties\Tools\ToolSettings;
 use App\Support\CurrentLabel;
+use App\Support\PrivacyPolicyExample;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,6 +38,11 @@ class LabelSettingsController extends Controller
                 'ignore_negative_quantities' => $tools->ignoreNegativeQuantities,
             ],
             'legal' => $label->only(['legal_name', 'legal_form', 'legal_address', 'legal_register', 'signing_rule']),
+            'privacy' => [
+                'policy' => $label->privacy_policy,
+                'example' => PrivacyPolicyExample::for($label),
+                'notice' => PrivacyPolicyExample::NOTICE,
+            ],
             'admins' => $label->users()->wherePivot('role', LabelRole::Admin->value)->orderBy('name')->get()->map(fn (User $user): array => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -95,6 +102,29 @@ class LabelSettingsController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Legal details saved.')]);
+
+        return back();
+    }
+
+    /**
+     * The privacy policy the label's link pages link to, in the label's
+     * own words. Saving it publishes it; saving it empty takes it away. A
+     * text that still holds a part of the example nobody has written is
+     * refused, so no visitor is shown a policy with gaps in it.
+     */
+    public function updatePrivacy(Request $request, CurrentLabel $currentLabel): RedirectResponse
+    {
+        $validated = $request->validate([
+            'privacy_policy' => ['nullable', 'string', 'max:20000', 'not_regex:/'.preg_quote(PrivacyPolicyExample::UNFINISHED, '/').'/'],
+        ], [
+            'privacy_policy.not_regex' => __('The policy still has parts in [[double brackets]]. They are yours to write: a visitor would read them as they are.'),
+        ]);
+
+        $currentLabel->get()->update(['privacy_policy' => $validated['privacy_policy'] ?? null]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => filled($validated['privacy_policy'] ?? null)
+            ? __('Privacy policy saved. Your link pages link to it.')
+            : __('Privacy policy removed. Your link pages link to none.')]);
 
         return back();
     }

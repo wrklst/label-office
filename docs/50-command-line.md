@@ -311,7 +311,7 @@ php artisan royalties:credit-remixers
 | `royalties:sync-bandcamp`           | Mondays at 05:00                                                    |
 | `horizon:snapshot`                  | Every five minutes, while the queue is on Redis                     |
 
-A daily job at 03:30 also removes files that were uploaded straight to a bucket and never reported.
+A daily job at 03:30 also removes files that were uploaded straight to a bucket and never reported. Every minute, what the link pages counted is written to the database.
 
 ## Useful framework commands
 

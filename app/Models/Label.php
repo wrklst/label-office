@@ -26,6 +26,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * @property string|null $legal_form One of LEGAL_FORMS.
  * @property string|null $legal_address
  * @property string|null $legal_register Court and number of the register entry, when there is one.
+ * @property string|null $privacy_policy The privacy policy of the label's public pages, as Markdown in the label's own words.
  * @property array{version: string, user_id: int, name: string, email: string, at: string}|null $terms_accepted Who accepted the terms of use for the label.
  * @property string $signing_rule "all": every signatory signs; "any": one of them is enough.
  * @property bool $accounts_mechanicals
@@ -50,7 +51,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * @property CarbonImmutable|null $updated_at
  * @property-read Pivot&object{role: string, payee_id: int|null} $pivot Membership of the user when loaded through User::labels().
  */
-#[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'hold_until_invoice_paid', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'airplay_site_ai', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial', 'lexware_key', 'lexware_account'])]
+#[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'privacy_policy', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'hold_until_invoice_paid', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'airplay_site_ai', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial', 'lexware_key', 'lexware_account'])]
 #[Hidden(['dataforseo_login', 'dataforseo_password', 'ai_key', 'lexware_key'])]
 class Label extends Model
 {

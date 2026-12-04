@@ -155,6 +155,16 @@ class Release extends Model
     }
 
     /**
+     * The public pages made for the release, oldest first.
+     *
+     * @return HasMany<LinkPage, $this>
+     */
+    public function linkPages(): HasMany
+    {
+        return $this->hasMany(LinkPage::class)->orderBy('id');
+    }
+
+    /**
      * The newest file marked as cover.
      *
      * @return HasOne<ReleaseFile, $this>

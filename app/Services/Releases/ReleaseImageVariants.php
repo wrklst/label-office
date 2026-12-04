@@ -95,6 +95,39 @@ class ReleaseImageVariants
     }
 
     /**
+     * The colour most of a picture has, as "#rrggbb": what a page built
+     * around it is tinted in. The picture is reduced to a few colours and
+     * the one with the most pixels is taken, so a cover of two colours
+     * gives one of them and not their mix. Null when the picture cannot be read.
+     */
+    public function mainColor(ReleaseFile $file): ?string
+    {
+        try {
+            $thumb = $this->path($file, ReleaseImageSize::Thumb);
+        } catch (ImageTooLarge) {
+            return null;
+        }
+
+        $image = $thumb === null ? false : @imagecreatefromstring((string) Storage::disk($file->disk)->get($thumb));
+
+        if (! $image instanceof GdImage || ! imagetruecolortopalette($image, false, 6)) {
+            return null;
+        }
+
+        $pixels = array_fill(0, imagecolorstotal($image), 0);
+
+        for ($x = 0; $x < imagesx($image); $x++) {
+            for ($y = 0; $y < imagesy($image); $y++) {
+                $pixels[(int) imagecolorat($image, $x, $y)]++;
+            }
+        }
+
+        $color = imagecolorsforindex($image, (int) array_search(max($pixels), $pixels, true));
+
+        return sprintf('#%02x%02x%02x', $color['red'], $color['green'], $color['blue']);
+    }
+
+    /**
      * Remove the stored variants of a file: all of them, or those of one size.
      */
     public function forget(ReleaseFile $file, ?ReleaseImageSize $size = null): void

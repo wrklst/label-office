@@ -1,6 +1,8 @@
 import { AgreementLinks } from '@/components/agreement-links';
 import ReleaseController from '@/actions/App/Http/Controllers/ReleaseController';
 import { DeleteButton } from '@/components/delete-button';
+import { LinkPages } from '@/components/link-pages';
+import type { LinkPagesProps } from '@/components/link-pages';
 import { PlatformLinks } from '@/components/platform-links';
 import type { PlatformLinksProps } from '@/components/platform-links';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
@@ -64,6 +66,7 @@ type Track = EditableTrack & {
 
 type Props = {
     platformLinks: PlatformLinksProps;
+    linkPages: LinkPagesProps;
     release: {
         id: number;
         name: string;
@@ -216,6 +219,7 @@ function SetAiDialog({ releaseId }: { releaseId: number }) {
 
 export default function ShowRelease({
     platformLinks,
+    linkPages,
     release,
     items,
     filters,
@@ -692,6 +696,8 @@ export default function ShowRelease({
                 platformLinks={platformLinks}
                 includesTracks
             />
+
+            <LinkPages releaseId={release.id} linkPages={linkPages} />
 
             <DatabaseRecords releaseId={release.id} />
 

@@ -229,6 +229,57 @@ At most one link per platform is found. The web search is one billed search per 
 
 Example: for `Example Release` (EX001, UPC 4000000000001), **Find links** adds Deezer and Apple Music by the UPC and the Subvert page `subvert.fm/example-artist/example-release`. The Bandcamp page is not found, because no sale came in through the sync yet, so you paste `https://example.bandcamp.com/album/example-release` with **Add link**.
 
+## Link pages
+
+A link page is a public page of a release: its cover, its title and artist, and the links you choose, each as a button with the mark of its platform. It is one address to share instead of many, in a post, in a newsletter or on a poster. Whoever has the address can open it, without an account.
+
+None exists until you make one. **Make a link page** in the panel **Link pages** on the release page makes one and opens it to arrange. It starts with the links under **Where to find it**, shops such as Bandcamp and Subvert first, in the main colour of the cover. Pages that describe a release rather than offer it (Discogs, MusicBrainz, song.link) are left out, and so are links you removed. A release can have several pages, each with its own links in its own order: one for Instagram, one for the newsletter.
+
+The panel lists the pages of the release with their address, the number of links, visits and clicks, and buttons to copy the address, open the page and arrange it.
+
+### The address
+
+The address is the address of your installation followed by `/lnk/`, a code of eight characters and the name of the release, for example `/lnk/SDG22HJJ/example-release`. The name is only there to be read. The code alone, `/lnk/SDG22HJJ`, opens the same page, so an address shared before the release was renamed keeps working. **Copy** copies the address and **Open** opens the page.
+
+### Arranging the page
+
+| Field              | Meaning                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| **What it is for** | Only you see this, to tell the pages of a release apart: Instagram, the newsletter, a poster.                             |
+| **Text**           | Shown under the title, and under the address where it is shared. Without one, a shared address names the first platforms. |
+| **Colour**         | The colour of the page, taken from the cover when the page was made. What is written on it turns light or dark to suit.   |
+
+**Links** lists the links from top to bottom as the page shows them:
+
+- The arrows move a link up or down, the cross removes it.
+- The platform is recognised from the address (**Automatic**); choose one yourself for an address that is not recognised.
+- A name replaces the name of the platform on the button, for example `Vinyl` for a shop.
+- Paste an address into the field at the bottom and click **Add link**. Under **On the release, not on this page:** each link of the release that the page does not have is one click away.
+
+**Save page** saves the text, the colour and the links. Until then the page and the previews show what was saved last.
+
+On the right, **On a phone** shows the saved page as a visitor sees it, and **Shared in a message or post** what an app that shows a preview of the address takes from it: the cover, the title and one line. Each app draws them its own way, and one that has shown the address before may keep its old preview for some days.
+
+A platform whose mark is not among the icons, such as Subvert, shows its first letter in a ring.
+
+### What is counted
+
+A link page counts how often it is opened and how often each of its links is followed, as one number per day. The panel **Visits** shows **Opened** and **Links followed**, in all and in the last 30 days, and the clicks of each link.
+
+Nothing about a visitor is kept: no IP address, no cookie, nothing that tells one visitor from another, so the numbers cannot say whether one person opened a page twice. The page loads nothing from anywhere else. Requests by programs and by services that fetch a page to show a preview of its address are left out, and so is the preview in **On a phone**.
+
+The numbers can be a minute behind: what the pages count is collected and written to the database once a minute, see [Configuration](03-configuration.md#scheduler). A link is counted under the name it has on the page, so a renamed link starts anew under its new name.
+
+### Privacy policy
+
+A link page is public. It links to the privacy policy of your label at its foot, once you have written one under **Settings → Label**; see [Label settings](41-label-settings.md#privacy-policy). Until then it links to none, and the page to arrange it says so.
+
+### Deleting a link page
+
+**Delete** opens the dialog **Delete this link page?**. Its address stops working for everyone who has it, and no new page gets the same address.
+
+Example: `Example Release` is out on Friday. You click **Make a link page**, move Subvert above Bandcamp, name the Bandcamp link `Vinyl and download`, write `Out now.` under **Text** and save. You post `/lnk/SDG22HJJ/example-release` on Instagram, make a second page with only the streaming platforms for the newsletter, and a week later the panel shows `2 links · 412 visits · 205 clicks` for the first.
+
 ## Play or queue a whole release
 
 When at least one track of a release has audio, two buttons appear above the track table:
@@ -267,5 +318,6 @@ Example: `Example Release` has two tracks without a contract. The counter shows 
 - Saving the release form replaces the track list: tracks whose row you removed are deleted. Their transactions stay on the release.
 - Deleting a release deletes its tracks, its files (from storage, for good) and its items without transactions. Its transactions are kept but become unassigned, so they no longer earn for any payee. Items that carry transactions stay behind as unassigned items, and the `[Additionals]` item is renamed to `[Additionals] Example Release`, so you can assign that income to another release on the **Items** page.
 - A release can be saved without tracks. Income can still be booked on the release itself.
+- Deleting a release deletes its link pages: their addresses stop working.
 - The Catalog manager shows 50 releases per page. Search and **Without contract** work on the whole catalog, not only the page you are on, and **Clear filters** resets them.
 - The status, the release type, the AI declarations and the blocked platforms and territories are information only for statements and payouts. They do not affect statements or payouts.

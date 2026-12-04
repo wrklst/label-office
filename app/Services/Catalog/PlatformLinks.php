@@ -90,6 +90,27 @@ class PlatformLinks
         return self::OTHER;
     }
 
+    /**
+     * The marks of the platforms as the interface draws them, by key: the
+     * view box and the paths of an SVG. A platform without one has none here.
+     *
+     * @return array<string, array{box: string, paths: list<string>}>
+     */
+    public static function marks(): array
+    {
+        return once(function (): array {
+            $marks = [];
+
+            foreach ((array) json_decode((string) file_get_contents(resource_path('js/components/platform-marks.json')), true) as $platform => $mark) {
+                if (is_array($mark) && is_string($mark['box'] ?? null) && is_array($mark['paths'] ?? null)) {
+                    $marks[(string) $platform] = ['box' => $mark['box'], 'paths' => array_values(array_filter($mark['paths'], is_string(...)))];
+                }
+            }
+
+            return $marks;
+        });
+    }
+
     public static function nameOf(string $platform): string
     {
         return self::PLATFORMS[$platform]['name'] ?? 'Other';

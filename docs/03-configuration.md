@@ -80,6 +80,8 @@ HORIZON_ALLOWED_EMAILS=you@example.com,colleague@example.com
 
 Set `QUEUE_CONNECTION=database` and keep `php artisan queue:work` running instead of Horizon. For a single-user installation `QUEUE_CONNECTION=sync` runs every job right away inside the web request; then set `AUDIO_PREVIEW_QUEUE=false` as well.
 
+With Redis, the visits and clicks of link pages are collected there and written to the database once a minute. Without Redis they are collected in the cache, and where the cache is the database itself (`CACHE_STORE=database`) each one is written at once.
+
 ## Scheduler
 
 One cron entry runs everything that happens on its own:
@@ -91,6 +93,7 @@ One cron entry runs everything that happens on its own:
 | When            | What                                                                                                                                                                     |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Every minute    | Checks whether an update was asked for under **Settings → Updates**, or automatic updates are due, and does nothing otherwise                                            |
+| Every minute    | Writes what the link pages counted to the database; see [Releases](20-releases.md#what-is-counted)                                                                       |
 | Every 5 minutes | Records queue metrics for the Horizon dashboard                                                                                                                          |
 | Every minute    | Checks whether the nightly backup is due at the hour set under **Settings → Backups**, or one was asked for there; see [Deployment](04-deployment.md#the-nightly-backup) |
 | Daily, 03:30    | Cleans up direct uploads of files that were never reported as finished                                                                                                   |

@@ -63,6 +63,16 @@ An admin account is not authority to sign. Tick only people who are entitled to 
 
 **May also sign the other side** appears for each person who signs. Tick it only when that person is exempt from the ban on self-dealing (§ 181 of the German Civil Code), for example by the articles of the company and its register entry. Without it, the same person cannot sign one agreement both for the label and as the other party to it.
 
+## Privacy policy
+
+What your public pages tell their visitors about their data. Every link page of a release links to it at its foot as soon as there is one, see [Releases](20-releases.md#link-pages). The section saves with its own **Save** button.
+
+Write the policy into **Policy**. Headings with `#` and `##`, `**bold**`, lists and links are shown as such; any other markup is shown as the text it is. Saving publishes the policy. Saving the field empty takes the link off your pages.
+
+**Read the example** shows an example that describes what a link page does with data: the server log, the counting of visits and clicks, that it sets no cookies and loads nothing from anywhere else. The name, the address and the email address of your label are filled in where you have given them.
+
+The example is an example only and not legal advice. It was not written or reviewed by a lawyer, it is drafted with the GDPR and a label in Germany in mind, and it knows nothing of what your server, your hosting provider or anything you changed does with data. It is never shown to a visitor as it is: tick **I understand that this is an unreviewed example** and **Copy into the field** puts it into the field, where it is yours to complete and to answer for. The parts in `[[double brackets]]` are for you to write, and a policy that still has one is not saved. Have a lawyer review and adapt it before you publish it.
+
 ## Territories
 
 Groups of countries for contract splits that only apply in part of the world. A split without a territory applies everywhere.

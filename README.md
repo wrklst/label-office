@@ -146,6 +146,13 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   release, or build a queue. Masters are kept exactly as uploaded; an MP3
   copy is made for listening.
 - The pages of every release and track on platforms, found by UPC, ISRC, Bandcamp sales and web search, or added by hand.
+- Link pages: a public page per release with its cover and the links you
+  choose, in your order, under a short address to share. Made on demand,
+  several per release, with [Subvert](https://subvert.fm) among the platforms.
+  It sets no cookie and loads nothing from elsewhere, and counts visits and
+  clicks as plain numbers without keeping anything about a visitor. An example
+  privacy policy to start from is included, as an example and not as legal
+  advice.
 - Export of all metadata as a CSV sheet, the metadata of a release as CSV,
   JSON and a DDEX release message (ERN 4.3), a delivery package per release, a
   ZIP for Zebralution, a ZIP for [Subvert](https://subvert.fm)'s uploader and

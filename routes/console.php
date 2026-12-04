@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\DownloadLink;
+use App\Services\Releases\LinkPageCounts;
 use App\Support\DirectUploads;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -33,6 +34,9 @@ Schedule::call(fn () => DirectUploads::prune())->name('prune-unreported-uploads'
 
 // Expired download links go, and the ZIPs packed for them with them.
 Schedule::command('model:prune', ['--model' => [DownloadLink::class]])->dailyAt('03:45')->onOneServer();
+
+// Link pages collect their visits and clicks outside the database; what gathered there is written to it in one go.
+Schedule::call(fn () => LinkPageCounts::write())->name('write-link-page-counts')->everyMinute()->withoutOverlapping(5)->onOneServer();
 
 // Does nothing unless an update was asked for under Settings → Updates, or automatic updates are due.
 Schedule::command('royalties:update --scheduled')->everyMinute()->withoutOverlapping(120)->onOneServer();

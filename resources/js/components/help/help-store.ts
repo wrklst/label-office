@@ -61,6 +61,7 @@ export const HELP_TOPICS: [string, string][] = [
     ['/royalty-tools', '34-mechanicals-ppd-and-reserves'],
     ['/catalog', '20-releases'],
     ['/releases', '20-releases'],
+    ['/link-pages', '20-releases'],
     ['/tracks', '21-tracks-artists-and-items'],
     ['/artists', '21-tracks-artists-and-items'],
     ['/items', '21-tracks-artists-and-items'],

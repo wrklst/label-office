@@ -8,6 +8,7 @@ use App\Models\Payee;
 use App\Models\Territory;
 use App\Models\User;
 use App\Notifications\LabelInvitation;
+use App\Support\PrivacyPolicyExample;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('the label settings page shows the stored settings and territories', function () {
@@ -277,3 +278,54 @@ test('a mail the label sends is answered to its contact email, when it has one',
     'with a contact email' => ['office@example.com', ['office@example.com']],
     'without one' => [null, []],
 ]);
+
+test('the settings offer the example privacy policy with what the label said about itself, and say what it is', function () {
+    $label = Label::factory()->create([
+        'name' => 'Example Records', 'legal_name' => 'Example Records GmbH', 'legal_address' => "1 Example Street\n12345 Example Town", 'contact_email' => 'office@example.com',
+    ]);
+
+    $this->actingAs(labelAdmin($label))->get(route('label-settings.edit'))->assertInertia(fn (Assert $page) => $page
+        ->where('privacy.policy', null)
+        ->where('privacy.notice', PrivacyPolicyExample::NOTICE)
+        ->where('privacy.example', fn (string $example): bool => str_starts_with($example, '# Privacy policy')
+            && str_contains($example, "Example Records GmbH\n\n1 Example Street\n12345 Example Town\n\nEmail: office@example.com")
+            && ! str_contains($example, '[[Name of the label]]')
+            && str_contains($example, '[[Date]]')
+            && ! str_contains($example, 'not legal advice')));
+});
+
+test('a label saves its privacy policy and takes it away again', function () {
+    $label = Label::factory()->create();
+    $other = Label::factory()->create(['privacy_policy' => 'Theirs.']);
+    $this->actingAs(labelAdmin($label));
+
+    $this->put(route('label-settings.privacy'), ['privacy_policy' => "# Privacy policy\n\nWe count visits."])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.message', 'Privacy policy saved. Your link pages link to it.');
+
+    expect($label->refresh()->privacy_policy)->toBe("# Privacy policy\n\nWe count visits.")
+        ->and($other->refresh()->privacy_policy)->toBe('Theirs.');
+
+    $this->put(route('label-settings.privacy'), ['privacy_policy' => ''])->assertSessionHasNoErrors();
+
+    expect($label->refresh()->privacy_policy)->toBeNull();
+});
+
+test('a privacy policy that still has parts of the example nobody wrote is not published', function () {
+    $label = Label::factory()->create(['privacy_policy' => 'Before.']);
+
+    $this->actingAs(labelAdmin($label))->put(route('label-settings.privacy'), ['privacy_policy' => PrivacyPolicyExample::for($label)])
+        ->assertSessionHasErrors(['privacy_policy' => 'The policy still has parts in [[double brackets]]. They are yours to write: a visitor would read them as they are.']);
+
+    expect($label->refresh()->privacy_policy)->toBe('Before.');
+});
+
+test('someone who is no admin of the label cannot change its privacy policy', function () {
+    $label = Label::factory()->create(['privacy_policy' => 'Before.']);
+    $payee = User::factory()->create(['current_label_id' => $label->id]);
+    $label->users()->attach($payee, ['role' => LabelRole::Payee->value]);
+
+    $this->actingAs($payee)->put(route('label-settings.privacy'), ['privacy_policy' => 'Hijacked.'])->assertForbidden();
+
+    expect($label->refresh()->privacy_policy)->toBe('Before.');
+});
