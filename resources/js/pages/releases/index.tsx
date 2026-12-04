@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { FileSpreadsheet, Plus } from 'lucide-react';
+import { FileSpreadsheet, Link2, Plus } from 'lucide-react';
 import { FilterBar } from '@/components/filter-bar';
 import { Amount } from '@/components/amount';
 import { EmptyState, Page, Panel } from '@/components/page';
@@ -24,6 +24,7 @@ import { serverSorter } from '@/hooks/use-table-sort';
 import type { SortDirection } from '@/hooks/use-table-sort';
 import { count, date } from '@/lib/format';
 import { create as createImport } from '@/routes/data-imports';
+import { index as downloadLinks } from '@/routes/download-links';
 import { show as showFile } from '@/routes/release-files';
 import { create, index, metadata, show } from '@/routes/releases';
 import type { Option, Paginated } from '@/types';
@@ -84,6 +85,12 @@ export default function Releases({
                             <FileSpreadsheet />
                             Metadata CSV
                         </a>
+                    </Button>
+                    <Button variant="outline" asChild>
+                        <Link href={downloadLinks()}>
+                            <Link2 />
+                            Download links
+                        </Link>
                     </Button>
                     <Button asChild>
                         <Link href={create({ query: { return_to: url } })}>

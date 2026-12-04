@@ -237,9 +237,29 @@ class SubvertPackage
         ));
     }
 
+    /**
+     * The cover as it is sent: the upload itself, or, when that is too
+     * large for the store, a JPEG of at most 3000 pixels made from it.
+     */
     protected function cover(Release $release): ?ReleaseFile
     {
-        return $release->files->where('kind', ReleaseFileKind::Cover)->sortByDesc('id')->first();
+        $cover = $release->files->where('kind', ReleaseFileKind::Cover)->sortByDesc('id')->first();
+
+        if ($cover === null || static::MAX_COVER_BYTES === null || ($this->size($cover) ?? 0) < static::MAX_COVER_BYTES) {
+            return $cover;
+        }
+
+        try {
+            $variant = app(ReleaseImageVariants::class)->path($cover, ReleaseImageSize::Large);
+        } catch (ImageTooLarge) {
+            $variant = null;
+        }
+
+        // ponytail: an unsaved copy of the cover that points at the JPEG; nothing ever saves it.
+        return $variant === null ? $cover : $cover->replicate()->forceFill([
+            'path' => $variant,
+            'original_name' => pathinfo($cover->original_name, PATHINFO_FILENAME).'.jpg',
+        ]);
     }
 
     /**

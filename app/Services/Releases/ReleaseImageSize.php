@@ -13,6 +13,9 @@ enum ReleaseImageSize: string
     /** The whole image, for the release page. */
     case Medium = 'medium';
 
+    /** The whole image at the size stores ask for, sent instead of a cover too large for a store. */
+    case Large = 'large';
+
     /**
      * The longest edge of the variant in pixels.
      */
@@ -21,6 +24,7 @@ enum ReleaseImageSize: string
         return match ($this) {
             self::Thumb => 96,
             self::Medium => 600,
+            self::Large => 3000,
         };
     }
 

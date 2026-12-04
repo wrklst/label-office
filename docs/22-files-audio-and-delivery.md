@@ -1,6 +1,6 @@
 # Files, audio and delivery
 
-This page covers the files kept with a release, covers and their thumbnails, audio masters and their MP3 playback copies, the audio player, and the downloads for delivering a release: the metadata CSV, the full package, the ZIPs for Subvert, Bandcamp and Zebralution, adding a release to MusicBrainz and Discogs, and comparing it with them.
+This page covers the files kept with a release, covers and their thumbnails, audio masters and their MP3 playback copies, the audio player, and the downloads for delivering a release: the metadata CSV, the full package, the ZIPs for Subvert, Bandcamp and Zebralution, download links to the whole catalog for someone without an account, adding a release to MusicBrainz and Discogs, and comparing it with them.
 
 ## Who can see files
 
@@ -289,19 +289,38 @@ Example Release.zip
 - Files are numbered by track number. If a track has no number, or two tracks of a disc share one, all tracks are numbered by their position instead.
 - When the release has more than one disc, the disc number comes first: `1-01 Opening.wav`.
 - Each audio file is a copy that carries the tags of its track, so a file still says what it is once it has left the ZIP. The stored master is not changed. See [Tags in the audio files](#tags-in-the-audio-files).
+- A cover of 10 MB or more, larger than Subvert takes, is sent as a JPEG of at most 3000 × 3000 pixels made from it, named `cover.jpg`. The uploaded cover is not changed. Only when it cannot be read, or has more than 40 megapixels, is the ZIP refused.
 - Pricing, credits and rights are not part of the ZIP. Enter them on Subvert's form.
 
 If the release is not ready, no file is downloaded. A dialog **The Subvert ZIP cannot be made yet** lists every reason:
 
-| Reason                                    | What to do                                    |
-| ----------------------------------------- | --------------------------------------------- |
-| The release has no cover.                 | Upload a cover.                               |
-| The cover is 10 MB or larger.             | Upload a smaller cover.                       |
-| The release has no tracks.                | Add tracks on the release form.               |
-| A track has no audio file.                | Upload audio and attach it to the track.      |
-| A track only has audio in another format. | Upload an MP3, FLAC, WAV or AIFF file for it. |
-| A file is missing from storage.           | Upload it again.                              |
-| The files add up to more than 2 GB.       | Subvert does not accept larger ZIP files.     |
+| Reason                                              | What to do                                    |
+| --------------------------------------------------- | --------------------------------------------- |
+| The release has no cover.                           | Upload a cover.                               |
+| The cover is 10 MB or larger and cannot be reduced. | Upload a smaller cover.                       |
+| The release has no tracks.                          | Add tracks on the release form.               |
+| A track has no audio file.                          | Upload audio and attach it to the track.      |
+| A track only has audio in another format.           | Upload an MP3, FLAC, WAV or AIFF file for it. |
+| A file is missing from storage.                     | Upload it again.                              |
+| The files add up to more than 2 GB.                 | Subvert does not accept larger ZIP files.     |
+
+## Download links
+
+A download link hands the whole catalog to someone without an account, for example a store that moves your releases over for you, such as Subvert: every release as a Subvert ZIP and the metadata of all of them as one metadata CSV. Whoever has the link can download, without signing in, for 30 days or until you stop it.
+
+1. Open **Catalog → Releases** and click **Download links**.
+2. Click **Make a download link**. The link holds every release of the label as it is at that moment.
+3. The ZIPs are packed in the background by the queue, one release after the other. The page shows **Packing: 12 of 28 ready** and updates itself; at **Ready** the link is complete.
+4. Click **Copy** and send the link. **Open** shows the page the recipient sees.
+
+The page of the link names the label and lists the releases with catalog number, title, artist, UPC / EAN, release date and number of tracks, each with a button to download its ZIP, and one button **Metadata CSV** for all of them. A release that is still being packed says so instead of offering its ZIP.
+
+- Each ZIP is the Subvert ZIP of its release: cover and one audio file per track, tagged, named and numbered as described in [The Subvert ZIP](#the-subvert-zip), and named after the release. A store whose uploader takes such a ZIP needs nothing else.
+- A release that cannot be packed is not in the link. The page of your links lists it under **Not in the link** with the reasons, the same ones the Subvert ZIP gives. Fix them and make a new link: a link keeps the releases as they were when it was packed.
+- The ZIPs are kept in the storage of the files, in a bucket when the files are in one, beside the masters; for the time the link works, the catalog takes up about twice its space. From a bucket the recipient downloads straight from the bucket, so large downloads do not pass through the server.
+- **Stop this link** ends it at once and deletes its ZIPs. An expired link is deleted with its ZIPs during the following night.
+- Anyone who has the link can download everything in it. Send it only to the people it is meant for, and stop it once they have what they need.
+- Only admins of the label see and make download links. The metadata CSV of the link holds only the releases in it.
 
 ## The Zebralution ZIP
 
@@ -444,6 +463,6 @@ The release page has a **MusicBrainz and Discogs** panel. For each database it s
 - Changing a file from Audio to another type removes its track and its playback copy. Changing a file to Audio starts a conversion.
 - Thumbnails need image support on the server. Without it, the full-size cover is loaded instead. Images of more than 40 megapixels are not reduced, so such a cover does not show in lists, in the player or on the release page; the original can still be opened from the file table.
 - The **Metadata CSV** button in the release list always exports all releases. Search and filters of the list do not apply to it.
-- Packages are built while you wait. For a release with several gigabytes of masters this can take minutes; keep the tab open. The server needs free temporary space of about the size of the release.
+- Packages are built while you wait, except those of a download link, which the queue packs. For a release with several gigabytes of masters this can take minutes; keep the tab open. The server needs free temporary space of about the size of the release.
 - A file whose stored copy is missing is left out of the full package without a message. The Subvert ZIP reports it instead.
 - If a master is replaced while its track is in the queue, press **Play now** on the track again to load the new file.

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\DownloadLink;
 use App\Support\DirectUploads;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -26,6 +27,9 @@ Schedule::command('royalties:backup --scheduled')->everyMinute()->withoutOverlap
 Schedule::command('horizon:snapshot')->everyFiveMinutes()->when(fn (): bool => config('queue.default') === 'redis');
 
 Schedule::call(fn () => DirectUploads::prune())->name('prune-unreported-uploads')->dailyAt('03:30')->onOneServer();
+
+// Expired download links go, and the ZIPs packed for them with them.
+Schedule::command('model:prune', ['--model' => [DownloadLink::class]])->dailyAt('03:45')->onOneServer();
 
 // Does nothing unless an update was asked for under Settings → Updates, or automatic updates are due.
 Schedule::command('royalties:update --scheduled')->everyMinute()->withoutOverlapping(120)->onOneServer();
