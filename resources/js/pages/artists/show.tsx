@@ -1,5 +1,6 @@
 import { router, setLayoutProps } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
+import { toast } from 'sonner';
 import ArtistController from '@/actions/App/Http/Controllers/ArtistController';
 import ArtistFileController from '@/actions/App/Http/Controllers/ArtistFileController';
 import ArtistImageController from '@/actions/App/Http/Controllers/ArtistImageController';
@@ -37,6 +38,7 @@ import { useTab } from '@/hooks/use-tab';
 import { serverSorter } from '@/hooks/use-table-sort';
 import { count, date, percent, plural } from '@/lib/format';
 import { index, show } from '@/routes/artists';
+import { show as showReleaseFile } from '@/routes/release-files';
 import type { Paginated } from '@/types';
 
 type Props = {
@@ -83,6 +85,8 @@ type Props = {
     }>;
     profile: ArtistProfile;
     files: ArtistFile[];
+    /** The covers of the releases the artist is on, named by their release. */
+    coverFiles: { id: number; name: string }[];
     fileKinds: { value: string; label: string }[];
     maxUploadMegabytes: number;
 };
@@ -108,11 +112,20 @@ export default function ShowArtist({
     tracks,
     profile,
     files,
+    coverFiles,
     fileKinds,
     maxUploadMegabytes,
 }: Props) {
     const { apply } = useFilters(show.url(artist.id), filters);
     const [tab, open] = useTab(TABS, filters.tab);
+    const takeAsPicture = (
+        stored: { artist_file: number } | { release_file: number },
+    ) =>
+        router.post(ArtistImageController.store.url(artist.id), stored, {
+            preserveScroll: true,
+            preserveState: true,
+            onError: (errors) => toast.error(Object.values(errors).join(' ')),
+        });
     const releaseSorter = serverSorter(filters, apply, 'releases');
     const trackSorter = serverSorter(filters, apply, 'tracks');
 
@@ -539,7 +552,7 @@ export default function ShowArtist({
                     <LabelImageUpload
                         kind="picture"
                         title="Artist picture"
-                        hint="PNG, JPEG or WebP, up to 4 MB. Or take one of the images under Files."
+                        hint="PNG, JPEG or WebP, up to 4 MB. Or take an image under Files or the cover of a release."
                         current={artist.image_url}
                         urls={{
                             store: ArtistImageController.store.url(artist.id),
@@ -550,27 +563,37 @@ export default function ShowArtist({
                         library={{
                             title: 'Choose a picture',
                             description:
-                                'The images stored with this artist. The picture is a copy of the one you choose: the file stays as it is.',
-                            empty: 'No image is stored with this artist yet. Upload one on the tab Files.',
-                            items: files
-                                .filter((file) => file.is_image)
-                                .map((file) => ({
-                                    id: file.id,
-                                    name: file.original_name,
-                                    thumb: ArtistFileController.show.url(
-                                        file.id,
-                                        { query: { size: 'thumb' } },
-                                    ),
-                                })),
-                            onPick: (id) =>
-                                router.post(
-                                    ArtistImageController.store.url(artist.id),
-                                    { artist_file: id },
-                                    {
-                                        preserveScroll: true,
-                                        preserveState: true,
-                                    },
-                                ),
+                                'The images stored with this artist, then the covers of their releases. The picture is a copy of the one you choose: the file stays as it is.',
+                            empty: 'No image is stored with this artist yet, and none of their releases has a cover. Upload an image on the tab Files.',
+                            groups: [
+                                {
+                                    heading: 'Files of the artist',
+                                    items: files
+                                        .filter((file) => file.is_image)
+                                        .map((file) => ({
+                                            id: file.id,
+                                            name: file.original_name,
+                                            thumb: ArtistFileController.show.url(
+                                                file.id,
+                                                { query: { size: 'thumb' } },
+                                            ),
+                                        })),
+                                    onPick: (id) =>
+                                        takeAsPicture({ artist_file: id }),
+                                },
+                                {
+                                    heading: 'Covers of their releases',
+                                    items: coverFiles.map((cover) => ({
+                                        id: cover.id,
+                                        name: cover.name,
+                                        thumb: showReleaseFile.url(cover.id, {
+                                            query: { size: 'thumb' },
+                                        }),
+                                    })),
+                                    onPick: (id) =>
+                                        takeAsPicture({ release_file: id }),
+                                },
+                            ],
                         }}
                     />
                 </Panel>

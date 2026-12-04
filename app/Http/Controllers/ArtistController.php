@@ -163,6 +163,7 @@ class ArtistController extends Controller
                 'links' => array_map(fn (array $link): array => ['label' => $link['label'] ?? null, 'url' => $link['url'], 'place' => ArtistProfile::placeOf($link['url'])[1]], $artist->links ?? []),
             ],
             'files' => ArtistFileController::props($artist),
+            'coverFiles' => ArtistImageController::covers($artist),
             'fileKinds' => array_map(fn (ArtistFileKind $kind): array => ['value' => $kind->value, 'label' => $kind->label()], ArtistFileKind::cases()),
             'maxUploadMegabytes' => (int) round(config('royalties.uploads.max_kilobytes') / 1024),
             // The tab that is open, kept through sorting, paging and saving.

@@ -6,6 +6,8 @@ use App\Models\Artist;
 use App\Models\ArtistFile;
 use App\Models\Label;
 use App\Models\Payee;
+use App\Models\Release;
+use App\Models\ReleaseFile;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -184,4 +186,45 @@ test('a file of another artist is not found as a picture, and a file that is no 
     $this->post(route('artists.image.store', $this->artist), ['artist_file' => $rider->id])->assertSessionHasErrors('artist_file');
 
     expect($this->artist->refresh()->image_path)->toBeNull();
+});
+
+function storedCover(Release $release, array $attributes = []): ReleaseFile
+{
+    $cover = ReleaseFile::factory()->create(['label_id' => $release->label_id, 'release_id' => $release->id, 'kind' => 'cover', 'original_name' => 'cover.png', 'mime_type' => 'image/png', 'path' => "releases/example/{$release->id}.png", ...$attributes]);
+    Storage::disk('local')->put($cover->path, UploadedFile::fake()->image('cover.png', 600, 600)->getContent());
+
+    return $cover;
+}
+
+test('the cover of a release the artist is on becomes their picture as a copy, and no other file of a release does', function () {
+    $release = Release::factory()->create(['label_id' => $this->label->id, 'artist_id' => $this->artist->id]);
+    $cover = storedCover($release);
+    $artwork = storedCover($release, ['kind' => 'artwork', 'path' => 'releases/example/artwork.png']);
+    $foreign = storedCover(Release::factory()->create(['label_id' => $this->label->id, 'artist_id' => Artist::factory()->create(['label_id' => $this->label->id])->id]));
+    $profile = route('artists.show', ['artist' => $this->artist->id, 'tab' => 'profile']);
+
+    $this->post(route('artists.image.store', $this->artist), ['release_file' => $artwork->id])->assertNotFound();
+    $this->post(route('artists.image.store', $this->artist), ['release_file' => $foreign->id])->assertNotFound();
+
+    expect($this->artist->refresh()->image_path)->toBeNull();
+
+    $this->from($profile)->post(route('artists.image.store', $this->artist), ['release_file' => $cover->id])->assertRedirect($profile);
+
+    [$disk, $path] = explode(':', $this->artist->refresh()->image_path, 2);
+
+    expect($path)->not->toBe($cover->path)->and($path)->toStartWith("artists/{$this->label->id}/");
+    Storage::disk($disk)->assertExists($path);
+    Storage::disk('local')->assertExists($cover->path);
+});
+
+test('the artist page offers the covers of the releases the artist is on, the newest release first', function () {
+    $older = storedCover(Release::factory()->create(['label_id' => $this->label->id, 'artist_id' => $this->artist->id, 'name' => 'Older Release', 'released_on' => '2023-05-01']));
+    $newer = storedCover(Release::factory()->create(['label_id' => $this->label->id, 'artist_id' => $this->artist->id, 'name' => 'Newer Release', 'released_on' => '2024-05-01']));
+    Release::factory()->create(['label_id' => $this->label->id, 'artist_id' => $this->artist->id, 'name' => 'Release Without Cover']);
+    storedCover(Release::factory()->create(['label_id' => $this->label->id, 'artist_id' => Artist::factory()->create(['label_id' => $this->label->id])->id]));
+
+    $this->get(route('artists.show', $this->artist))->assertInertia(fn (Assert $page) => $page->where('coverFiles', [
+        ['id' => $newer->id, 'name' => 'Newer Release'],
+        ['id' => $older->id, 'name' => 'Older Release'],
+    ]));
 });

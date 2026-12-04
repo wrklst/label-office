@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ReleaseFileKind;
 use App\Models\Artist;
 use App\Models\ArtistFile;
+use App\Models\ReleaseFile;
 use App\Services\Releases\ImageTooLarge;
 use App\Services\Releases\ReleaseImageSize;
 use App\Services\Releases\ReleaseImageVariants;
@@ -36,21 +38,32 @@ class ArtistImageController extends Controller
     /**
      * Store an uploaded picture and remove the one it replaces. Answers
      * with plain text, as the upload field expects. With `artist_file`
-     * in place of an upload, a file that is stored with the artist
-     * already becomes the picture, and the answer leads back to the page.
+     * or `release_file` in place of an upload, a file that is stored
+     * already becomes the picture: one of the artist's own files, or the
+     * cover of a release the artist is on. The answer then leads back
+     * to the page.
      */
     public function store(Request $request, Artist $artist, ReleaseImageVariants $variants): Response
     {
         $request->validate([
-            'file' => ['required_without:artist_file', 'file', 'max:4096', 'mimetypes:image/png,image/jpeg,image/webp'],
+            'file' => ['required_without_all:artist_file,release_file', 'file', 'max:4096', 'mimetypes:image/png,image/jpeg,image/webp'],
             'artist_file' => ['sometimes', 'integer'],
+            'release_file' => ['sometimes', 'integer'],
         ], [
             'file.mimetypes' => __('The image has to be a PNG, JPEG or WebP file.'),
             'file.max' => __('The image can be 4 MB at most.'),
         ]);
 
-        if ($request->has('artist_file')) {
-            $this->take($artist, $artist->files()->findOrFail($request->integer('artist_file')), $variants);
+        $stored = match (true) {
+            $request->has('artist_file') => $artist->files()->findOrFail($request->integer('artist_file')),
+            $request->has('release_file') => ReleaseFile::query()->where('kind', ReleaseFileKind::Cover)
+                ->whereIn('release_id', $artist->releasesInAnyRole()->select('releases.id'))
+                ->findOrFail($request->integer('release_file')),
+            default => null,
+        };
+
+        if ($stored !== null) {
+            $this->take($artist, $stored, $variants, $request->has('artist_file') ? 'artist_file' : 'release_file');
 
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Picture set.')]);
 
@@ -98,14 +111,33 @@ class ArtistImageController extends Controller
     }
 
     /**
-     * Make a file of the artist their picture. The picture is a copy of
+     * The covers of the releases the artist is on, the newest release
+     * first: what is offered as their picture after their own files.
+     *
+     * @return list<array{id: int, name: string}>
+     */
+    public static function covers(Artist $artist): array
+    {
+        $covers = [];
+
+        foreach ($artist->releasesInAnyRole()->with('cover')->orderByDesc('released_on')->orderByDesc('id')->get() as $release) {
+            if ($release->cover?->isImage()) {
+                $covers[] = ['id' => $release->cover->id, 'name' => $release->name];
+            }
+        }
+
+        return $covers;
+    }
+
+    /**
+     * Make a stored file the picture of the artist. The picture is a copy of
      * its own, reduced to what a phone shows sharply: the file can be
      * retyped or deleted afterwards without taking the picture with it,
      * and lists do not load a press photo of several megabytes. Where no
      * reduced copy can be made, the file itself is copied when an upload
      * of it would have been taken.
      */
-    private function take(Artist $artist, ArtistFile $file, ReleaseImageVariants $variants): void
+    private function take(Artist $artist, ArtistFile|ReleaseFile $file, ReleaseImageVariants $variants, string $field): void
     {
         try {
             $reduced = $variants->path($file, ReleaseImageSize::Share);
@@ -114,13 +146,13 @@ class ArtistImageController extends Controller
         }
 
         if ($reduced === null && ! in_array($file->mime_type, self::TYPES, true)) {
-            throw ValidationException::withMessages(['artist_file' => __('This file cannot be used as a picture. Choose a PNG, JPEG or WebP image.')]);
+            throw ValidationException::withMessages([$field => __('This file cannot be used as a picture. Choose a PNG, JPEG or WebP image.')]);
         }
 
         $source = Storage::disk($file->disk)->readStream($reduced ?? $file->path);
 
         if ($source === null) {
-            throw ValidationException::withMessages(['artist_file' => __('The file is not in the storage any more.')]);
+            throw ValidationException::withMessages([$field => __('The file is not in the storage any more.')]);
         }
 
         $disk = WorkingCopy::disk();

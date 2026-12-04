@@ -4,6 +4,7 @@ use App\Models\Artist;
 use App\Models\ArtistFile;
 use App\Models\Label;
 use App\Models\Release;
+use App\Models\ReleaseFile;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -106,11 +107,17 @@ test('the picture of an artist is chosen from the images stored with them', func
     $photo = ArtistFile::factory()->create(['label_id' => $label->id, 'artist_id' => $artist->id, 'kind' => 'photo', 'original_name' => 'Press shot.png', 'mime_type' => 'image/png', 'path' => 'artists/browser/press.png']);
     Storage::disk('local')->put($photo->path, UploadedFile::fake()->image('press.png', 300, 200)->getContent());
     ArtistFile::factory()->create(['label_id' => $label->id, 'artist_id' => $artist->id, 'kind' => 'rider', 'original_name' => 'Rider.pdf', 'mime_type' => 'application/pdf']);
+    $release = Release::factory()->create(['label_id' => $label->id, 'artist_id' => $artist->id, 'name' => 'Example Release']);
+    $cover = ReleaseFile::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'kind' => 'cover', 'original_name' => 'cover.png', 'mime_type' => 'image/png', 'path' => 'releases/browser/cover.png']);
+    Storage::disk('local')->put($cover->path, UploadedFile::fake()->image('cover.png', 300, 300)->getContent());
     $this->actingAs(labelAdmin($label));
 
     visit("/artists/{$artist->id}?tab=profile")
         ->assertNotPresent('img[alt="Current picture"]')
         ->press('Choose from files')
+        ->assertSee('Files of the artist')
+        ->assertSeeIn('[data-media-library] section:last-child', 'Covers of their releases')
+        ->assertPresent('[data-media-library] section:last-child [aria-label="Use Example Release"]')
         ->assertNotPresent('[aria-label="Use Rider.pdf"]')
         ->click('[aria-label="Use Press shot.png"]')
         ->assertSee('Picture set.')
