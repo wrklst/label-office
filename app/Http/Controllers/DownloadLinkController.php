@@ -58,15 +58,16 @@ class DownloadLinkController extends Controller
     }
 
     /**
-     * A new link to every release of the label. Its ZIPs are packed by
-     * the queue, one release after the other.
+     * A new link to every release of the label that is out: one without
+     * a release date, or with one still ahead, is not handed out. Its
+     * ZIPs are packed by the queue, one release after the other.
      */
     public function store(): RedirectResponse
     {
         $link = DownloadLink::create([
             'token' => Str::random(40),
             'disk' => WorkingCopy::disk(),
-            'release_ids' => Release::query()->orderByRaw('catalog_number IS NULL')->orderBy('catalog_number')->orderBy('name')->pluck('id')->all(),
+            'release_ids' => Release::query()->whereDate('released_on', '<=', today())->orderByRaw('catalog_number IS NULL')->orderBy('catalog_number')->orderBy('name')->pluck('id')->all(),
             'expires_at' => now()->addDays(DownloadLink::DAYS),
         ]);
 

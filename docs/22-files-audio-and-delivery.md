@@ -306,10 +306,10 @@ If the release is not ready, no file is downloaded. A dialog **The Subvert ZIP c
 
 ## Download links
 
-A download link hands the whole catalog to someone without an account, for example a store that moves your releases over for you, such as Subvert: every release as a Subvert ZIP and the metadata of all of them as one metadata CSV. Whoever has the link can download, without signing in, for 30 days or until you stop it.
+A download link hands the whole catalog to someone without an account, for example a store that moves your releases over for you, such as Subvert: every release that is out as a Subvert ZIP and the metadata of all of them as one metadata CSV. Whoever has the link can download, without signing in, for 30 days or until you stop it.
 
 1. Open **Catalog → Releases** and click **Download links**.
-2. Click **Make a download link**. The link holds every release of the label as it is at that moment.
+2. Click **Make a download link**. The link holds every release of the label whose release date is today or earlier, as it is at that moment. A release without a release date, or with one still ahead, is never in a link.
 3. The ZIPs are packed in the background by the queue, one release after the other. The page shows **Packing: 12 of 28 ready** and updates itself; at **Ready** the link is complete.
 4. Click **Copy** and send the link. **Open** shows the page the recipient sees.
 

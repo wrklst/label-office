@@ -36,10 +36,12 @@ function packableRelease(Label $label, array $attributes = []): Release
     return $release;
 }
 
-test('a download link packs every release of the label and says why one is left out', function () {
-    $ready = packableRelease($this->label, ['name' => 'Example Release', 'catalog_number' => 'EX001']);
-    $unfinished = Release::factory()->create(['label_id' => $this->label->id, 'name' => 'Unfinished', 'catalog_number' => 'EX002']);
-    packableRelease(Label::factory()->create());
+test('a download link packs every released release of the label and says why one is left out', function () {
+    $ready = packableRelease($this->label, ['name' => 'Example Release', 'catalog_number' => 'EX001', 'released_on' => today()]);
+    $unfinished = Release::factory()->create(['label_id' => $this->label->id, 'name' => 'Unfinished', 'catalog_number' => 'EX002', 'released_on' => '2024-05-01']);
+    packableRelease($this->label, ['catalog_number' => 'EX003', 'released_on' => today()->addDay()]);
+    packableRelease($this->label, ['catalog_number' => 'EX004', 'released_on' => null]);
+    packableRelease(Label::factory()->create(), ['released_on' => '2024-05-01']);
 
     $this->post(route('download-links.store'))->assertRedirect();
 
@@ -61,8 +63,8 @@ test('a download link packs every release of the label and says why one is left 
 });
 
 test('whoever has the link downloads the ZIPs and the metadata without an account', function () {
-    $release = packableRelease($this->label, ['name' => 'Example Release', 'catalog_number' => 'EX001']);
-    $unfinished = Release::factory()->create(['label_id' => $this->label->id, 'name' => 'Unfinished', 'catalog_number' => 'EX002']);
+    $release = packableRelease($this->label, ['name' => 'Example Release', 'catalog_number' => 'EX001', 'released_on' => '2024-05-01']);
+    $unfinished = Release::factory()->create(['label_id' => $this->label->id, 'name' => 'Unfinished', 'catalog_number' => 'EX002', 'released_on' => '2024-05-01']);
     $this->post(route('download-links.store'));
     $link = DownloadLink::query()->withoutGlobalScopes()->sole();
     auth()->logout();

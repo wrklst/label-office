@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int $label_id
  * @property string $token The secret part of the address.
  * @property string $disk Where the packed ZIPs are kept.
- * @property list<int> $release_ids The releases of the label when the link was made, in catalog order.
+ * @property list<int> $release_ids The released releases of the label when the link was made, in catalog order.
  * @property array<int, int>|null $packed Bytes of each ZIP packed so far, by release id.
  * @property array<int, list<string>>|null $left_out Why a release is not in the link, by release id.
  * @property CarbonImmutable $expires_at

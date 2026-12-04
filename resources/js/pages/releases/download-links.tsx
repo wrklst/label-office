@@ -144,7 +144,7 @@ export default function DownloadLinks({
     return (
         <Page
             title="Download links"
-            description={`The whole catalog for someone without an account, such as a store that moves your releases over: every release as a ZIP of cover and audio, the way Subvert's uploader takes it, and the metadata as CSV. A link works for ${days} days or until you stop it.`}
+            description={`The whole catalog for someone without an account, such as a store that moves your releases over: every release as a ZIP of cover and audio, the way Subvert's uploader takes it, and the metadata as CSV. Only releases whose release date has come are in it. A link works for ${days} days or until you stop it.`}
             actions={
                 <Form
                     {...DownloadLinkController.store.form()}
@@ -162,7 +162,7 @@ export default function DownloadLinks({
             {links.length === 0 ? (
                 <EmptyState
                     title="No download link yet"
-                    description="A new link holds every release of the label. The ZIPs are packed in the background, one release after the other; this page shows when they are ready."
+                    description="A new link holds every release of the label that is out. The ZIPs are packed in the background, one release after the other; this page shows when they are ready."
                 />
             ) : (
                 links.map((link) => <LinkPanel key={link.id} link={link} />)
