@@ -356,7 +356,7 @@ test('a page links to the privacy policy of its label once the label has written
 test('deleting a page ends its address', function () {
     $page = LinkPage::factory()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id]);
 
-    $this->delete(route('link-pages.destroy', $page))->assertRedirect(route('releases.show', $this->release));
+    $this->delete(route('link-pages.destroy', $page))->assertRedirect(route('releases.show', [$this->release, 'tab' => 'links']));
 
     expect(LinkPage::query()->exists())->toBeFalse();
     $this->get(route('link-pages.show', $page->code))->assertNotFound();

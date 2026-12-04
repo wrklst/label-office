@@ -136,7 +136,9 @@ class ReleaseController extends Controller
             ->withCount('transactions')
             ->withSum('transactions as total', 'converted_total')
             ->tap($itemSorting)
-            ->paginate(PageSize::SECONDARY, pageName: 'items_page')->withQueryString();
+            ->paginate(PageSize::SECONDARY, pageName: 'items_page')->withQueryString()
+            // The other pages of the list open on the tab the list is on.
+            ->appends('tab', 'items');
 
         $release->load([
             'artist:id,name', 'artists:id,name', 'tracks.artist:id,name', 'tracks.artists:id,name', 'tracks.contract:id,name',
@@ -194,7 +196,8 @@ class ReleaseController extends Controller
                 'transactions' => $item->transactions_count,
                 'total' => (string) ($item->total ?? '0'),
             ]),
-            'filters' => $itemSorting->toArray(),
+            // With the tab that is open, kept through sorting, paging and saving.
+            'filters' => [...$itemSorting->toArray(), 'tab' => Filters::text($request, 'tab') ?: null],
             'totals' => [
                 'income' => (string) ($byType['income']->total ?? '0'),
                 'expense' => (string) ($byType['expense']->total ?? '0'),

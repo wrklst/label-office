@@ -112,8 +112,8 @@ class ArtistController extends Controller
         $releasePage = CollectionPage::of($releaseRows, $request, ['name', 'catalog_number', 'released_on', 'income'], 'releases');
         $albums = PlayableAudio::albums($releases->whereIn('id', $releasePage['page']->pluck('id')));
         $releasePage['page']->through(fn (array $row): array => [...$row, 'player_tracks' => $albums[$row['id']]]);
-        // The other pages of a list open on the tab the list is on.
-        $releasePage['page']->appends('tab', 'releases');
+        // The other pages of a list open on the tab the list is on: releases on the first, which the address leaves out.
+        $releasePage['page']->appends('tab', null);
 
         // Tracks of one ISRC that were not merged are listed once.
         $trackRows = $tracks->toBase()->groupBy(fn (Track $track): string => $track->isrc ?? "track {$track->id}")->values()

@@ -500,3 +500,17 @@ test('an AI declaration must be one of the levels, and a release of another labe
     $this->actingAs(labelAdmin($label))->put(route('releases.ai', $release), ['ai_recording' => 'some'])->assertSessionHasErrors('ai_recording');
     $this->actingAs(labelAdmin($label))->put(route('releases.ai', Release::factory()->create(['label_id' => Label::factory()])), ['ai_recording' => 'none'])->assertNotFound();
 });
+
+test('the release page opens on the tab in its address, and the other pages of its items open on the items tab', function () {
+    $label = Label::factory()->create();
+    $release = Release::factory()->create(['label_id' => $label->id]);
+    Item::factory()->count(26)->create(['label_id' => $label->id, 'release_id' => $release->id]);
+    $this->actingAs(labelAdmin($label));
+
+    $this->get(route('releases.show', [$release, 'tab' => 'files']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('filters.tab', 'files')
+            ->where('items.next_page_url', fn (string $url): bool => str_contains($url, 'tab=items') && str_contains($url, 'items_page=2')));
+
+    $this->get(route('releases.show', $release))->assertInertia(fn (Assert $page) => $page->where('filters.tab', null));
+});

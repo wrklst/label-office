@@ -23,15 +23,22 @@ test('files are uploaded on the release page, the cover shows and audio gets a p
     $page = visit("/releases/{$scenario['release']->id}")
         ->assertSee('No cover yet')
         ->assertSee('No audio')
+        ->click('[role="tab"]:has-text("Files")')
         ->select('select[aria-label="Upload as"]', 'cover')
         ->attach('[data-release-upload] input[type="file"]', $cover)
         ->assertSee('uploaded.')
-        ->assertPresent('img[alt="Cover of Example Release"]');
+        ->assertSeeIn('[role="tab"]:has-text("Files")', '1');
 
     $page->select('select[aria-label="Upload as"]', '')
         ->attach('[data-release-upload] input[type="file"]', $audio)
         ->assertSee('01 Example Track.mp3')
+        // The count on the tab follows what the server answered: the upload is done.
+        ->assertSeeIn('[role="tab"]:has-text("Files")', '2')
+        ->assertQueryStringHas('tab', 'files')
+        ->click('[role="tab"]:has-text("Overview")')
+        ->assertPresent('img[alt="Cover of Example Release"]')
         ->assertPresent('[aria-label="Play Example Track"]')
+        ->assertQueryStringMissing('tab')
         ->assertNoJavaScriptErrors();
 
     $stored = ReleaseFile::query()->withoutGlobalScopes()->where('kind', 'audio')->sole();
@@ -44,7 +51,7 @@ test('several files added at once are all stored', function () {
     $scenario = royaltyScenario();
     $this->actingAs($scenario['admin']);
 
-    $page = visit("/releases/{$scenario['release']->id}");
+    $page = visit("/releases/{$scenario['release']->id}?tab=files");
 
     $page->script(<<<'JS'
         const input = document.querySelector('[data-release-upload] input[type="file"]');
@@ -115,6 +122,7 @@ test('delivery details are entered on the release form and shown on the release'
         ->press('Save release')
         ->assertSee('Release saved.')
         ->assertSee('In progress')
+        ->click('[role="tab"]:has-text("Details")')
         ->assertSee('Electronic')
         ->assertSee('Russia, Israel')
         ->assertSee('A record about examples.')
@@ -125,7 +133,7 @@ test('a platform link is added to a release by hand and listed with its platform
     $scenario = royaltyScenario();
     $this->actingAs($scenario['admin']);
 
-    visit("/releases/{$scenario['release']->id}")
+    visit("/releases/{$scenario['release']->id}?tab=links")
         ->assertSee('Where to find it')
         ->assertSee('No links yet')
         ->press('Add link')
@@ -145,7 +153,7 @@ test('the files of a release are shown by type, images with a thumbnail and audi
     $file(['kind' => 'audio', 'mime_type' => 'audio/mpeg', 'original_name' => 'loose take.mp3', 'track_id' => null]);
     $file(['kind' => 'document', 'mime_type' => 'application/pdf', 'original_name' => 'press sheet.pdf']);
 
-    visit("/releases/{$scenario['release']->id}")
+    visit("/releases/{$scenario['release']->id}?tab=files")
         ->assertSee('poster.png')
         ->assertPresent("img[src*='/{$artwork->id}?size=thumb']")
         ->assertPresent('[aria-label="Play loose take.mp3"]')
@@ -167,7 +175,7 @@ test('a release that is on Discogs already is linked by pasting its address into
     $this->actingAs($scenario['admin']);
     $linked = fn () => PlatformLink::query()->withoutGlobalScopes()->where('release_id', $scenario['release']->id)->where('platform', 'discogs')->value('url');
 
-    $page = visit("/releases/{$scenario['release']->id}")
+    $page = visit("/releases/{$scenario['release']->id}?tab=links")
         ->assertSee('Already on Discogs?')
         // A master release is not a release page: the browser keeps the form from being sent.
         ->type('[data-link-existing="discogs"] input[name="url"]', 'https://www.discogs.com/master/654321')

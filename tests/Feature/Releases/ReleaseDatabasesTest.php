@@ -98,7 +98,7 @@ test('without ISRCs MusicBrainz comes back to the release, and only with a relea
     $this->first->update(['isrc' => null]);
 
     $this->get(route('releases.musicbrainz-added', ['release' => $this->release, 'release_mbid' => '7f0b2c6e-1d3a-4b5c-9e8f-0a1b2c3d4e5f']))
-        ->assertRedirect(route('releases.show', $this->release));
+        ->assertRedirect(route('releases.show', [$this->release, 'tab' => 'links']));
 
     $this->get(route('releases.musicbrainz-added', ['release' => $this->release, 'release_mbid' => 'not-an-id']))->assertNotFound();
 });

@@ -69,7 +69,7 @@ To delete, click **Delete** in the header of the release page, next to **Edit**;
 | UPC / EAN              | The barcode number, 8 to 14 digits. Spaces and dashes are removed when you save. Imports find the release by this code first. |
 | Release date           | The date the release comes out.                                                                                               |
 | Spotify ID, Discogs ID | Free text fields for the identifiers on those services.                                                                       |
-| Notes                  | Internal notes, shown at the bottom of the release page.                                                                      |
+| Notes                  | Internal notes, shown on the tab **Details** of the release page.                                                             |
 
 A UPC / EAN can belong to only one release of your label. A 12-digit UPC and its 13-digit EAN form (the same digits with a leading zero) count as the same code.
 
@@ -101,7 +101,7 @@ The blocked platforms and territories are recorded and exported. The software do
 
 Distributors ask whether AI was used. The release has one declaration, **AI in the artwork**; each track has three, **AI in the recording**, **AI in the composition** and **AI in the lyrics**, edited in the track dialog (see [Tracks, artists and items](21-tracks-artists-and-items.md#ai-declarations)). Each takes **None**, **Partly AI-generated** or **Fully AI-generated**; **Not declared** leaves it empty. The label states what is true; nothing is checked against the files.
 
-- The artwork declaration is shown on the release page under **Release details**.
+- The artwork declaration is shown on the release page under **Release details** on the tab **Details**.
 - All four are written into the metadata CSV, in the columns `ai_artwork`, `ai_recording`, `ai_composition` and `ai_lyrics` as `none`, `partly` or `all`, and into the Zebralution sheet. The Zebralution ZIP is refused while the release or one of its tracks has an empty declaration; see [Files, audio and delivery](22-files-audio-and-delivery.md#the-zebralution-zip).
 - A track's declarations do not default to the release's, and the release's artwork declaration does not apply to tracks.
 - **Set AI declarations on all tracks** above the track table on the release page writes them on every track at once. The dialog has the three declarations; one left at **Not declared** is not changed. Without the box **Also replace the declarations tracks already have**, only tracks that have not declared that one yet get it. A message says on how many tracks something was set.
@@ -114,7 +114,7 @@ Distributors ask whether AI was used. The release has one declaration, **AI in t
 | Key facts     | Selling points for platforms, press and playlists. |
 | Press release | The full press text.                               |
 
-All three are shown on the release page when filled. Key facts and the press release are also written into the `release.txt` of the delivery package.
+All three are shown on the tab **Details** of the release page when filled. Key facts and the press release are also written into the `release.txt` of the delivery package.
 
 ## Fields: Tracks
 
@@ -170,6 +170,21 @@ Click a release name anywhere to open its page. The heading shows the name (with
 - **Edit** opens the release form; after you save you return to this page.
 - **Delete** opens the dialog **Delete {release name}?**; see [Edit or delete a release](#edit-or-delete-a-release).
 
+**Tabs.** Tabs under the heading divide the page, and one part is shown at a time. The tab that is open is part of the address, so it stays open when you sort or page a list, save, or reload, and a link to the page opens on it.
+
+| Tab      | What it shows                                                                                                                                  |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview | The cover, the four tiles and the tracks. The page opens here.                                                                                 |
+| Details  | **Release details**, then **To do**, **Key facts** and **Press release**, and the **Notes**.                                                   |
+| Files    | The cover, audio and other files of the release; see [Files, audio and delivery](22-files-audio-and-delivery.md).                              |
+| Links    | **Where to find it**, **Link pages** and **MusicBrainz and Discogs**; see [Where to find it](#where-to-find-it) and [Link pages](#link-pages). |
+| Income   | The report of how the income developed, and **Tracks by income**.                                                                              |
+| Items    | Every name a statement, platform or manual entry used for the release or one of its tracks.                                                    |
+
+The tabs **Files**, **Links** and **Items** show how many there are.
+
+### Overview
+
 **Cover and figures.** Next to the cover there are four tiles:
 
 | Tile             | What it shows                                                                                                                                                                                                                                                |
@@ -190,21 +205,29 @@ Example: with 1,250.00 of income and −400.00 of expenses, **Net** shows 850.00
 - If income was booked on the release without a track, a last line reads **Booked on the release as a whole (album sales, additionals)** with that amount.
 - The button **… transactions** above the table opens the transaction list filtered to this release.
 
-**Files.** Upload and manage the cover, audio and other files; see [Files, audio and delivery](22-files-audio-and-delivery.md).
+### Details
 
 **Release details.** The values from the form: Format, Genre, Language, Explicit, ℗ line, © line, Original release, Pre-order from, Not delivered to, Blocked territories and External files.
 
 **To do, Key facts, Press release.** Each is shown only when it has text.
 
-**The report.** How the income of the release developed, which platforms it came from and what each paid per stream, followed by **Tracks by income**; see [Reports and play counts](12-reports-and-play-counts.md).
-
-**Items.** Every name a statement, platform or manual entry used for the release or one of its tracks, 25 to a page and sortable. **Manage items** above the table opens the Items list filtered to this release, and the number of transactions of an item links to those transactions. The columns are **Name on statements** (with the sources that used the name and its format group below), **Booked on** (the track, or **Whole release**, with the contract override if set), **Transactions** and **Amount**; see [Tracks, artists and items](21-tracks-artists-and-items.md#items).
-
 **Notes.** Shown when the release has notes.
+
+### Files
+
+Upload and manage the cover, audio and other files; see [Files, audio and delivery](22-files-audio-and-delivery.md).
+
+### Income
+
+How the income of the release developed, which platforms it came from and what each paid per stream, followed by **Tracks by income**; see [Reports and play counts](12-reports-and-play-counts.md). A release without income says so instead.
+
+### Items
+
+Every name a statement, platform or manual entry used for the release or one of its tracks, 25 to a page and sortable. **Manage items** above the table opens the Items list filtered to this release, and the number of transactions of an item links to those transactions. The columns are **Name on statements** (with the sources that used the name and its format group below), **Booked on** (the track, or **Whole release**, with the contract override if set), **Transactions** and **Amount**; see [Tracks, artists and items](21-tracks-artists-and-items.md#items).
 
 ## Where to find it
 
-The panel **Where to find it** on the release page collects the pages of the release on the platforms where it is streamed or sold: Spotify, Apple Music, Bandcamp, Subvert, Deezer, Tidal, YouTube, Beatport and so on.
+The panel **Where to find it** on the tab **Links** of the release page collects the pages of the release on the platforms where it is streamed or sold: Spotify, Apple Music, Bandcamp, Subvert, Deezer, Tidal, YouTube, Beatport and so on.
 
 ### Finding links
 
@@ -235,7 +258,7 @@ Example: for `Example Release` (EX001, UPC 4000000000001), **Find links** adds D
 
 A link page is a public page of a release: its cover, its title and artist, and the links you choose, each as a button with the mark of its platform. It is one address to share instead of many, in a post, in a newsletter or on a poster. Whoever has the address can open it, without an account.
 
-None exists until you make one. **Make a link page** in the panel **Link pages** on the release page makes one and opens it to arrange. It starts with the links under **Where to find it**, shops such as Bandcamp and Subvert first, in the main colour of the cover. Pages that describe a release rather than offer it (Discogs, MusicBrainz, song.link) are left out, and so are links you removed. A release can have several pages, each with its own links in its own order: one for Instagram, one for the newsletter.
+None exists until you make one. **Make a link page** in the panel **Link pages** on the tab **Links** of the release page makes one and opens it to arrange. It starts with the links under **Where to find it**, shops such as Bandcamp and Subvert first, in the main colour of the cover. Pages that describe a release rather than offer it (Discogs, MusicBrainz, song.link) are left out, and so are links you removed. A release can have several pages, each with its own links in its own order: one for Instagram, one for the newsletter.
 
 The panel lists the pages of the release with their address, the number of links, visits and clicks, and buttons to copy the address, open the page and arrange it.
 

@@ -141,10 +141,11 @@ test('the other pages of the release and track lists open on the tab of their li
     Release::factory()->count(25)->create(['label_id' => $this->label->id, 'artist_id' => $this->artist->id]);
     Track::factory()->count(26)->create(['label_id' => $this->label->id, 'release_id' => $release->id, 'artist_id' => $this->artist->id]);
 
+    // Releases are on the first tab, which the address leaves out, whatever tab the page was opened on.
     $this->actingAs(labelAdmin($this->label))
-        ->get(route('artists.show', $this->artist->id))
+        ->get(route('artists.show', ['artist' => $this->artist->id, 'tab' => 'contracts']))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('releases.next_page_url', fn (string $url): bool => str_contains($url, 'tab=releases') && str_contains($url, 'releases_page=2'))
+            ->where('releases.next_page_url', fn (string $url): bool => ! str_contains($url, 'tab=') && str_contains($url, 'releases_page=2'))
             ->where('tracks.next_page_url', fn (string $url): bool => str_contains($url, 'tab=tracks') && str_contains($url, 'tracks_page=2')));
 });
 

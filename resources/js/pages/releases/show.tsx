@@ -31,6 +31,7 @@ import { ReleaseFiles } from '@/components/release-files';
 import type { ReleaseFile } from '@/components/release-files';
 import { Pagination } from '@/components/pagination';
 import { SortableHead } from '@/components/sortable-head';
+import { Tabs } from '@/components/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,6 +43,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useFilters } from '@/hooks/use-filters';
+import { useTab } from '@/hooks/use-tab';
 import { serverSorter, useTableSort } from '@/hooks/use-table-sort';
 import { count, country, date, duration, quantity } from '@/lib/format';
 import { show as showFile } from '@/routes/release-files';
@@ -217,6 +219,15 @@ function SetAiDialog({ releaseId }: { releaseId: number }) {
     );
 }
 
+const TABS = [
+    'overview',
+    'details',
+    'files',
+    'links',
+    'income',
+    'items',
+] as const;
+
 export default function ShowRelease({
     platformLinks,
     linkPages,
@@ -232,6 +243,7 @@ export default function ShowRelease({
 }: Props) {
     const { url } = usePage();
     const { apply } = useFilters(show.url(release.id), filters);
+    const [tab, open] = useTab(TABS, filters.tab);
     const itemSorter = serverSorter(filters, apply, 'items');
     const { rows: trackRows, sorter } = useTableSort(
         release.tracks,
@@ -323,505 +335,598 @@ export default function ShowRelease({
                 </>
             }
         >
-            <div className="grid gap-4 lg:grid-cols-[13rem_1fr]">
-                <div className="aspect-square w-52 overflow-hidden rounded-xl border bg-muted">
-                    {release.cover_file_id ? (
-                        <a
-                            href={showFile.url(release.cover_file_id)}
-                            target="_blank"
-                            rel="noreferrer"
-                            title="Open the original"
-                            className="block size-full"
-                        >
-                            <img
-                                src={showFile.url(release.cover_file_id, {
-                                    query: { size: 'medium' },
-                                })}
-                                alt={`Cover of ${release.name}`}
-                                width={600}
-                                height={600}
-                                loading="lazy"
-                                decoding="async"
-                                className="size-full object-cover"
-                            />
-                        </a>
-                    ) : (
-                        <div className="flex size-full items-center justify-center p-4 text-center text-xs text-muted-foreground">
-                            No cover yet. Upload one under Files.
-                        </div>
-                    )}
-                </div>
-                <div className="grid content-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <Stat
-                        label="Income to date"
-                        value={<Amount value={totals.income} />}
-                    />
-                    <Stat
-                        label="Expenses to date"
-                        value={<Amount value={totals.expense} />}
-                    />
-                    <Stat
-                        label="Net"
-                        value={
-                            <Amount
-                                value={
-                                    Number(totals.income) +
-                                    Number(totals.expense)
-                                }
-                            />
-                        }
-                    />
-                    <Stat
-                        label="Contract"
-                        value={
-                            <ReleaseContract
-                                contract={release.contract}
-                                contracts={release.contracts}
-                                tracksWithoutContract={
-                                    release.tracks_without_contract
-                                }
-                                className="text-base"
-                            />
-                        }
-                        hint={
-                            release.tracks_without_contract > 0
-                                ? 'The label keeps all income from tracks without a contract. Choose one in the track rows below.'
-                                : undefined
-                        }
-                    />
-                </div>
-            </div>
+            <Tabs
+                label="Parts of the release page"
+                value={tab}
+                onChange={open}
+                tabs={[
+                    { key: 'overview', label: 'Overview' },
+                    { key: 'details', label: 'Details' },
+                    {
+                        key: 'files',
+                        label: 'Files',
+                        count: release.files.length,
+                    },
+                    {
+                        key: 'links',
+                        label: 'Links',
+                        count: platformLinks.links.length,
+                    },
+                    { key: 'income', label: 'Income' },
+                    { key: 'items', label: 'Items', count: items.total },
+                ]}
+            />
 
-            <Panel
-                title="Tracks"
-                flush
-                actions={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <ReleaseActions tracks={playableTracks} />
-                        {release.tracks.length > 0 && (
-                            <>
-                                <SetContractDialog releaseId={release.id} />
-                                <SetAiDialog releaseId={release.id} />
-                            </>
-                        )}
-                        <Button variant="outline" size="sm" asChild>
-                            <Link
-                                href={transactions({
-                                    query: { release: release.id },
-                                })}
-                            >
-                                {count(totals.transactions)} transactions
-                            </Link>
-                        </Button>
+            {tab === 'overview' && (
+                <>
+                    <div className="grid gap-4 lg:grid-cols-[13rem_1fr]">
+                        <div className="aspect-square w-52 overflow-hidden rounded-xl border bg-muted">
+                            {release.cover_file_id ? (
+                                <a
+                                    href={showFile.url(release.cover_file_id)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    title="Open the original"
+                                    className="block size-full"
+                                >
+                                    <img
+                                        src={showFile.url(
+                                            release.cover_file_id,
+                                            {
+                                                query: { size: 'medium' },
+                                            },
+                                        )}
+                                        alt={`Cover of ${release.name}`}
+                                        width={600}
+                                        height={600}
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="size-full object-cover"
+                                    />
+                                </a>
+                            ) : (
+                                <div className="flex size-full items-center justify-center p-4 text-center text-xs text-muted-foreground">
+                                    No cover yet. Upload one under Files.
+                                </div>
+                            )}
+                        </div>
+                        <div className="grid content-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <Stat
+                                label="Income to date"
+                                value={<Amount value={totals.income} />}
+                            />
+                            <Stat
+                                label="Expenses to date"
+                                value={<Amount value={totals.expense} />}
+                            />
+                            <Stat
+                                label="Net"
+                                value={
+                                    <Amount
+                                        value={
+                                            Number(totals.income) +
+                                            Number(totals.expense)
+                                        }
+                                    />
+                                }
+                            />
+                            <Stat
+                                label="Contract"
+                                value={
+                                    <ReleaseContract
+                                        contract={release.contract}
+                                        contracts={release.contracts}
+                                        tracksWithoutContract={
+                                            release.tracks_without_contract
+                                        }
+                                        className="text-base"
+                                    />
+                                }
+                                hint={
+                                    release.tracks_without_contract > 0
+                                        ? 'The label keeps all income from tracks without a contract. Choose one in the track rows below.'
+                                        : undefined
+                                }
+                            />
+                        </div>
                     </div>
-                }
-            >
-                {release.tracks.length === 0 ? (
-                    <>
-                        <EmptyState
-                            compact
-                            title="No tracks on this release."
-                        />
-                        {Number(totals.release_level_income) !== 0 && (
-                            <div className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
-                                Booked on the release as a whole (album sales,
-                                additionals)
-                                <Amount value={totals.release_level_income} />
-                            </div>
-                        )}
-                    </>
-                ) : (
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <SortableHead
-                                    column="track_number"
-                                    sorter={sorter}
-                                    className={severalDiscs ? 'w-14' : 'w-10'}
-                                >
-                                    #
-                                </SortableHead>
-                                <SortableHead column="name" sorter={sorter}>
-                                    Title
-                                </SortableHead>
-                                <SortableHead column="artist" sorter={sorter}>
-                                    Artist
-                                </SortableHead>
-                                <SortableHead column="isrc" sorter={sorter}>
-                                    ISRC
-                                </SortableHead>
-                                <SortableHead
-                                    column="duration"
-                                    sorter={sorter}
-                                    first="desc"
-                                >
-                                    Length
-                                </SortableHead>
-                                <TableHead>Listen</TableHead>
-                                <SortableHead column="contract" sorter={sorter}>
-                                    Contract
-                                </SortableHead>
-                                <SortableHead
-                                    column="quantity"
-                                    sorter={sorter}
-                                    first="desc"
-                                    className="text-right"
-                                >
-                                    Units
-                                </SortableHead>
-                                <SortableHead
-                                    column="income"
-                                    sorter={sorter}
-                                    first="desc"
-                                    className="text-right"
-                                >
-                                    Income
-                                </SortableHead>
-                                <TableHead className="w-10" />
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {trackRows.map((track) => (
-                                <TableRow key={track.id}>
-                                    <TableCell className="text-muted-foreground tabular-nums">
-                                        {severalDiscs
-                                            ? `${track.disc_number ?? 1}-${track.track_number ?? '–'}`
-                                            : (track.track_number ?? '–')}
-                                    </TableCell>
-                                    <TableCell className="font-medium">
-                                        <RecordLink to="track" id={track.id}>
-                                            {track.name}
-                                        </RecordLink>
-                                        {track.version && (
-                                            <span className="font-normal text-muted-foreground">
-                                                {' '}
-                                                ({track.version})
-                                            </span>
-                                        )}
-                                    </TableCell>
-                                    <TableCell>
-                                        <RecordLink
-                                            to="artist"
-                                            id={track.artist_id}
-                                        >
-                                            {track.artist ?? '–'}
-                                        </RecordLink>
-                                    </TableCell>
-                                    <TableCell className="font-mono text-xs">
-                                        {track.isrc ?? '–'}
-                                    </TableCell>
-                                    <TableCell className="tabular-nums">
-                                        {duration(track.duration)}
-                                    </TableCell>
-                                    <TableCell>
-                                        {track.audio_file_id ? (
-                                            <TrackActions
-                                                track={playerTrack(
-                                                    track,
-                                                    track.audio_file_id,
-                                                )}
-                                            />
-                                        ) : (
-                                            <span className="text-xs text-muted-foreground">
-                                                No audio
-                                            </span>
-                                        )}
-                                    </TableCell>
-                                    <TableCell>
-                                        {track.contract ? (
-                                            <RecordLink
-                                                to="contract"
-                                                id={track.contract.id}
-                                            >
-                                                {track.contract.name}
-                                            </RecordLink>
-                                        ) : (
-                                            <RecordSelect
-                                                aria-label={`Contract for ${track.name}`}
-                                                records="contracts"
-                                                value=""
-                                                onChange={(id) =>
-                                                    assignTrackContract(
-                                                        track.id,
-                                                        id,
-                                                    )
-                                                }
-                                                placeholder="No contract"
-                                                className="w-56 [&>button]:border-orange-300 [&>button]:text-orange-800 dark:[&>button]:border-orange-900 dark:[&>button]:text-orange-300"
-                                            />
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {quantity(track.quantity)}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <Amount value={track.income} />
-                                    </TableCell>
-                                    <TableCell>
-                                        <TrackDialog
-                                            track={track}
-                                            genreOptions={genreOptions}
+
+                    <Panel
+                        title="Tracks"
+                        flush
+                        actions={
+                            <div className="flex flex-wrap items-center gap-2">
+                                <ReleaseActions tracks={playableTracks} />
+                                {release.tracks.length > 0 && (
+                                    <>
+                                        <SetContractDialog
                                             releaseId={release.id}
                                         />
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                            {Number(totals.release_level_income) !== 0 && (
-                                <TableRow>
-                                    <TableCell />
-                                    <TableCell
-                                        colSpan={7}
-                                        className="text-muted-foreground"
+                                        <SetAiDialog releaseId={release.id} />
+                                    </>
+                                )}
+                                <Button variant="outline" size="sm" asChild>
+                                    <Link
+                                        href={transactions({
+                                            query: { release: release.id },
+                                        })}
                                     >
+                                        {count(totals.transactions)}{' '}
+                                        transactions
+                                    </Link>
+                                </Button>
+                            </div>
+                        }
+                    >
+                        {release.tracks.length === 0 ? (
+                            <>
+                                <EmptyState
+                                    compact
+                                    title="No tracks on this release."
+                                />
+                                {Number(totals.release_level_income) !== 0 && (
+                                    <div className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
                                         Booked on the release as a whole (album
                                         sales, additionals)
-                                    </TableCell>
-                                    <TableCell className="text-right">
                                         <Amount
                                             value={totals.release_level_income}
                                         />
-                                    </TableCell>
-                                    <TableCell />
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                )}
-            </Panel>
-
-            <Panel
-                title="Files"
-                description="Cover, audio masters, artwork and documents."
-                flush
-            >
-                <ReleaseFiles
-                    releaseId={release.id}
-                    files={release.files}
-                    tracks={release.tracks.map((track) => ({
-                        id: track.id,
-                        name: `${track.track_number ?? '–'}. ${track.name}`,
-                    }))}
-                    kinds={fileKinds}
-                    maxMegabytes={maxUploadMegabytes}
-                    player={{
-                        release: { id: release.id, name: release.name },
-                        artist: release.artist ?? null,
-                        artistId: release.artist_id ?? null,
-                        coverFileId: release.cover_file_id,
-                    }}
-                />
-            </Panel>
-
-            <Panel title="Release details">
-                <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Detail label="Format">{release.release_type}</Detail>
-                    <Detail label="Genre">
-                        {[release.genre, release.subgenre]
-                            .filter(Boolean)
-                            .join(' / ')}
-                    </Detail>
-                    <Detail label="Language">{release.language}</Detail>
-                    <Detail label="Explicit">
-                        {release.explicit &&
-                            (release.explicit === 'explicit'
-                                ? 'Explicit'
-                                : 'Clean version')}
-                    </Detail>
-                    <Detail label="AI in the artwork">
-                        {release.ai_artwork &&
-                            AI_LEVELS[
-                                release.ai_artwork as keyof typeof AI_LEVELS
-                            ]}
-                    </Detail>
-                    <Detail label="℗ line">{release.p_line}</Detail>
-                    <Detail label="© line">{release.c_line}</Detail>
-                    <Detail label="Original release">
-                        {release.original_released_on &&
-                            date(release.original_released_on)}
-                    </Detail>
-                    <Detail label="Pre-order from">
-                        {release.preorder_on && date(release.preorder_on)}
-                    </Detail>
-                    <Detail label="Not delivered to">
-                        {release.blocked_services?.join(', ')}
-                    </Detail>
-                    <Detail label="Blocked territories">
-                        {release.blocked_territories
-                            ?.map((code) => country(code))
-                            .join(', ')}
-                    </Detail>
-                    <Detail label="External files">
-                        {release.files_url && (
-                            <a
-                                href={release.files_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="break-all underline underline-offset-4"
-                            >
-                                {release.files_url}
-                            </a>
+                                    </div>
+                                )}
+                            </>
+                        ) : (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <SortableHead
+                                            column="track_number"
+                                            sorter={sorter}
+                                            className={
+                                                severalDiscs ? 'w-14' : 'w-10'
+                                            }
+                                        >
+                                            #
+                                        </SortableHead>
+                                        <SortableHead
+                                            column="name"
+                                            sorter={sorter}
+                                        >
+                                            Title
+                                        </SortableHead>
+                                        <SortableHead
+                                            column="artist"
+                                            sorter={sorter}
+                                        >
+                                            Artist
+                                        </SortableHead>
+                                        <SortableHead
+                                            column="isrc"
+                                            sorter={sorter}
+                                        >
+                                            ISRC
+                                        </SortableHead>
+                                        <SortableHead
+                                            column="duration"
+                                            sorter={sorter}
+                                            first="desc"
+                                        >
+                                            Length
+                                        </SortableHead>
+                                        <TableHead>Listen</TableHead>
+                                        <SortableHead
+                                            column="contract"
+                                            sorter={sorter}
+                                        >
+                                            Contract
+                                        </SortableHead>
+                                        <SortableHead
+                                            column="quantity"
+                                            sorter={sorter}
+                                            first="desc"
+                                            className="text-right"
+                                        >
+                                            Units
+                                        </SortableHead>
+                                        <SortableHead
+                                            column="income"
+                                            sorter={sorter}
+                                            first="desc"
+                                            className="text-right"
+                                        >
+                                            Income
+                                        </SortableHead>
+                                        <TableHead className="w-10" />
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {trackRows.map((track) => (
+                                        <TableRow key={track.id}>
+                                            <TableCell className="text-muted-foreground tabular-nums">
+                                                {severalDiscs
+                                                    ? `${track.disc_number ?? 1}-${track.track_number ?? '–'}`
+                                                    : (track.track_number ??
+                                                      '–')}
+                                            </TableCell>
+                                            <TableCell className="font-medium">
+                                                <RecordLink
+                                                    to="track"
+                                                    id={track.id}
+                                                >
+                                                    {track.name}
+                                                </RecordLink>
+                                                {track.version && (
+                                                    <span className="font-normal text-muted-foreground">
+                                                        {' '}
+                                                        ({track.version})
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                <RecordLink
+                                                    to="artist"
+                                                    id={track.artist_id}
+                                                >
+                                                    {track.artist ?? '–'}
+                                                </RecordLink>
+                                            </TableCell>
+                                            <TableCell className="font-mono text-xs">
+                                                {track.isrc ?? '–'}
+                                            </TableCell>
+                                            <TableCell className="tabular-nums">
+                                                {duration(track.duration)}
+                                            </TableCell>
+                                            <TableCell>
+                                                {track.audio_file_id ? (
+                                                    <TrackActions
+                                                        track={playerTrack(
+                                                            track,
+                                                            track.audio_file_id,
+                                                        )}
+                                                    />
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        No audio
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                {track.contract ? (
+                                                    <RecordLink
+                                                        to="contract"
+                                                        id={track.contract.id}
+                                                    >
+                                                        {track.contract.name}
+                                                    </RecordLink>
+                                                ) : (
+                                                    <RecordSelect
+                                                        aria-label={`Contract for ${track.name}`}
+                                                        records="contracts"
+                                                        value=""
+                                                        onChange={(id) =>
+                                                            assignTrackContract(
+                                                                track.id,
+                                                                id,
+                                                            )
+                                                        }
+                                                        placeholder="No contract"
+                                                        className="w-56 [&>button]:border-orange-300 [&>button]:text-orange-800 dark:[&>button]:border-orange-900 dark:[&>button]:text-orange-300"
+                                                    />
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-right tabular-nums">
+                                                {quantity(track.quantity)}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Amount value={track.income} />
+                                            </TableCell>
+                                            <TableCell>
+                                                <TrackDialog
+                                                    track={track}
+                                                    genreOptions={genreOptions}
+                                                    releaseId={release.id}
+                                                />
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                    {Number(totals.release_level_income) !==
+                                        0 && (
+                                        <TableRow>
+                                            <TableCell />
+                                            <TableCell
+                                                colSpan={7}
+                                                className="text-muted-foreground"
+                                            >
+                                                Booked on the release as a whole
+                                                (album sales, additionals)
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Amount
+                                                    value={
+                                                        totals.release_level_income
+                                                    }
+                                                />
+                                            </TableCell>
+                                            <TableCell />
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
                         )}
-                    </Detail>
-                </dl>
-            </Panel>
+                    </Panel>
+                </>
+            )}
 
-            {(release.todo || release.key_facts || release.press_release) && (
-                <div className="grid gap-6 xl:grid-cols-2">
-                    {release.todo && (
-                        <Panel title="To do">
+            {tab === 'details' && (
+                <>
+                    <Panel title="Release details">
+                        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <Detail label="Format">
+                                {release.release_type}
+                            </Detail>
+                            <Detail label="Genre">
+                                {[release.genre, release.subgenre]
+                                    .filter(Boolean)
+                                    .join(' / ')}
+                            </Detail>
+                            <Detail label="Language">{release.language}</Detail>
+                            <Detail label="Explicit">
+                                {release.explicit &&
+                                    (release.explicit === 'explicit'
+                                        ? 'Explicit'
+                                        : 'Clean version')}
+                            </Detail>
+                            <Detail label="AI in the artwork">
+                                {release.ai_artwork &&
+                                    AI_LEVELS[
+                                        release.ai_artwork as keyof typeof AI_LEVELS
+                                    ]}
+                            </Detail>
+                            <Detail label="℗ line">{release.p_line}</Detail>
+                            <Detail label="© line">{release.c_line}</Detail>
+                            <Detail label="Original release">
+                                {release.original_released_on &&
+                                    date(release.original_released_on)}
+                            </Detail>
+                            <Detail label="Pre-order from">
+                                {release.preorder_on &&
+                                    date(release.preorder_on)}
+                            </Detail>
+                            <Detail label="Not delivered to">
+                                {release.blocked_services?.join(', ')}
+                            </Detail>
+                            <Detail label="Blocked territories">
+                                {release.blocked_territories
+                                    ?.map((code) => country(code))
+                                    .join(', ')}
+                            </Detail>
+                            <Detail label="External files">
+                                {release.files_url && (
+                                    <a
+                                        href={release.files_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="break-all underline underline-offset-4"
+                                    >
+                                        {release.files_url}
+                                    </a>
+                                )}
+                            </Detail>
+                        </dl>
+                    </Panel>
+
+                    {(release.todo ||
+                        release.key_facts ||
+                        release.press_release) && (
+                        <div className="grid gap-6 xl:grid-cols-2">
+                            {release.todo && (
+                                <Panel title="To do">
+                                    <p className="text-sm whitespace-pre-wrap">
+                                        {release.todo}
+                                    </p>
+                                </Panel>
+                            )}
+                            {release.key_facts && (
+                                <Panel title="Key facts">
+                                    <p className="text-sm whitespace-pre-wrap">
+                                        {release.key_facts}
+                                    </p>
+                                </Panel>
+                            )}
+                            {release.press_release && (
+                                <Panel
+                                    title="Press release"
+                                    className="xl:col-span-2"
+                                >
+                                    <p className="max-w-3xl text-sm whitespace-pre-wrap">
+                                        {release.press_release}
+                                    </p>
+                                </Panel>
+                            )}
+                        </div>
+                    )}
+
+                    {release.notes && (
+                        <Panel title="Notes">
                             <p className="text-sm whitespace-pre-wrap">
-                                {release.todo}
+                                {release.notes}
                             </p>
                         </Panel>
                     )}
-                    {release.key_facts && (
-                        <Panel title="Key facts">
-                            <p className="text-sm whitespace-pre-wrap">
-                                {release.key_facts}
-                            </p>
-                        </Panel>
-                    )}
-                    {release.press_release && (
-                        <Panel title="Press release" className="xl:col-span-2">
-                            <p className="max-w-3xl text-sm whitespace-pre-wrap">
-                                {release.press_release}
-                            </p>
-                        </Panel>
-                    )}
+                    <AgreementLinks />
+                </>
+            )}
+
+            {tab === 'files' && (
+                <Panel
+                    title="Files"
+                    description="Cover, audio masters, artwork and documents."
+                    flush
+                >
+                    <ReleaseFiles
+                        releaseId={release.id}
+                        files={release.files}
+                        tracks={release.tracks.map((track) => ({
+                            id: track.id,
+                            name: `${track.track_number ?? '–'}. ${track.name}`,
+                        }))}
+                        kinds={fileKinds}
+                        maxMegabytes={maxUploadMegabytes}
+                        player={{
+                            release: { id: release.id, name: release.name },
+                            artist: release.artist ?? null,
+                            artistId: release.artist_id ?? null,
+                            coverFileId: release.cover_file_id,
+                        }}
+                    />
+                </Panel>
+            )}
+
+            {tab === 'links' && (
+                <>
+                    <PlatformLinks
+                        owner={{ release_id: release.id }}
+                        platformLinks={platformLinks}
+                        includesTracks
+                    />
+
+                    <LinkPages releaseId={release.id} linkPages={linkPages} />
+
+                    <DatabaseRecords releaseId={release.id} />
+                </>
+            )}
+
+            {tab === 'income' && (
+                <>
+                    <IncomeReport
+                        report={report}
+                        empty="No income is booked on this release yet."
+                    />
+
+                    <MoversPanel
+                        movers={movers}
+                        to="track"
+                        title="Tracks by income"
+                    />
+                </>
+            )}
+
+            {tab === 'items' && (
+                <div className="grid gap-6">
+                    <Panel
+                        title="Items"
+                        description="Every name a statement, platform or manual entry used for this release or one of its tracks. A line with that name is booked on the track shown, and counts for that track's contract."
+                        flush
+                        actions={
+                            <Button variant="outline" size="sm" asChild>
+                                <Link
+                                    href={itemsIndex({
+                                        query: { release: release.id },
+                                    })}
+                                >
+                                    Manage items
+                                </Link>
+                            </Button>
+                        }
+                    >
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <SortableHead
+                                        column="name"
+                                        sorter={itemSorter}
+                                    >
+                                        Name on statements
+                                    </SortableHead>
+                                    <SortableHead
+                                        column="track"
+                                        sorter={itemSorter}
+                                    >
+                                        Booked on
+                                    </SortableHead>
+                                    <SortableHead
+                                        column="transactions_count"
+                                        sorter={itemSorter}
+                                        first="desc"
+                                        className="text-right"
+                                    >
+                                        Transactions
+                                    </SortableHead>
+                                    <SortableHead
+                                        column="total"
+                                        sorter={itemSorter}
+                                        first="desc"
+                                        className="text-right"
+                                    >
+                                        Amount
+                                    </SortableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {items.data.map((item) => (
+                                    <TableRow
+                                        key={item.id}
+                                        className={
+                                            item.transactions === 0
+                                                ? 'text-muted-foreground'
+                                                : ''
+                                        }
+                                    >
+                                        <TableCell>
+                                            {item.name}
+                                            <span className="block text-xs text-muted-foreground">
+                                                {[
+                                                    item.is_additionals
+                                                        ? 'manual entries'
+                                                        : item.sources.join(
+                                                              ', ',
+                                                          ) ||
+                                                          'nothing booked yet',
+                                                    item.format_group,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell>
+                                            {item.track ?? 'Whole release'}
+                                            {item.contract && (
+                                                <span className="block text-xs text-muted-foreground">
+                                                    <RecordLink
+                                                        to="contract"
+                                                        id={item.contract.id}
+                                                    >
+                                                        {item.contract.name}
+                                                    </RecordLink>
+                                                </span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-right tabular-nums">
+                                            {item.transactions > 0 ? (
+                                                <Link
+                                                    href={transactions({
+                                                        query: {
+                                                            item: item.id,
+                                                        },
+                                                    })}
+                                                    className={recordLinkClass}
+                                                >
+                                                    {item.transactions}
+                                                </Link>
+                                            ) : (
+                                                0
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <Amount value={item.total} />
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                        <Pagination page={items} noun="items" />
+                    </Panel>
                 </div>
             )}
-
-            <PlatformLinks
-                owner={{ release_id: release.id }}
-                platformLinks={platformLinks}
-                includesTracks
-            />
-
-            <LinkPages releaseId={release.id} linkPages={linkPages} />
-
-            <DatabaseRecords releaseId={release.id} />
-
-            <IncomeReport report={report} />
-
-            <MoversPanel movers={movers} to="track" title="Tracks by income" />
-
-            <div className="grid gap-6">
-                <Panel
-                    title="Items"
-                    description="Every name a statement, platform or manual entry used for this release or one of its tracks. A line with that name is booked on the track shown, and counts for that track's contract."
-                    flush
-                    actions={
-                        <Button variant="outline" size="sm" asChild>
-                            <Link
-                                href={itemsIndex({
-                                    query: { release: release.id },
-                                })}
-                            >
-                                Manage items
-                            </Link>
-                        </Button>
-                    }
-                >
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <SortableHead column="name" sorter={itemSorter}>
-                                    Name on statements
-                                </SortableHead>
-                                <SortableHead
-                                    column="track"
-                                    sorter={itemSorter}
-                                >
-                                    Booked on
-                                </SortableHead>
-                                <SortableHead
-                                    column="transactions_count"
-                                    sorter={itemSorter}
-                                    first="desc"
-                                    className="text-right"
-                                >
-                                    Transactions
-                                </SortableHead>
-                                <SortableHead
-                                    column="total"
-                                    sorter={itemSorter}
-                                    first="desc"
-                                    className="text-right"
-                                >
-                                    Amount
-                                </SortableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {items.data.map((item) => (
-                                <TableRow
-                                    key={item.id}
-                                    className={
-                                        item.transactions === 0
-                                            ? 'text-muted-foreground'
-                                            : ''
-                                    }
-                                >
-                                    <TableCell>
-                                        {item.name}
-                                        <span className="block text-xs text-muted-foreground">
-                                            {[
-                                                item.is_additionals
-                                                    ? 'manual entries'
-                                                    : item.sources.join(', ') ||
-                                                      'nothing booked yet',
-                                                item.format_group,
-                                            ]
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                        </span>
-                                    </TableCell>
-                                    <TableCell>
-                                        {item.track ?? 'Whole release'}
-                                        {item.contract && (
-                                            <span className="block text-xs text-muted-foreground">
-                                                <RecordLink
-                                                    to="contract"
-                                                    id={item.contract.id}
-                                                >
-                                                    {item.contract.name}
-                                                </RecordLink>
-                                            </span>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {item.transactions > 0 ? (
-                                            <Link
-                                                href={transactions({
-                                                    query: { item: item.id },
-                                                })}
-                                                className={recordLinkClass}
-                                            >
-                                                {item.transactions}
-                                            </Link>
-                                        ) : (
-                                            0
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <Amount value={item.total} />
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                    <Pagination page={items} noun="items" />
-                </Panel>
-            </div>
-
-            {release.notes && (
-                <Panel title="Notes">
-                    <p className="text-sm whitespace-pre-wrap">
-                        {release.notes}
-                    </p>
-                </Panel>
-            )}
-            <AgreementLinks />
         </Page>
     );
 }

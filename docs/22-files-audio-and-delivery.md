@@ -12,7 +12,7 @@ An artist has files of their own, such as press photos and riders; see [Files of
 
 ## Upload files to a release
 
-1. Open the release and scroll to the panel **Files**.
+1. Open the release and its tab **Files**.
 2. Optionally choose a type in the field **Upload as** below the drop area. **Detect type** is the default; the other choices read **As cover**, **As audio** and so on.
 3. Drop one or more files on the drop area, or click **browse** and select them.
 4. Each file is uploaded as soon as it is added: three at a time when files go straight to the bucket, otherwise one after the other. A finished file leaves the drop area and appears in the list; one that was refused stays, in red, with the reason.
@@ -446,7 +446,7 @@ When Discogs refuses the request, the page says why: mostly a missing login. Whe
 
 ## Comparing with MusicBrainz and Discogs
 
-The release page has a **MusicBrainz and Discogs** panel. For each database it shows whether the release is linked, and, when it is, what the database has differently from Label Office: title, artists, label, catalog number, barcode, release date, the number of tracks, and each track's title and length, on MusicBrainz also its ISRC. Correct whichever side is wrong.
+The tab **Links** of the release page has a **MusicBrainz and Discogs** panel. For each database it shows whether the release is linked, and, when it is, what the database has differently from Label Office: title, artists, label, catalog number, barcode, release date, the number of tracks, and each track's title and length, on MusicBrainz also its ISRC. Correct whichever side is wrong.
 
 - The links are the release's platform links. Adding a release through Label Office keeps its link.
 - To connect a release that is on a database already, copy the address of its release page there, paste it into that database's row in the panel and choose **Link**. The browser takes only a release page: `musicbrainz.org/release/…`, or `discogs.com/release/…` and not the master release (`discogs.com/master/…`), which cannot be compared. **Add link** under the platform links does the same; for Discogs, so does entering the number from the address as the **Discogs ID** in the release form and choosing **Find links**.

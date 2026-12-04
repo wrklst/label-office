@@ -63,7 +63,7 @@ class ReleaseDatabaseController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Added to MusicBrainz.')]);
 
-        return to_route('releases.show', $release);
+        return to_route('releases.show', [$release, 'tab' => 'links']);
     }
 
     /**

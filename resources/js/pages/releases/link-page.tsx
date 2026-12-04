@@ -125,7 +125,10 @@ function Editor({
     setLayoutProps({
         breadcrumbs: [
             { title: 'Releases', href: releasesIndex() },
-            { title: release.name, href: showRelease(release.id) },
+            {
+                title: release.name,
+                href: showRelease(release.id, { query: { tab: 'links' } }),
+            },
             { title: linkPage.name ?? 'Link page', href: '#' },
         ],
     });

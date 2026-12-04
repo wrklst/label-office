@@ -158,7 +158,7 @@ class LinkPageController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Link page deleted.')]);
 
-        return to_route('releases.show', $linkPage->release_id);
+        return to_route('releases.show', [$linkPage->release_id, 'tab' => 'links']);
     }
 
     /**

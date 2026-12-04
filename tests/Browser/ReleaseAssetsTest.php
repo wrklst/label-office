@@ -49,7 +49,7 @@ test('the file table shows the state of a playback copy and starts a conversion'
         return Process::result(errorOutput: 'Duration: 00:01:00.00');
     });
 
-    visit("/releases/{$scenario['release']->id}")
+    visit("/releases/{$scenario['release']->id}?tab=files")
         ->assertSee('Playback copy failed')
         ->assertPresent('[title="Invalid data found when processing input"]')
         ->press('Convert again')

@@ -27,7 +27,7 @@ test('a link page is made on the release page, arranged and saved, and its previ
     $release = releaseWithLinks();
     $this->actingAs(labelAdmin($release->label));
 
-    $page = visit("/releases/{$release->id}")
+    $page = visit("/releases/{$release->id}?tab=links")
         ->press('Make a link page')
         ->assertSee('On a phone')
         ->assertSee('This page links to no privacy policy')
@@ -65,7 +65,7 @@ test('a link page is made on the release page, arranged and saved, and its previ
             ['platform' => 'other', 'url' => 'https://shop.example.com/vinyl', 'label' => 'Vinyl'],
         ]);
 
-    visit("/releases/{$release->id}")
+    visit("/releases/{$release->id}?tab=links")
         ->assertSeeIn('[data-link-pages]', 'Instagram')
         ->assertSeeIn('[data-link-pages]', '2 links · 0 visits · 0 clicks')
         ->assertNoJavaScriptErrors();
