@@ -6,6 +6,7 @@ use App\Services\Releases\LinkPageCounts;
 use App\Support\DirectUploads;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -35,6 +36,11 @@ Schedule::call(fn () => DirectUploads::prune())->name('prune-unreported-uploads'
 
 // Expired download links go, and the ZIPs packed for them with them.
 Schedule::command('model:prune', ['--model' => [DownloadLink::class]])->dailyAt('03:45')->onOneServer();
+
+// The database cache keeps a row after it has expired until someone asks for it again. Among them are the counters
+// that limit requests, named by a hash of the address a request came from: they are not to outlive their minute by long.
+Schedule::call(fn () => DB::connection(config('cache.stores.database.connection'))->table(config('cache.stores.database.table'))
+    ->where('expiration', '<=', now()->getTimestamp())->delete())->name('clear-expired-cache')->everyMinute();
 
 // Link pages collect their visits and clicks outside the database; what gathered there is written to it in one go.
 Schedule::call(fn () => LinkPageCounts::write())->name('write-link-page-counts')->everyMinute()->withoutOverlapping(5)->onOneServer();

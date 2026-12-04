@@ -8,12 +8,14 @@ use App\Http\Requests\LabelLegalRequest;
 use App\Http\Requests\LabelSettingsRequest;
 use App\Http\Requests\TerritoryRequest;
 use App\Models\DataImport;
+use App\Models\Label;
 use App\Models\Territory;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Royalties\Tools\MechanicalsTool;
 use App\Services\Royalties\Tools\ToolSettings;
 use App\Support\CurrentLabel;
+use App\Support\ImprintExample;
 use App\Support\PrivacyPolicyExample;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,6 +44,11 @@ class LabelSettingsController extends Controller
                 'policy' => $label->privacy_policy,
                 'example' => PrivacyPolicyExample::for($label),
                 'notice' => PrivacyPolicyExample::NOTICE,
+            ],
+            'imprint' => [
+                'text' => $label->imprint,
+                'example' => ImprintExample::for($label),
+                'notice' => ImprintExample::NOTICE,
             ],
             'admins' => $label->users()->wherePivot('role', LabelRole::Admin->value)->orderBy('name')->get()->map(fn (User $user): array => [
                 'id' => $user->id,
@@ -114,17 +121,42 @@ class LabelSettingsController extends Controller
      */
     public function updatePrivacy(Request $request, CurrentLabel $currentLabel): RedirectResponse
     {
-        $validated = $request->validate([
-            'privacy_policy' => ['nullable', 'string', 'max:20000', 'not_regex:/'.preg_quote(PrivacyPolicyExample::UNFINISHED, '/').'/'],
-        ], [
-            'privacy_policy.not_regex' => __('The policy still has parts in [[double brackets]]. They are yours to write: a visitor would read them as they are.'),
+        return $this->publish($request, $currentLabel->get(), 'privacy_policy', [
+            __('The policy still has parts in [[double brackets]]. They are yours to write: a visitor would read them as they are.'),
+            __('Privacy policy saved. Your link pages link to it.'),
+            __('Privacy policy removed. Your link pages link to none.'),
         ]);
+    }
 
-        $currentLabel->get()->update(['privacy_policy' => $validated['privacy_policy'] ?? null]);
+    /**
+     * The imprint the label's link pages link to: who is behind them and
+     * how they are reached. It is published and refused like the privacy policy.
+     */
+    public function updateImprint(Request $request, CurrentLabel $currentLabel): RedirectResponse
+    {
+        return $this->publish($request, $currentLabel->get(), 'imprint', [
+            __('The imprint still has parts in [[double brackets]]. They are yours to write: a visitor would read them as they are.'),
+            __('Imprint saved. Your link pages link to it.'),
+            __('Imprint removed. Your link pages link to none.'),
+        ]);
+    }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => filled($validated['privacy_policy'] ?? null)
-            ? __('Privacy policy saved. Your link pages link to it.')
-            : __('Privacy policy removed. Your link pages link to none.')]);
+    /**
+     * Keep a text of the label's public pages as it was sent.
+     *
+     * @param  array{string, string, string}  $messages  What to say of a text with gaps, of a saved one and of a removed one.
+     */
+    private function publish(Request $request, Label $label, string $field, array $messages): RedirectResponse
+    {
+        [$unfinished, $saved, $removed] = $messages;
+        $text = $request->validate(
+            [$field => ['nullable', 'string', 'max:20000', 'not_regex:/'.preg_quote(PrivacyPolicyExample::UNFINISHED, '/').'/']],
+            ["{$field}.not_regex" => $unfinished],
+        )[$field] ?? null;
+
+        $label->update([$field => $text]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => filled($text) ? $saved : $removed]);
 
         return back();
     }

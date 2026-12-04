@@ -8,6 +8,7 @@ use App\Models\Payee;
 use App\Models\Territory;
 use App\Models\User;
 use App\Notifications\LabelInvitation;
+use App\Support\ImprintExample;
 use App\Support\PrivacyPolicyExample;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -328,4 +329,52 @@ test('someone who is no admin of the label cannot change its privacy policy', fu
     $this->actingAs($payee)->put(route('label-settings.privacy'), ['privacy_policy' => 'Hijacked.'])->assertForbidden();
 
     expect($label->refresh()->privacy_policy)->toBe('Before.');
+});
+
+test('the settings offer the example imprint with what the label said about itself, and say what it is', function () {
+    $label = Label::factory()->create([
+        'name' => 'Example Records', 'legal_name' => 'Example Records GmbH', 'legal_address' => "1 Example Street\n12345 Example Town",
+        'legal_register' => 'Amtsgericht Example Town, HRB 12345', 'contact_email' => 'office@example.com',
+    ]);
+
+    $this->actingAs(labelAdmin($label))->get(route('label-settings.edit'))->assertInertia(fn (Assert $page) => $page
+        ->where('imprint.text', null)
+        ->where('imprint.notice', ImprintExample::NOTICE)
+        ->where('imprint.example', fn (string $example): bool => str_starts_with($example, "# Imprint\n\nExample Records GmbH\n\n1 Example Street\n12345 Example Town")
+            && str_contains($example, 'Email: office@example.com')
+            && str_contains($example, 'Amtsgericht Example Town, HRB 12345')
+            && str_contains($example, '[[VAT identification number of the label]]')
+            && ! str_contains($example, 'not legal advice')));
+});
+
+test('a label saves its imprint and takes it away again, and one that still has parts nobody wrote is not published', function () {
+    $label = Label::factory()->create();
+    $other = Label::factory()->create(['imprint' => 'Theirs.']);
+    $this->actingAs(labelAdmin($label));
+
+    $this->put(route('label-settings.imprint'), ['imprint' => "# Imprint\n\nExample Records GmbH"])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.message', 'Imprint saved. Your link pages link to it.');
+
+    expect($label->refresh()->imprint)->toBe("# Imprint\n\nExample Records GmbH")
+        ->and($other->refresh()->imprint)->toBe('Theirs.');
+
+    $this->put(route('label-settings.imprint'), ['imprint' => ImprintExample::for($label)])
+        ->assertSessionHasErrors(['imprint' => 'The imprint still has parts in [[double brackets]]. They are yours to write: a visitor would read them as they are.']);
+
+    expect($label->refresh()->imprint)->toBe("# Imprint\n\nExample Records GmbH");
+
+    $this->put(route('label-settings.imprint'), ['imprint' => ''])->assertSessionHasNoErrors();
+
+    expect($label->refresh()->imprint)->toBeNull();
+});
+
+test('someone who is no admin of the label cannot change its imprint', function () {
+    $label = Label::factory()->create(['imprint' => 'Before.']);
+    $payee = User::factory()->create(['current_label_id' => $label->id]);
+    $label->users()->attach($payee, ['role' => LabelRole::Payee->value]);
+
+    $this->actingAs($payee)->put(route('label-settings.imprint'), ['imprint' => 'Hijacked.'])->assertForbidden();
+
+    expect($label->refresh()->imprint)->toBe('Before.');
 });

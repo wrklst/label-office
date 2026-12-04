@@ -291,13 +291,15 @@ A platform whose mark is not among the icons, such as Boomkat or a shop of your 
 
 A link page counts how often it is opened and how often each of its links is followed, as one number per day. The panel **Visits** shows **Opened** and **Links followed**, in all and in the last 30 days, and the clicks of each link.
 
-Nothing about a visitor is kept: no IP address, no cookie, nothing that tells one visitor from another, so the numbers cannot say whether one person opened a page twice. The page loads nothing from anywhere else. Requests by programs and by services that fetch a page to show a preview of its address are left out, and so is the preview in **On a phone**.
+Nothing about a visitor is kept with them: no IP address, no cookie, nothing that tells one visitor from another, so the numbers cannot say whether one person opened a page twice. The page loads nothing from anywhere else. Requests by programs and by services that fetch a page to show a preview of its address are left out, and so is the preview in **On a phone**.
 
 The numbers can be a minute behind: what the pages count is collected and written to the database once a minute, see [Configuration](03-configuration.md#scheduler). A link is counted under the name it has on the page, so a renamed link starts anew under its new name.
 
-### Privacy policy
+Apart from the count, the application limits how many requests one address may send in a minute, as it does everywhere. For that it keeps a number under a hash of the IP address for about a minute, see [Configuration](03-configuration.md#without-redis).
 
-A link page is public. It links to the privacy policy of your label at its foot, once you have written one under **Settings → Label**; see [Label settings](41-label-settings.md#privacy-policy). Until then it links to none, and the page to arrange it says so.
+### Imprint and privacy policy
+
+A link page is public. At its foot it links to the imprint and to the privacy policy of your label, each once you have written it under **Settings → Label**; see [Label settings](41-label-settings.md#imprint). Until then it links to none, and the page to arrange it says so.
 
 ### Deleting a link page
 

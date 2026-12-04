@@ -30,6 +30,7 @@ test('a link page is made on the release page, arranged and saved, and its previ
     $page = visit("/releases/{$release->id}?tab=links")
         ->press('Make a link page')
         ->assertSee('On a phone')
+        ->assertSee('This page links to no imprint')
         ->assertSee('This page links to no privacy policy')
         ->assertSee('Links followed')
         ->assertValue('[aria-label="Address of link 1"]', 'https://example.bandcamp.com/album/example-release')
@@ -126,13 +127,13 @@ test('the example privacy policy only gets into the field once its reader has sa
 
     visit('/settings/label')
         ->assertValue('#privacy_policy', '')
-        ->press('Read the example')
+        ->click('[data-public-text="privacy_policy"] button:has-text("Read the example")')
         ->assertSee('Example only, not legal advice')
         ->assertDisabled('[role="dialog"] button:has-text("Copy into the field")')
         ->check('I understand that this is an unreviewed example')
         ->press('Copy into the field')
         ->assertValueIsNot('#privacy_policy', '')
-        ->click('[data-privacy-policy] button:not([type="button"])')
+        ->click('[data-public-text="privacy_policy"] button:not([type="button"])')
         ->assertSee('The policy still has parts in [[double brackets]].')
         ->assertNoJavaScriptErrors();
 

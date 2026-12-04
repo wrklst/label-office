@@ -119,6 +119,9 @@
         @endif
         <footer>
             {{ $release->label->name }}
+            @if ($imprint !== null)
+                · <a href="{{ $imprint }}">Imprint</a>
+            @endif
             @if ($privacy !== null)
                 · <a href="{{ $privacy }}">Privacy</a>
             @endif

@@ -82,6 +82,8 @@ Set `QUEUE_CONNECTION=database` and keep `php artisan queue:work` running instea
 
 With Redis, the visits and clicks of link pages are collected there and written to the database once a minute. Without Redis they are collected in the cache, and where the cache is the database itself (`CACHE_STORE=database`) each one is written at once.
 
+The counters that limit how many requests one address may send are named by a hash of that address and last a minute. With Redis they are kept there and go by themselves, and only while Redis does not answer are they kept in the database. Without Redis they are in the cache; the scheduler removes what has expired from the database cache every minute, so a backup of the database made in that minute still holds them.
+
 ## Scheduler
 
 One cron entry runs everything that happens on its own:

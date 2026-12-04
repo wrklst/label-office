@@ -88,7 +88,7 @@ class LinkPageController extends Controller
 
     public function edit(LinkPage $linkPage): Response
     {
-        $linkPage->load(['release.artist:id,name', 'release.artists:id,name', 'release.cover', 'release.label:id,privacy_policy']);
+        $linkPage->load(['release.artist:id,name', 'release.artists:id,name', 'release.cover', 'release.label:id,privacy_policy,imprint']);
 
         return Inertia::render('releases/link-page', [
             'linkPage' => [
@@ -107,6 +107,7 @@ class LinkPageController extends Controller
             'platformLinks' => PlatformLinkController::props($linkPage->release),
             'counts' => LinkPageCounts::of($linkPage),
             'hasPrivacyPolicy' => filled($linkPage->release->label->privacy_policy),
+            'hasImprint' => filled($linkPage->release->label->imprint),
         ]);
     }
 
@@ -169,7 +170,7 @@ class LinkPageController extends Controller
     public function show(Request $request, string $code): View
     {
         $page = LinkPage::findByCode($code) ?? abort(404);
-        $page->load(['release.artist:id,name', 'release.artists:id,name', 'release.cover', 'release.label:id,name,privacy_policy']);
+        $page->load(['release.artist:id,name', 'release.artists:id,name', 'release.cover', 'release.label:id,name,privacy_policy,imprint']);
         $release = $page->release;
         $marks = PlatformLinks::marks();
         // The page as its maker looks at it while arranging it: not a visit, and its links count nothing.
@@ -182,6 +183,7 @@ class LinkPageController extends Controller
         return view('link-page', [
             'page' => $page,
             'counts' => ! $preview,
+            'imprint' => blank($release->label->imprint) ? null : route('link-pages.imprint', $page->code),
             'privacy' => blank($release->label->privacy_policy) ? null : route('link-pages.privacy', $page->code),
             'release' => $release,
             'title' => $page->title(),
@@ -225,17 +227,34 @@ class LinkPageController extends Controller
      */
     public function privacy(string $code): View
     {
+        return $this->legal($code, 'privacy_policy', 'Privacy policy');
+    }
+
+    /**
+     * The imprint of the label: who is behind its pages. A label that has written none has no such page.
+     */
+    public function imprint(string $code): View
+    {
+        return $this->legal($code, 'imprint', 'Imprint');
+    }
+
+    /**
+     * A text the label wrote for the visitors of its pages, on a page of its own.
+     */
+    private function legal(string $code, string $field, string $name): View
+    {
         $page = LinkPage::findByCode($code) ?? abort(404);
-        $page->load(['release.artist:id,name', 'release.artists:id,name', 'release.label:id,name,privacy_policy']);
+        $page->load(['release.artist:id,name', 'release.artists:id,name', "release.label:id,name,{$field}"]);
         $label = $page->release->label;
 
-        abort_if(blank($label->privacy_policy), 404);
+        abort_if(blank($label->{$field}), 404);
 
-        return view('link-page-privacy', [
+        return view('link-page-legal', [
             'page' => $page,
             'label' => $label,
-            // What the label wrote is text, never markup of its own.
-            'policy' => Str::markdown((string) $label->privacy_policy, ['html_input' => 'escape', 'allow_unsafe_links' => false]),
+            'name' => $name,
+            // What the label wrote is text, never markup of its own. A line of it stays a line: an address is written one below the other.
+            'text' => Str::markdown((string) $label->{$field}, ['html_input' => 'escape', 'allow_unsafe_links' => false, 'renderer' => ['soft_break' => "<br>\n"]]),
         ]);
     }
 

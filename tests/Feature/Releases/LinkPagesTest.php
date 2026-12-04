@@ -9,6 +9,9 @@ use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Models\User;
 use App\Services\Releases\LinkPageCounts;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -250,7 +253,8 @@ test('the page to arrange a link page shows its address, what is shared and the 
         ->where('shared.image', null)
         ->where('platformLinks.links.0.platform', 'tidal')
         ->where('counts', ['visits' => 0, 'visits_recent' => 0, 'clicks' => 0, 'clicks_recent' => 0, 'links' => []])
-        ->where('hasPrivacyPolicy', false));
+        ->where('hasPrivacyPolicy', false)
+        ->where('hasImprint', false));
 });
 
 /**
@@ -331,6 +335,26 @@ test('where the cache is the database itself a count is written at once', functi
         ->and(LinkPageCounts::write())->toBe(0);
 });
 
+test('while Redis does not answer a page still opens and its count is written at once', function () {
+    config(['queue.default' => 'redis', 'database.redis.cache.port' => 1, 'database.redis.cache.max_retries' => 0]);
+    $page = publicLinkPage($this->release);
+
+    $this->get(route('link-pages.show', $page->code))->assertOk();
+
+    expect(LinkPageCounts::of($page)['visits'])->toBe(1);
+});
+
+test('the scheduler removes from the database cache what has expired, as the counters that limit requests do after their minute', function () {
+    Cache::store('database')->put('counter-of-a-minute', 1, 60);
+    Cache::store('database')->put('kept-for-an-hour', 1, 3600);
+    $this->artisan('schedule:list')->assertSuccessful();
+
+    $this->travel(2)->minutes();
+    collect(app(Schedule::class)->events())->first(fn (Event $event): bool => $event->description === 'clear-expired-cache')->run(app());
+
+    expect(DB::table('cache')->pluck('key')->all())->toBe([config('cache.prefix').'kept-for-an-hour']);
+});
+
 test('a page links to the privacy policy of its label once the label has written one', function () {
     $page = publicLinkPage($this->release);
     $address = route('link-pages.show', $page->code);
@@ -351,6 +375,24 @@ test('a page links to the privacy policy of its label once the label has written
         ->assertSee('more')
         ->assertDontSee('href="javascript:', false);
     $this->get(route('link-pages.privacy', 'SDG22HJK'))->assertNotFound();
+});
+
+test('a page links to the imprint of its label once the label has written one, and an address in it stays one line below the other', function () {
+    $page = publicLinkPage($this->release);
+    $address = route('link-pages.show', $page->code);
+    $imprint = route('link-pages.imprint', $page->code);
+
+    $this->get($address)->assertOk()->assertDontSee('Imprint');
+    $this->get($imprint)->assertNotFound();
+
+    $this->label->update(['imprint' => "# Imprint\n\nExample Records GmbH\n1 Example Street\n12345 Example Town\n\n<script>alert(1)</script>"]);
+
+    $this->get($address)->assertOk()->assertSee('<a href="'.$imprint.'">Imprint</a>', false)->assertDontSee('Privacy');
+    $this->get($imprint)->assertOk()->assertHeaderMissing('Set-Cookie')
+        ->assertSee('<title>Imprint – Example Records</title>', false)
+        ->assertSee("Example Records GmbH<br>\n1 Example Street<br>\n12345 Example Town", false)
+        ->assertSee('href="'.$page->url().'"', false)
+        ->assertDontSee('<script>alert(1)</script>', false);
 });
 
 test('deleting a page ends its address', function () {

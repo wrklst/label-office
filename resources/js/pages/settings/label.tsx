@@ -48,6 +48,12 @@ type Props = {
         example: string;
         notice: string;
     };
+    /** Who is behind the label's public pages, and the example it can start from. */
+    imprint: {
+        text: string | null;
+        example: string;
+        notice: string;
+    };
     admins: {
         id: number;
         name: string;
@@ -63,36 +69,48 @@ type Props = {
 };
 
 /**
- * The privacy policy of the label's public pages. The example that ships
- * with the application is never shown to a visitor: it only gets into the
- * field once its reader has said they know what it is, and from there it
- * is theirs to complete and to save.
+ * A text of the label's public pages: its imprint or its privacy policy.
+ * The example that ships with the application is never shown to a
+ * visitor: it only gets into the field once its reader has said they know
+ * what it is, and from there it is theirs to complete and to save.
  */
-function PrivacyPolicy({ privacy }: { privacy: Props['privacy'] }) {
-    const [text, setText] = useState(privacy.policy ?? '');
+function PublicText({
+    name,
+    title,
+    description,
+    label,
+    saved,
+    example,
+    notice,
+    form,
+}: {
+    name: 'imprint' | 'privacy_policy';
+    title: string;
+    description: string;
+    label: string;
+    saved: string | null;
+    example: string;
+    notice: string;
+    form: ReturnType<typeof LabelSettingsController.updatePrivacy.form>;
+}) {
+    const [text, setText] = useState(saved ?? '');
     const [understood, setUnderstood] = useState(false);
     const [reading, setReading] = useState(false);
 
     return (
-        <Form
-            {...LabelSettingsController.updatePrivacy.form()}
-            options={{ preserveScroll: true }}
-        >
+        <Form {...form} options={{ preserveScroll: true }}>
             {({ errors, processing }) => (
-                <Panel
-                    title="Privacy policy"
-                    description="What your public pages tell their visitors about their data. Every link page of a release links to it at its foot as soon as there is one. It is your text and your responsibility: the application only shows it."
-                >
-                    <div data-privacy-policy className="grid gap-4">
+                <Panel title={title} description={description}>
+                    <div data-public-text={name} className="grid gap-4">
                         <Field
-                            label="Policy"
-                            htmlFor="privacy_policy"
-                            error={errors.privacy_policy}
-                            hint="Headings with # and ##, **bold**, lists and links are shown as such. Saving publishes the text; saving the field empty takes the link off your pages."
+                            label={label}
+                            htmlFor={name}
+                            error={errors[name]}
+                            hint="Headings with # and ##, **bold**, lists and links are shown as such, and a line stays a line. Saving publishes the text; saving the field empty takes the link off your pages."
                         >
                             <Textarea
-                                id="privacy_policy"
-                                name="privacy_policy"
+                                id={name}
+                                name={name}
                                 rows={14}
                                 maxLength={20000}
                                 className="font-mono text-xs"
@@ -113,13 +131,13 @@ function PrivacyPolicy({ privacy }: { privacy: Props['privacy'] }) {
                                 <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
                                     <DialogHeader>
                                         <DialogTitle>
-                                            Example: privacy policy for link
-                                            pages
+                                            Example: {title.toLowerCase()} for
+                                            link pages
                                         </DialogTitle>
                                     </DialogHeader>
-                                    <Notice>{privacy.notice}</Notice>
+                                    <Notice>{notice}</Notice>
                                     <pre className="font-sans text-sm whitespace-pre-wrap">
-                                        {privacy.example}
+                                        {example}
                                     </pre>
                                     <CheckField
                                         checked={understood}
@@ -127,14 +145,14 @@ function PrivacyPolicy({ privacy }: { privacy: Props['privacy'] }) {
                                             setUnderstood(event.target.checked)
                                         }
                                         label="I understand that this is an unreviewed example"
-                                        hint="The copy becomes my own policy. I take responsibility for its text, will write the parts in [[double brackets]] myself and have it reviewed and adapted by a lawyer before I publish it."
+                                        hint="The copy becomes my own text. I take responsibility for it, will write the parts in [[double brackets]] myself and have it reviewed and adapted by a lawyer before I publish it."
                                     />
                                     <div>
                                         <Button
                                             type="button"
                                             disabled={!understood}
                                             onClick={() => {
-                                                setText(privacy.example);
+                                                setText(example);
                                                 setReading(false);
                                             }}
                                         >
@@ -158,6 +176,7 @@ export default function LabelSettings({
     royaltyTools,
     legal,
     privacy,
+    imprint,
     admins,
     territories,
 }: Props) {
@@ -508,7 +527,27 @@ export default function LabelSettings({
                 )}
             </Form>
 
-            <PrivacyPolicy privacy={privacy} />
+            <PublicText
+                name="imprint"
+                title="Imprint"
+                description="Who is behind your public pages and how they are reached. Every link page of a release links to it at its foot as soon as there is one. It is your text and your responsibility: the application only shows it."
+                label="Imprint"
+                saved={imprint.text}
+                example={imprint.example}
+                notice={imprint.notice}
+                form={LabelSettingsController.updateImprint.form()}
+            />
+
+            <PublicText
+                name="privacy_policy"
+                title="Privacy policy"
+                description="What your public pages tell their visitors about their data. Every link page of a release links to it at its foot as soon as there is one. It is your text and your responsibility: the application only shows it."
+                label="Policy"
+                saved={privacy.policy}
+                example={privacy.example}
+                notice={privacy.notice}
+                form={LabelSettingsController.updatePrivacy.form()}
+            />
 
             <Panel
                 title="Territories"

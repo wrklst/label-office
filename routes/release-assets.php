@@ -61,6 +61,7 @@ Route::middleware('throttle:300,1')->withoutMiddleware([
         ->whereIn('size', [ReleaseImageSize::Medium->value, ReleaseImageSize::Share->value])->name('link-pages.cover');
     Route::post('lnk/{code}/click/{position}', [LinkPageController::class, 'click'])->whereAlphaNumeric('code')->whereNumber('position')->name('link-pages.click');
     Route::get('lnk/{code}/legal/privacy', [LinkPageController::class, 'privacy'])->whereAlphaNumeric('code')->name('link-pages.privacy');
+    Route::get('lnk/{code}/legal/imprint', [LinkPageController::class, 'imprint'])->whereAlphaNumeric('code')->name('link-pages.imprint');
     Route::get('lnk/{code}/{slug?}', [LinkPageController::class, 'show'])->whereAlphaNumeric('code')->name('link-pages.show');
 });
 

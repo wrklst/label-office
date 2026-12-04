@@ -58,6 +58,7 @@ type Props = {
         links: { name: string; clicks: number; clicks_recent: number }[];
     };
     hasPrivacyPolicy: boolean;
+    hasImprint: boolean;
 };
 
 function Editor({
@@ -67,6 +68,7 @@ function Editor({
     platformLinks,
     counts,
     hasPrivacyPolicy,
+    hasImprint,
 }: Props) {
     const [copied, copy] = useClipboard();
     const [newUrl, setNewUrl] = useState('');
@@ -146,6 +148,27 @@ function Editor({
                 />
             }
         >
+            {!hasImprint && (
+                <Notice
+                    title="This page links to no imprint"
+                    action={
+                        <Button variant="outline" size="sm" asChild>
+                            <Link href={editLabelSettings()}>
+                                Label settings
+                            </Link>
+                        </Button>
+                    }
+                >
+                    <p>
+                        The page is public, and your label has not written an
+                        imprint. In many countries, Germany among them, a public
+                        page of a business has to say who is behind it. An
+                        example to start from is under Settings → Label →
+                        Imprint; once you have saved yours, every link page
+                        links to it at its foot.
+                    </p>
+                </Notice>
+            )}
             {!hasPrivacyPolicy && (
                 <Notice
                     title="This page links to no privacy policy"

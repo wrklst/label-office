@@ -181,6 +181,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::put('settings/label', [LabelSettingsController::class, 'update'])->name('label-settings.update');
             Route::put('settings/label/legal', [LabelSettingsController::class, 'updateLegal'])->name('label-settings.legal');
             Route::put('settings/label/privacy', [LabelSettingsController::class, 'updatePrivacy'])->name('label-settings.privacy');
+            Route::put('settings/label/imprint', [LabelSettingsController::class, 'updateImprint'])->name('label-settings.imprint');
             Route::post('settings/territories', [LabelSettingsController::class, 'storeTerritory'])->name('territories.store');
             Route::put('settings/territories/{territory}', [LabelSettingsController::class, 'updateTerritory'])->name('territories.update');
             Route::delete('settings/territories/{territory}', [LabelSettingsController::class, 'destroyTerritory'])->name('territories.destroy');

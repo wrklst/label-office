@@ -1,14 +1,14 @@
 {{--
-    The privacy policy of the label, in its own words, for the visitors of its
-    link pages. Like the link page it is drawn here, loads nothing from
-    anywhere else and sets no cookie.
+    The imprint or the privacy policy of the label, in its own words, for the
+    visitors of its link pages. Like the link page it is drawn here, loads
+    nothing from anywhere else and sets no cookie.
 --}}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Privacy policy – {{ $label->name }}</title>
+    <title>{{ $name }} – {{ $label->name }}</title>
     <meta name="robots" content="noindex">
     <meta name="color-scheme" content="light dark">
     <link rel="icon" href="/favicon.ico" sizes="any">
@@ -29,7 +29,7 @@
     <main>
         <p class="back"><a href="{{ $page->url() }}">← {{ $page->title() }}</a></p>
         {{-- Rendered from the label's text with every piece of markup in it escaped. --}}
-        {!! $policy !!}
+        {!! $text !!}
     </main>
 </body>
 </html>

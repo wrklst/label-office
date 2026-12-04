@@ -19,6 +19,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Rate Limiter Store
+    |--------------------------------------------------------------------------
+    |
+    | The counters that limit requests are named by a hash of the address a
+    | request comes from. Where the installation has Redis they are kept
+    | there: they go by themselves when their minute is over and reach
+    | neither the database nor a backup of it. Elsewhere they are in the
+    | default store, where the scheduler clears what has expired.
+    |
+    */
+
+    'limiter' => env('QUEUE_CONNECTION', 'database') === 'redis' ? 'redis-or-database' : null,
+
+    /*
+    |--------------------------------------------------------------------------
     | Cache Stores
     |--------------------------------------------------------------------------
     |
@@ -102,6 +117,15 @@ return [
             'stores' => [
                 'database',
                 'array',
+            ],
+        ],
+
+        // For the rate limiter: Redis, and the database while Redis does not answer, so that a Redis that is down locks nobody out.
+        'redis-or-database' => [
+            'driver' => 'failover',
+            'stores' => [
+                'redis',
+                'database',
             ],
         ],
 

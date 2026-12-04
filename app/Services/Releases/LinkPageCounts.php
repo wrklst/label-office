@@ -6,6 +6,7 @@ use App\Models\LinkPage;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * How often link pages are opened and their links followed.
@@ -16,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * `link_page_hits` once a minute. So a page that is opened a thousand
  * times in a minute costs the database a handful of writes, and the
  * numbers shown are at most a minute behind. Only an installation that
- * has nothing but its database writes each count at once.
+ * has nothing but its database writes each count at once, as does any
+ * while the place the numbers wait in does not answer.
  *
  * Only numbers are kept, one per page, day and link: nothing about a
  * visitor, so nobody can be told apart or followed.
@@ -32,22 +34,27 @@ class LinkPageCounts
      */
     public static function count(LinkPage $page, string $linkName = ''): void
     {
-        $waiting = self::waiting();
         $day = today()->toDateString();
 
-        if ($waiting === null) {
-            self::add($page->id, $day, $linkName, 1);
+        try {
+            $waiting = self::waiting();
 
-            return;
+            if ($waiting !== null) {
+                $key = self::key($page->id, $day, $linkName);
+
+                // Not every store starts a number that is not there yet when it is told to add to it.
+                $waiting->add($key, 0, self::WAIT_SECONDS);
+                $waiting->increment($key);
+                // Marked after counting, and the mark is taken before the numbers are: a count is never left behind unmarked.
+                $waiting->put(self::marker($page->id), true, self::WAIT_SECONDS);
+
+                return;
+            }
+        } catch (Throwable) {
+            // Where the numbers wait does not answer: the count is written at once below, so it is not lost and the page still opens.
         }
 
-        $key = self::key($page->id, $day, $linkName);
-
-        // Not every store starts a number that is not there yet when it is told to add to it.
-        $waiting->add($key, 0, self::WAIT_SECONDS);
-        $waiting->increment($key);
-        // Marked after counting, and the mark is taken before the numbers are: a count is never left behind unmarked.
-        $waiting->put(self::marker($page->id), true, self::WAIT_SECONDS);
+        self::add($page->id, $day, $linkName, 1);
     }
 
     /**
