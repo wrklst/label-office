@@ -518,9 +518,9 @@ whether we may name yours, and with which link.
 ## Buy us a beer
 
 Label Office is free, and it is built beside the work of running a label. If
-it saves you time, buy us a beer: write to
-[tobias@wrklst.art](mailto:tobias@wrklst.art), or hand it over when you are in
-Berlin.
+it saves you time, buy us a beer through
+[GitHub Sponsors](https://github.com/sponsors/wrklst): a small amount, once or
+every month.
 
 ## Security
 
