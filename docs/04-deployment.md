@@ -111,6 +111,16 @@ $FORGE_PHP artisan migrate --force
 $ACTIVATE_RELEASE()
 
 $RESTART_QUEUES()
+
+$FORGE_PHP artisan royalties:reset-code-cache
+```
+
+The last line has the web server forget the PHP code it has compiled (OPcache). Do not leave it out: Forge puts every deployment into a folder of its own, and a server set up with `opcache.validate_timestamps=0` keeps the compiled code of every earlier folder for good. After a few dozen deployments that cache is full, the newest version no longer fits into it, and PHP compiles the application anew on every request: on one server starting it took 140 milliseconds instead of 8, for every page and every image. Nothing reports this; the site only gets slower.
+
+Sites that share one PHP-FPM share its cache, so one site that deploys this way without emptying the cache fills it for all of them. For a site that is not Label Office, this line at the end of its deploy script does the same:
+
+```sh
+( flock -w 10 9 || exit 1; sudo -S service $FORGE_PHP_FPM reload ) 9>/tmp/fpmlock
 ```
 
 If Horizon still runs old code after a deployment, add `$FORGE_PHP artisan horizon:terminate` as the last line.
@@ -244,6 +254,7 @@ The database copy made before the update is in `storage/app/update-backups`.
 - `php artisan migrate --force` has run.
 - `php artisan optimize` has run, so configuration changes are in effect.
 - Horizon was restarted, so background jobs use the new code.
+- The web server's code cache was emptied (`php artisan royalties:reset-code-cache`, or a reload of PHP-FPM) where every deployment gets a folder of its own or the server is set up with `opcache.validate_timestamps=0`.
 - The interface was built (`npm run build`).
 
 ## Good to know
