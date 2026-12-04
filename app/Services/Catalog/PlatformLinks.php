@@ -23,7 +23,8 @@ use Throwable;
  *   stored Spotify ID is a link already;
  * - sales: Bandcamp sales name the page of the item sold;
  * - guess: Subvert pages are named after artist and release, so the
- *   address is tried and kept when the page names the release;
+ *   address is tried and kept when the page names the release; while
+ *   Subvert turns programs away it is offered to the user instead;
  * - search: with a web search login, one search whose results on known
  *   platforms are kept when they name the release.
  */
@@ -242,16 +243,31 @@ class PlatformLinks
     }
 
     /**
+     * The address Subvert gives the page of a release: its artist and its
+     * name. Nothing when either has no letter or digit to build it from.
+     */
+    public static function subvertAddress(?string $artist, string $name): ?string
+    {
+        $artist = Str::slug((string) $artist);
+        $name = Str::slug($name);
+
+        return $artist === '' || $name === '' ? null : "https://www.subvert.fm/{$artist}/{$name}";
+    }
+
+    /**
      * Subvert names a page after artist and release. The guess counts
-     * only when the page exists and names the release.
+     * only when the page exists and names the release. Subvert's site
+     * turns programs away with a check only a browser passes, and then
+     * nothing is kept: the page of the release offers the address to be
+     * opened and added by hand instead, see PlatformLinkController.
      */
     private function subvertPage(?string $artist, string $name): ?string
     {
-        if (blank($artist) || Str::slug($artist) === '' || Str::slug($name) === '') {
+        $url = self::subvertAddress($artist, $name);
+
+        if ($url === null) {
             return null;
         }
-
-        $url = 'https://www.subvert.fm/'.Str::slug($artist).'/'.Str::slug($name);
 
         try {
             $response = Http::withUserAgent('Mozilla/5.0 (compatible; platform-links)')->connectTimeout(5)->timeout(15)->get($url);

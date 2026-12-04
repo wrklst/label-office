@@ -7,7 +7,9 @@ use App\Models\PlatformLink;
 use App\Models\Release;
 use App\Models\Track;
 use App\Services\Catalog\PlatformLinks;
+use App\Services\Releases\ArtistCredits;
 use App\Support\CurrentLabel;
+use App\Support\Services;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -23,25 +25,47 @@ class PlatformLinkController extends Controller
     /**
      * What a page needs to show the links of a release or track.
      *
-     * @return array{links: list<array<string, mixed>>, detecting: bool, platforms: list<array{value: string, label: string}>}
+     * @return array{links: list<array<string, mixed>>, suggestion: array{platform: string, platform_name: string, url: string}|null, detecting: bool, platforms: list<array{value: string, label: string}>}
      */
     public static function props(Release|Track $record): array
     {
         $order = array_flip(array_keys(PlatformLinks::PLATFORMS));
-        $links = PlatformLink::query()->where($record instanceof Release ? 'release_id' : 'track_id', $record->id)->whereNull('dismissed_at')->get()
-            ->sortBy(fn (PlatformLink $link): array => [$order[$link->platform] ?? 999, $link->id]);
+        $all = PlatformLink::query()->where($record instanceof Release ? 'release_id' : 'track_id', $record->id)->get();
+        $links = $all->whereNull('dismissed_at')->sortBy(fn (PlatformLink $link): array => [$order[$link->platform] ?? 999, $link->id]);
 
         return [
             'links' => array_values($links->map(fn (PlatformLink $link): array => [
                 ...$link->only(['id', 'platform', 'url', 'origin']),
                 'platform_name' => PlatformLinks::nameOf($link->platform),
             ])->all()),
+            // A Subvert link that was removed says the release is not there, or not at that address: nothing is offered again.
+            'suggestion' => $record instanceof Release && ! $all->contains('platform', Services::SUBVERT) ? self::subvertSuggestion($record) : null,
             'detecting' => PlatformLinks::isDetecting($record),
             'platforms' => [
                 ...collect(PlatformLinks::PLATFORMS)->map(fn (array $platform, string $key): array => ['value' => $key, 'label' => $platform['name']])->values()->all(),
                 ['value' => PlatformLinks::OTHER, 'label' => 'Other'],
             ],
         ];
+    }
+
+    /**
+     * Where the release would be on Subvert, for a label that works with
+     * Subvert. Subvert's site turns programs away, so the address cannot
+     * be looked at from here: it is offered for the user to open and to
+     * add if it is the release.
+     *
+     * @return array{platform: string, platform_name: string, url: string}|null
+     */
+    private static function subvertSuggestion(Release $release): ?array
+    {
+        if (! $release->label->usesService(Services::SUBVERT)) {
+            return null;
+        }
+
+        $release->loadMissing(['artist:id,name', 'artists:id,name']);
+        $url = PlatformLinks::subvertAddress(ArtistCredits::display($release), $release->name);
+
+        return $url === null ? null : ['platform' => Services::SUBVERT, 'platform_name' => PlatformLinks::nameOf(Services::SUBVERT), 'url' => $url];
     }
 
     public function store(Request $request, CurrentLabel $currentLabel): RedirectResponse

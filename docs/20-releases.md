@@ -221,13 +221,15 @@ The panel **Where to find it** on the release page collects the pages of the rel
 
 At most one link per platform is found. The web search is one billed search per release; without a login under **Settings → Connections** it is skipped.
 
+Subvert's site only answers browsers at present and turns programs away, so **Find links** cannot look at a Subvert page and finds none. For a label that works with Subvert, the panel instead shows the address Subvert builds from artist and release name, as long as the release has no Subvert link. That address is not checked: open it, and click **Add this link** if it is the release. If you removed a Subvert link, none is offered again.
+
 ### Adding and correcting
 
 - **Add link** opens the dialog **Add a link**: paste the address under **Link**. The platform is recognised from it (**Automatic**); choose one yourself in **Platform** for an address that is not recognised. Save with **Save link**.
 - The pencil corrects a link. A corrected link counts as your own.
 - The bin of a link opens the dialog **Delete {platform} link?**. Removing a link that was found keeps it out for good: **Find links** does not bring it back. Add it by hand if you want it again.
 
-Example: for `Example Release` (EX001, UPC 4000000000001), **Find links** adds Deezer and Apple Music by the UPC and the Subvert page `subvert.fm/example-artist/example-release`. The Bandcamp page is not found, because no sale came in through the sync yet, so you paste `https://example.bandcamp.com/album/example-release` with **Add link**.
+Example: for `Example Release` (EX001, UPC 4000000000001), **Find links** adds Deezer and Apple Music by the UPC. The panel offers `https://www.subvert.fm/example-artist/example-release` for Subvert: you open it, see the release and click **Add this link**. The Bandcamp page is not found, because no sale came in through the sync yet, so you paste `https://example.bandcamp.com/album/example-release` with **Add link**.
 
 ## Link pages
 

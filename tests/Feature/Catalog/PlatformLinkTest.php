@@ -111,6 +111,42 @@ test('a subvert address that exists but is about something else is not kept', fu
     expect(app(PlatformLinks::class)->detectRelease($release))->toBe(0);
 });
 
+test('while Subvert turns programs away no Subvert link is found, and the release page offers the address to be added by hand', function () {
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://api.deezer.com/*' => Http::response([]),
+        'https://itunes.apple.com/*' => Http::response(['results' => []]),
+        'https://www.subvert.fm/*' => Http::response('<html><title>Security Checkpoint</title></html>', 429, ['x-vercel-mitigated' => 'challenge']),
+    ]);
+    config(['services.dataforseo.login' => null]);
+    ['label' => $label, 'release' => $release, 'track' => $track] = linkedRelease();
+    $this->actingAs(labelAdmin($label));
+
+    expect(app(PlatformLinks::class)->detectRelease($release))->toBe(0);
+
+    $this->get(route('releases.show', $release))->assertInertia(fn (Assert $page) => $page
+        ->where('platformLinks.suggestion', ['platform' => 'subvert', 'platform_name' => 'Subvert', 'url' => 'https://www.subvert.fm/example-artist/example-release']));
+    $this->get(route('tracks.show', $track))->assertInertia(fn (Assert $page) => $page->where('platformLinks.suggestion', null));
+
+    // Added as offered, it is the user's own link, and nothing is offered any more: also not after it was removed as a found one.
+    $this->post(route('platform-links.store'), ['release_id' => $release->id, 'url' => 'https://www.subvert.fm/example-artist/example-release'])->assertSessionHasNoErrors();
+    $link = PlatformLink::query()->sole();
+
+    expect($link->only(['platform', 'origin']))->toBe(['platform' => 'subvert', 'origin' => 'manual']);
+    $this->get(route('releases.show', $release))->assertInertia(fn (Assert $page) => $page->where('platformLinks.suggestion', null));
+
+    $link->update(['origin' => 'guess']);
+    $this->delete(route('platform-links.destroy', $link));
+
+    $this->get(route('releases.show', $release))->assertInertia(fn (Assert $page) => $page->has('platformLinks.links', 0)->where('platformLinks.suggestion', null));
+});
+
+test('a label that does not work with Subvert is offered no Subvert address', function () {
+    ['label' => $label, 'release' => $release] = linkedRelease(['delivery_settings' => ['distributors' => ['subvert' => false]]]);
+
+    $this->actingAs(labelAdmin($label))->get(route('releases.show', $release))->assertInertia(fn (Assert $page) => $page->where('platformLinks.suggestion', null));
+});
+
 test('a track is found by its ISRC and as the song of its album', function () {
     Http::preventStrayRequests();
     Http::fake([

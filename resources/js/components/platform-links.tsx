@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Form, router } from '@inertiajs/react';
 import { ExternalLink, Pencil, Plus, Radar } from 'lucide-react';
 import { useEffect } from 'react';
 import PlatformLinkController from '@/actions/App/Http/Controllers/PlatformLinkController';
@@ -19,6 +19,8 @@ export type PlatformLinksProps = {
         url: string;
         origin: string;
     }[];
+    /** An address that could not be looked at from here: offered to be opened and added by hand. */
+    suggestion: { platform: string; platform_name: string; url: string } | null;
     detecting: boolean;
     platforms: { value: string; label: string }[];
 };
@@ -86,7 +88,7 @@ function LinkFields({
  */
 export function PlatformLinks({
     owner,
-    platformLinks: { links, detecting, platforms },
+    platformLinks: { links, suggestion, detecting, platforms },
     includesTracks = false,
 }: {
     owner: { release_id: number } | { track_id: number };
@@ -235,6 +237,64 @@ export function PlatformLinks({
                         </li>
                     ))}
                 </ul>
+            )}
+            {suggestion && (
+                <div
+                    data-platform-suggestion
+                    className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-4 py-3 text-sm"
+                >
+                    <span className="flex w-40 shrink-0 items-center gap-2 font-medium">
+                        <PlatformIcon
+                            platform={suggestion.platform}
+                            name={suggestion.platform_name}
+                        />
+                        {suggestion.platform_name}
+                    </span>
+                    <p className="min-w-0 flex-1 basis-72 text-muted-foreground">
+                        {suggestion.platform_name} does not let programs read
+                        its pages, so this address is built from artist and
+                        title and not checked. Open it, and add it if it is the
+                        release:{' '}
+                        <a
+                            href={suggestion.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="break-all text-foreground underline underline-offset-4"
+                        >
+                            {suggestion.url}
+                        </a>
+                    </p>
+                    <Form
+                        {...PlatformLinkController.store.form()}
+                        options={{ preserveScroll: true }}
+                    >
+                        {({ processing }) => (
+                            <>
+                                {Object.entries(owner).map(([key, value]) => (
+                                    <input
+                                        key={key}
+                                        type="hidden"
+                                        name={key}
+                                        value={value}
+                                    />
+                                ))}
+                                <input
+                                    type="hidden"
+                                    name="url"
+                                    value={suggestion.url}
+                                />
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={processing}
+                                >
+                                    <Plus />
+                                    Add this link
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+                </div>
             )}
         </Panel>
     );
