@@ -14,6 +14,10 @@ registerPlugin(FilePondPluginFileValidateType);
  */
 let reporting: Promise<void> = Promise.resolve();
 
+/** What a refused or cut-off upload through the server most likely means, and the way around it. */
+const TOO_LARGE =
+    'The server did not take the file, most likely because it is larger than the server accepts in one upload. Allow direct uploads under Settings → Connections.';
+
 /**
  * A drop area that uploads each file as soon as it is added. A file goes
  * straight to the bucket where there is one, three at a time, and is then
@@ -116,6 +120,22 @@ export function FileDrop({
                                                             errors,
                                                         ).join(' '),
                                                     ),
+                                                // A file larger than the web server takes is refused before it reaches the application, or the connection is cut;
+                                                // without these the file would stay at "Uploading 0%" for good.
+                                                onHttpException: (response) => {
+                                                    error(
+                                                        response.status === 413
+                                                            ? TOO_LARGE
+                                                            : 'The upload failed.',
+                                                    );
+
+                                                    return false;
+                                                },
+                                                onNetworkError: () => {
+                                                    error(TOO_LARGE);
+
+                                                    return false;
+                                                },
                                                 // Leaving the page cancels the request.
                                                 onCancel: () =>
                                                     error('Not uploaded'),

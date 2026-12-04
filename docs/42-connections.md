@@ -183,7 +183,7 @@ Things to know:
 
 - A file lands in the folder `uploads/` of the bucket first and is moved to its place once the browser reports it. What is never reported, such as the file of a form that was not sent, is removed after a day.
 - A file sent this way is checked like any other: its type is read off the file itself, and one that is too large or of the wrong type is deleted.
-- If the bucket refuses the browser after all, the upload goes through the server as before. Nothing is lost.
+- If the bucket refuses the browser after all, the upload goes through the server as before. Nothing is lost. A file larger than the server takes in one upload is then marked as not taken, with a pointer to **Allow direct uploads**; on many servers that limit is far below the one the upload area names.
 - Some storage providers offer no way to set these rules through their API. The button then shows what the provider answered; set the rule in the provider's own console: origin = the address of this installation, method `PUT`, all headers.
 
 ### Before changing the storage
