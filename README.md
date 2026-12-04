@@ -522,6 +522,11 @@ it saves you time, buy us a coffee through
 [GitHub Sponsors](https://github.com/sponsors/wrklst): a small amount, once or
 every month.
 
+`wrklst` is the GitHub account of WL Artworld Solutions GmbH, a German agency
+for digital solutions in the cultural domain. We also run the music label
+Never Not Now and publish several open-source packages, one of which is Label
+Office. More at [artworldsolutions.com](https://artworldsolutions.com).
+
 ## Security
 
 Royalty data is confidential. If you find a vulnerability, please report it
