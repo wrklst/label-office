@@ -104,7 +104,7 @@ Addresses are relative to `/api/v1`. **Token** is the least access a token needs
 | `DELETE` | `/artists/{artist}` | Read and change | Delete an artist. |
 | `POST` | `/artists/{artist}/files` | Read and change | Add an artist file. Fields: `file` (required_without:upload, file), `kind` (nullable, one of photo, banner, logo, press_kit, rider, document, video, other), `file.uploaded`. |
 | `GET` | `/artists/{artist}/image` | Read | One artist image, as its page shows it. |
-| `POST` | `/artists/{artist}/image` | Read and change | Store an uploaded picture and remove the one it replaces. Answers with plain text, as the upload field expects. Fields: `file` (required, file, max:4096, mimetypes:image/png,image/jpeg,image/webp). |
+| `POST` | `/artists/{artist}/image` | Read and change | Store an uploaded picture and remove the one it replaces. Answers with plain text, as the upload field expects. With `artist_file` in place of an upload, a file that is stored with the artist already becomes the picture, and the answer leads back to the page. Fields: `file` (required_without:artist_file, file, max:4096, mimetypes:image/png,image/jpeg,image/webp), `artist_file` (integer). |
 | `DELETE` | `/artists/{artist}/image` | Read and change | Delete an artist image. |
 | `PUT` | `/artists/{artist}/profile` | Read and change | Save what a website shows about the artist. Fields: `slug` (required, string, max:255), `on_roster` (boolean), `bio` (nullable, string, max:20000), `links` (array, max:50), `links.*.label` (nullable, string, max:255), `links.*.url` (required, string, max:1000, url:https,http), `booking_contact` (nullable, string, max:255), `booking_email` (nullable, email, max:255), `promo_email` (nullable, email, max:255). |
 

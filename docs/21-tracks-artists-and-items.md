@@ -193,7 +193,7 @@ To add a link:
 
 Links are shown in the order of the rows. The arrow at the end of a row moves it up by one; the cross removes it.
 
-The **Picture** beside the form is shown beside the artist in lists and dropdowns. Without one, the cover of their latest release stands in.
+The **Picture** beside the form is shown beside the artist in lists and dropdowns. Without one, the cover of their latest release stands in. Drop a PNG, JPEG or WebP image of up to 4 MB on the drop area, or click **Choose from files** to take one of the images stored under **Files**. A chosen image becomes the picture as a reduced copy of its own: the file can be given another type or deleted afterwards and the picture stays.
 
 A website shows only releases that are out or can be ordered ahead: those whose release date or pre-order date is today or earlier. A release that is not announced yet is never part of a profile.
 

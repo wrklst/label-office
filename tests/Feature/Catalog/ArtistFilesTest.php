@@ -157,3 +157,31 @@ test('the artist page lists the files without saying where they are stored', fun
         ->has('fileKinds', count(ArtistFileKind::cases()))
         ->where('fileKinds.0', ['value' => 'photo', 'label' => 'Press photo']));
 });
+
+test('an image stored with the artist becomes their picture as a reduced copy of its own, which stays when the file is deleted', function () {
+    $photo = storedArtistFile($this->artist, ['original_name' => 'Press shot.png', 'mime_type' => 'image/png', 'path' => 'artists/example/photo.png'], UploadedFile::fake()->image('photo.png', 1600, 900)->getContent());
+    $profile = route('artists.show', ['artist' => $this->artist->id, 'tab' => 'profile']);
+
+    $this->from($profile)->post(route('artists.image.store', $this->artist), ['artist_file' => $photo->id])->assertRedirect($profile);
+
+    [$disk, $path] = explode(':', $this->artist->refresh()->image_path, 2);
+
+    expect($path)->not->toBe($photo->path)
+        ->and($path)->toStartWith("artists/{$this->label->id}/")
+        ->and(getimagesizefromstring(Storage::disk($disk)->get($path))[0])->toBe(1200);
+
+    $this->delete(route('artist-files.destroy', $photo));
+
+    Storage::disk('local')->assertMissing($photo->path);
+    $this->get(route('artists.image.show', $this->artist))->assertOk();
+})->skip(! extension_loaded('gd'), 'Needs the GD extension.');
+
+test('a file of another artist is not found as a picture, and a file that is no image is refused', function () {
+    $theirs = storedArtistFile(Artist::factory()->create(['label_id' => $this->label->id]), ['mime_type' => 'image/png']);
+    $rider = storedArtistFile($this->artist, ['original_name' => 'Rider.pdf', 'mime_type' => 'application/pdf']);
+
+    $this->post(route('artists.image.store', $this->artist), ['artist_file' => $theirs->id])->assertNotFound();
+    $this->post(route('artists.image.store', $this->artist), ['artist_file' => $rider->id])->assertSessionHasErrors('artist_file');
+
+    expect($this->artist->refresh()->image_path)->toBeNull();
+});

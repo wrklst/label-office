@@ -5,6 +5,8 @@ import FilePondPluginImagePreview from 'filepond-plugin-image-preview';
 import { FilePond } from 'react-filepond';
 import LabelBrandingController from '@/actions/App/Http/Controllers/Settings/LabelBrandingController';
 import { DeleteButton } from '@/components/delete-button';
+import { MediaPicker } from '@/components/media-picker';
+import type { MediaLibrary } from '@/components/media-picker';
 import { xsrfToken } from '@/lib/direct-upload';
 import 'filepond/dist/filepond.min.css';
 import 'filepond-plugin-image-preview/dist/filepond-plugin-image-preview.min.css';
@@ -13,7 +15,8 @@ registerPlugin(FilePondPluginFileValidateType, FilePondPluginImagePreview);
 
 /**
  * One image of the label: what is stored now, and a drop area that
- * uploads a new one in its place.
+ * uploads a new one in its place. Where files are stored that can take
+ * its place, they are offered beside the upload.
  */
 export function LabelImageUpload({
     kind,
@@ -21,6 +24,7 @@ export function LabelImageUpload({
     hint,
     current,
     urls,
+    library,
 }: {
     /** What the picture is called in the texts, such as "logo". */
     kind: string;
@@ -29,6 +33,8 @@ export function LabelImageUpload({
     title: string;
     hint: string;
     current: string | null;
+    /** The stored files that can be taken in place of an upload. */
+    library?: MediaLibrary;
 }) {
     return (
         <div data-label-image={kind} className="grid content-start gap-2">
@@ -110,6 +116,11 @@ export function LabelImageUpload({
                     }
                 }}
             />
+            {library && (
+                <div>
+                    <MediaPicker {...library} />
+                </div>
+            )}
             <p className="text-xs text-muted-foreground">{hint}</p>
         </div>
     );

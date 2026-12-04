@@ -4,6 +4,7 @@ use App\Models\Artist;
 use App\Models\ArtistFile;
 use App\Models\Label;
 use App\Models\Release;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 test('the artist page shows one part at a time and stays on it through sorting and a reload', function () {
@@ -96,4 +97,26 @@ test('a file of an artist is uploaded on the files tab and marked for a website 
         ->and($artist->files()->where('original_name', basename($photo))->sole()->is_public)->toBeFalse();
 
     @unlink($photo);
+});
+
+test('the picture of an artist is chosen from the images stored with them', function () {
+    Storage::fake('local');
+    $label = Label::factory()->create();
+    $artist = Artist::factory()->create(['label_id' => $label->id, 'name' => 'Example Artist']);
+    $photo = ArtistFile::factory()->create(['label_id' => $label->id, 'artist_id' => $artist->id, 'kind' => 'photo', 'original_name' => 'Press shot.png', 'mime_type' => 'image/png', 'path' => 'artists/browser/press.png']);
+    Storage::disk('local')->put($photo->path, UploadedFile::fake()->image('press.png', 300, 200)->getContent());
+    ArtistFile::factory()->create(['label_id' => $label->id, 'artist_id' => $artist->id, 'kind' => 'rider', 'original_name' => 'Rider.pdf', 'mime_type' => 'application/pdf']);
+    $this->actingAs(labelAdmin($label));
+
+    visit("/artists/{$artist->id}?tab=profile")
+        ->assertNotPresent('img[alt="Current picture"]')
+        ->press('Choose from files')
+        ->assertNotPresent('[aria-label="Use Rider.pdf"]')
+        ->click('[aria-label="Use Press shot.png"]')
+        ->assertSee('Picture set.')
+        ->assertPresent('img[alt="Current picture"]')
+        ->assertQueryStringHas('tab', 'profile')
+        ->assertNoJavaScriptErrors();
+
+    expect($artist->refresh()->image_path)->not->toBeNull();
 });

@@ -1,6 +1,7 @@
-import { setLayoutProps } from '@inertiajs/react';
+import { router, setLayoutProps } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
 import ArtistController from '@/actions/App/Http/Controllers/ArtistController';
+import ArtistFileController from '@/actions/App/Http/Controllers/ArtistFileController';
 import ArtistImageController from '@/actions/App/Http/Controllers/ArtistImageController';
 import { LabelImageUpload } from '@/components/label-image-upload';
 import { Amount } from '@/components/amount';
@@ -538,13 +539,38 @@ export default function ShowArtist({
                     <LabelImageUpload
                         kind="picture"
                         title="Artist picture"
-                        hint="PNG, JPEG or WebP, up to 4 MB."
+                        hint="PNG, JPEG or WebP, up to 4 MB. Or take one of the images under Files."
                         current={artist.image_url}
                         urls={{
                             store: ArtistImageController.store.url(artist.id),
                             destroy: ArtistImageController.destroy.url(
                                 artist.id,
                             ),
+                        }}
+                        library={{
+                            title: 'Choose a picture',
+                            description:
+                                'The images stored with this artist. The picture is a copy of the one you choose: the file stays as it is.',
+                            empty: 'No image is stored with this artist yet. Upload one on the tab Files.',
+                            items: files
+                                .filter((file) => file.is_image)
+                                .map((file) => ({
+                                    id: file.id,
+                                    name: file.original_name,
+                                    thumb: ArtistFileController.show.url(
+                                        file.id,
+                                        { query: { size: 'thumb' } },
+                                    ),
+                                })),
+                            onPick: (id) =>
+                                router.post(
+                                    ArtistImageController.store.url(artist.id),
+                                    { artist_file: id },
+                                    {
+                                        preserveScroll: true,
+                                        preserveState: true,
+                                    },
+                                ),
                         }}
                     />
                 </Panel>
