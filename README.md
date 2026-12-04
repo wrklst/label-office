@@ -29,6 +29,8 @@ Self-hosted, open source (MIT), built with Laravel, Inertia and React.
 - [Development](#development)
 - [Support](#support)
 - [Keeping the culture alive](#keeping-the-culture-alive)
+- [Labels using Label Office](#labels-using-label-office)
+- [Buy us a beer](#buy-us-a-beer)
 - [Security](#security)
 - [License](#license)
 
@@ -168,6 +170,11 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   [MixID](https://www.mixid.fm), reads the pages and PDF lists it finds and
   proposes those on radio and mix sites that name artist and track for
   review, with what the page said when it was found. Every search is logged.
+- Unpaid plays: the lists collecting societies publish of plays and works
+  they could not match and did not pay out (IMRO, GVL, Gramex, GEMA, SUISA)
+  are read in full every week. A row that names one of your tracks, by ISRC,
+  by title and performer or by title and composer, is proposed for review with
+  a note on how to claim it.
 - A site register per label says what kind of site a domain is, filled in by
   hand or, if the label turns that on, by its AI service: shops, label
   websites and the like are ignored.
@@ -496,6 +503,24 @@ other industry knowledge.
 
 Our vision is that this open-source tool grows into a far more powerful
 system that really helps independent labels.
+
+## Labels using Label Office
+
+If you run Label Office for your label, please tell us: write to
+[tobias@wrklst.art](mailto:tobias@wrklst.art). We would like to know who works
+with it and what for; it tells us what to build next.
+
+We would also like to list the labels that use it here. Say in your message
+whether we may name yours, and with which link.
+
+- [Never Not Now](https://nevernotnow.net), Berlin
+
+## Buy us a beer
+
+Label Office is free, and it is built beside the work of running a label. If
+it saves you time, buy us a beer: write to
+[tobias@wrklst.art](mailto:tobias@wrklst.art), or hand it over when you are in
+Berlin.
 
 ## Security
 
