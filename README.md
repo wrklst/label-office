@@ -30,7 +30,7 @@ Self-hosted, open source (MIT), built with Laravel, Inertia and React.
 - [Support](#support)
 - [Keeping the culture alive](#keeping-the-culture-alive)
 - [Labels using Label Office](#labels-using-label-office)
-- [Buy us a beer](#buy-us-a-beer)
+- [Buy us a coffee](#buy-us-a-coffee)
 - [Security](#security)
 - [License](#license)
 
@@ -515,10 +515,10 @@ whether we may name yours, and with which link.
 
 - [Never Not Now](https://nevernotnow.net), Berlin
 
-## Buy us a beer
+## Buy us a coffee
 
 Label Office is free, and it is built beside the work of running a label. If
-it saves you time, buy us a beer through
+it saves you time, buy us a coffee through
 [GitHub Sponsors](https://github.com/sponsors/wrklst): a small amount, once or
 every month.
 
