@@ -124,7 +124,7 @@ Once a day, before the automatic research, the findings that still wait are look
 
 Some societies publish lists of radio plays as one large document. The Irish IMRO, for example, publishes the plays it could not match to a work, a PDF of some 2,000 pages with a row per play: title, composer, performer, distribution and station. A browser opens such a file at page one, and the file is replaced with every distribution.
 
-The research therefore reads the whole document when it finds it, keeps the rows for your track with the finding and takes the station from them. Once such a list was found for one track, it is read for every other track at its next research.
+The research therefore reads the whole document when it finds it, keeps the rows for your track with the finding and takes the station from them. Once such a list was found for one track, it is read for every other track at its next research. A row belongs to the longest of your titles it names: the row of "Title - Example Remix" is the remix's, though it names the title and the artist of the original too.
 
 Reading PDF documents needs the program `pdftotext` on the server (package `poppler-utils`); without it they show **Page could not be opened**.
 

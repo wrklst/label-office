@@ -437,12 +437,13 @@ test('a site is not categorised with a kind that does not exist or an address th
 /**
  * A society's list of plays as a PDF: the search finds it, and its text is what pdftotext makes of it.
  */
-function fakePlayList(string $url, array $searchResults): void
+function fakePlayList(string $url, array $searchResults, array $moreRows = []): void
 {
     Http::preventStrayRequests();
     Http::fake([
         RESEARCH_SERP_URL => Http::response(['status_code' => 20000, 'tasks' => [['status_code' => 20000, 'result' => [['items' => $searchResults]]]]]),
-        $url => Http::response('%PDF-1.4 example', 200, ['Content-Type' => 'application/pdf']),
+        // A fresh response for each request: the body of one is read to its end.
+        $url => fn () => Http::response('%PDF-1.4 example', 200, ['Content-Type' => 'application/pdf']),
     ]);
     Process::fake(['*pdftotext*' => Process::result(implode("\n", [
         ' Identifier Title                 Composer                          Performer            Dist Code   Performance Description',
@@ -450,6 +451,7 @@ function fakePlayList(string $url, array $searchResults): void
         '148637586 EXAMPLE TRACK           EXAMPLE ARTIST / EXAMPLE ARTIST   EXAMPLE ARTIST       D25003      RNAG RADIO GENERAL',
         '148637587 OTHER TRACK             EXAMPLE ARTIST / EXAMPLE ARTIST   EXAMPLE ARTIST       D25003      RTE RADIO 1 RADIO GENERAL',
         '135730252 EXAMPLE TRACK           EXAMPLE ARTIST / EXAMPLE ARTIST   EXAMPLE ARTIST       D25002      TODAY FM GENERAL',
+        ...$moreRows,
     ]))]);
 }
 
@@ -484,6 +486,22 @@ test('a list of plays found for one track is read for every other track of the l
             'url' => 'https://imro.ie/uploads/Unmatched-Performances.pdf', 'station' => 'RTÉ Raidió na Gaeltachta', 'verification' => 'confirmed', 'query' => 'The list itself, found for another track',
         ])
         ->and(Airplay::query()->withoutGlobalScope('label')->sole()->only(['station', 'region']))->toBe(['station' => 'RTÉ Raidió na Gaeltachta', 'region' => 'IE']);
+});
+
+test('the row of a remix is the remix\'s, though it names the title and artist of the original too', function () {
+    $label = Label::factory()->create(['airplay_markets' => ['DE']]);
+    $original = researchTrack($label);
+    $remix = researchTrack($label, ['name' => 'Example Track - Other Remix', 'artist_id' => $original->artist_id]);
+    fakePlayList('https://imro.ie/uploads/Unmatched-Performances.pdf', [
+        ['type' => 'organic', 'title' => 'UP Members All - IMRO', 'description' => '148637586 EXAMPLE TRACK. EXAMPLE ARTIST / EXAMPLE ARTIST.', 'url' => 'https://imro.ie/uploads/Unmatched-Performances.pdf', 'domain' => 'imro.ie'],
+    ], ['64918229 EXAMPLE TRACK OTHER REMIX EXAMPLE ARTIST / EXAMPLE ARTIST   EXAMPLE ARTIST       D23003      LYRIC RADIO GENERAL']);
+
+    app(AirplayResearch::class)->research($original);
+    app(AirplayResearch::class)->research($remix);
+    $excerpt = fn (Track $track): ?string => AirplayFinding::query()->withoutGlobalScope('label')->where('track_id', $track->id)->sole()->excerpt;
+
+    expect($excerpt($original))->not->toContain('64918229')
+        ->and($excerpt($remix))->toBe('64918229 EXAMPLE TRACK OTHER REMIX EXAMPLE ARTIST / EXAMPLE ARTIST EXAMPLE ARTIST D23003 LYRIC RADIO GENERAL');
 });
 
 test('a page that arrives in pieces is read to its end', function () {

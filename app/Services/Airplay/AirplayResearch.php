@@ -105,6 +105,7 @@ class AirplayResearch
 
         $artist = $this->artistOf($track);
         $titles = $this->titlesOf($track);
+        $longer = $this->longerTitles($track->label_id, $titles);
         $subject = collect([$artist, $track->name])->filter()->map(fn (string $part): string => "\"{$part}\"")->implode(' ');
         $label = $this->label = Label::query()->findOrFail($track->label_id);
         $this->search->for($label);
@@ -134,10 +135,10 @@ class AirplayResearch
         // A list of plays names many tracks: one that was found for any track of the label is read for this one too.
         $found = $this->knownLists($track->label_id)->sum(fn (AirplayFinding $list): int => (int) $this->store(
             $track->label_id, $track->id, ['title' => $list->title, 'url' => $list->url, 'description' => null, 'domain' => $list->domain],
-            __('The list itself, found for another track'), null, $stations, [$artist, $titles], isList: true,
+            __('The list itself, found for another track'), null, $stations, [$artist, $titles, $longer], isList: true,
         ));
 
-        $found += $this->run($searches, $track->label_id, $track->id, $stations, [$artist, $titles], $progress);
+        $found += $this->run($searches, $track->label_id, $track->id, $stations, [$artist, $titles, $longer], $progress);
 
         // ponytail: researched once any search worked; a country that failed is tried again with the next research.
         $track->forceFill(['researched_at' => now()])->save();
@@ -174,7 +175,7 @@ class AirplayResearch
         $searches = collect($queries)->unique()->values()
             ->map(fn (string $query, int $index): array => ['query' => $query, 'region' => $region, 'depth' => $index === 0 ? self::GENERAL_DEPTH : 10, 'airplay' => $airplay]);
 
-        return $this->run($searches, $airplay->label_id, $airplay->track_id, collect($station === null ? [] : [$station]), [$airplay->artist_name, $titles], $progress);
+        return $this->run($searches, $airplay->label_id, $airplay->track_id, collect($station === null ? [] : [$station]), [$airplay->artist_name, $titles, $this->longerTitles($airplay->label_id, $titles)], $progress);
     }
 
     /**
@@ -182,7 +183,7 @@ class AirplayResearch
      *
      * @param  iterable<int, array{query: string, region: string, depth: int, airplay: Airplay|null}>  $searches
      * @param  Collection<int, string>  $stations  Stations the label already knows.
-     * @param  array{string|null, list<string>}  $names  Artist and title, the title in every spelling; a page has to mention one of them.
+     * @param  array{string|null, list<string>, list<string>}  $names  Artist and title, the title in every spelling; a page has to mention one of them. Then the longer titles of other tracks, see longerTitles().
      * @param  (Closure(int, int, string, string): void)|null  $progress  Told before each search: its number, how many there are, the words and the country.
      *
      * @throws RuntimeException when no search could be run
@@ -317,6 +318,22 @@ class AirplayResearch
     }
 
     /**
+     * The titles of the label's tracks that hold this title and more,
+     * such as its remixes: a row or a line that names one of them is
+     * about that track, though it names this one's title and artist too.
+     *
+     * @param  list<string>  $titles  The title in every spelling.
+     * @return list<string>
+     */
+    private function longerTitles(int $labelId, array $titles): array
+    {
+        $others = Track::query()->withoutGlobalScope('label')->where('label_id', $labelId)->get(['name', 'aliases'])
+            ->flatMap(fn (Track $track): array => [$track->name, ...($track->aliases ?? [])])->all();
+
+        return PageCheck::longer($titles, array_values($others));
+    }
+
+    /**
      * Whether a search result can be a finding, as far as the result
      * itself tells: null when it cannot, otherwise whether it already
      * names artist and title together.
@@ -324,8 +341,9 @@ class AirplayResearch
      * @param  array{title: string, url: string, description: string|null, domain: string|null}  $result
      * @param  string|list<string>  $title  The title, or every spelling of it.
      * @param  bool  $isList  A list of plays is read whatever the result says.
+     * @param  list<string>  $longer  Titles of other tracks that hold this one: where they stand, they are meant.
      */
-    private function namesTrack(array $result, string $domain, ?string $artist, string|array $title, bool $isList = false): ?bool
+    private function namesTrack(array $result, string $domain, ?string $artist, string|array $title, bool $isList = false, array $longer = []): ?bool
     {
         $path = (string) parse_url($result['url'], PHP_URL_PATH);
         $driver = $this->drivers->forDomain($domain);
@@ -334,7 +352,7 @@ class AirplayResearch
             return null;
         }
 
-        $named = PageCheck::names("{$result['title']} {$result['description']} {$domain}", $artist, $title);
+        $named = PageCheck::names("{$result['title']} {$result['description']} {$domain}", $artist, $title, $longer);
 
         // Google also returns pages that only share a word with the title; they say nothing about this track.
         if (! $isList && ! $named['artist'] && ! $named['title']) {
@@ -348,7 +366,7 @@ class AirplayResearch
         // Together in the title or in one piece of the snippet: Google strings unrelated entries of a tracklist together with "…", and a short title is a word in any of them.
         return array_any(
             [$result['title'], ...(preg_split('/\.{3}|…/u', (string) $result['description']) ?: [])],
-            fn (string $piece): bool => ! in_array(false, PageCheck::names($piece, $artist, $title), true),
+            fn (string $piece): bool => ! in_array(false, PageCheck::names($piece, $artist, $title, $longer), true),
         );
     }
 
@@ -361,14 +379,14 @@ class AirplayResearch
      *
      * @param  array{title: string, url: string, description: string|null, domain: string|null}  $result
      * @param  Collection<int, string>  $stations  Stations the label already knows.
-     * @param  array{string|null, list<string>}  $names  Artist and title, the title in every spelling.
+     * @param  array{string|null, list<string>, list<string>}  $names  Artist and title, the title in every spelling, and the longer titles of other tracks.
      * @param  bool  $isList  A list of plays is read whatever the result says.
      */
     private function store(int $labelId, ?int $trackId, array $result, string $query, ?Airplay $airplay, Collection $stations, array $names, bool $isList = false): bool
     {
         $domain = Str::lower((string) ($result['domain'] ?? parse_url($result['url'], PHP_URL_HOST)));
-        [$artist, $title] = $names;
-        $namedInResult = $this->namesTrack($result, $domain, $artist, $title, $isList);
+        [$artist, $title, $longer] = $names;
+        $namedInResult = $this->namesTrack($result, $domain, $artist, $title, $isList, $longer);
         $key = ['label_id' => $labelId, 'track_id' => $trackId, 'url_hash' => sha1($result['url'])];
 
         if ($namedInResult === null || AirplayFinding::query()->withoutGlobalScope('label')->where($key)->exists()) {
@@ -387,7 +405,7 @@ class AirplayResearch
 
         if ($this->pagesChecked < self::MAX_PAGE_CHECKS) {
             $this->pagesChecked++;
-            $page = $this->pages->check($result['url'], $artist, $title);
+            $page = $this->pages->check($result['url'], $artist, $title, $longer);
             // Only lines that name the track say where it was played.
             $described = $driver?->describe((string) $page['page_title'], $page['text'], $page['verification'] === PageCheck::CONFIRMED ? (string) $page['excerpt'] : '') ?? [];
         }

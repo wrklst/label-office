@@ -48,9 +48,10 @@ class PageCheck
      * the page may say something else tomorrow.
      *
      * @param  string|list<string>  $title  The title, or every spelling of it.
+     * @param  list<string>  $longer  Titles of other tracks that hold this one, see longer().
      * @return array{verification: string, page_title: string|null, text: string, excerpt: string|null}
      */
-    public function check(string $url, ?string $artist, string|array $title): array
+    public function check(string $url, ?string $artist, string|array $title, array $longer = []): array
     {
         $document = $this->read($url);
 
@@ -69,7 +70,7 @@ class PageCheck
             $plain = self::plain($line);
             $artistAt ??= self::hasArtist($plain, $artist) ? $index : null;
 
-            if (! self::hasTitle($plain, $title)) {
+            if (! self::hasTitle($plain, $title, $longer)) {
                 continue;
             }
 
@@ -107,13 +108,31 @@ class PageCheck
      * several credited artists one is enough, pages rarely list them all.
      *
      * @param  string|list<string>  $title  The title, or every spelling of it.
+     * @param  list<string>  $longer  Titles of other tracks that hold this one, see longer().
      * @return array{artist: bool, title: bool}
      */
-    public static function names(string $text, ?string $artist, string|array $title): array
+    public static function names(string $text, ?string $artist, string|array $title, array $longer = []): array
     {
         $text = self::plain($text);
 
-        return ['artist' => self::hasArtist($text, $artist), 'title' => self::hasTitle($text, $title)];
+        return ['artist' => self::hasArtist($text, $artist), 'title' => self::hasTitle($text, $title, $longer)];
+    }
+
+    /**
+     * Of the titles of other tracks, those that hold a spelling of this
+     * title and more, "Title - Example Remix" for "Title". Where one of
+     * them stands, the longer title is meant: a list row of the remix
+     * names the original's title and artist too.
+     *
+     * @param  list<string>  $titles  The title in every spelling.
+     * @param  list<string>  $others  The titles of the label's other tracks.
+     * @return list<string>
+     */
+    public static function longer(array $titles, array $others): array
+    {
+        $own = array_map(self::plain(...), $titles);
+
+        return array_values(array_filter($others, fn (string $other): bool => ! in_array(self::plain($other), $own, true) && self::hasTitle(self::plain($other), $titles)));
     }
 
     /**
@@ -142,10 +161,12 @@ class PageCheck
 
     /**
      * @param  string|list<string>  $title
+     * @param  list<string>  $longer  Where one of these stands, the title is part of it.
      */
-    private static function hasTitle(string $plainText, string|array $title): bool
+    private static function hasTitle(string $plainText, string|array $title, array $longer = []): bool
     {
-        return array_any((array) $title, fn (string $spelling): bool => trim($spelling = self::plain($spelling)) !== '' && str_contains($plainText, $spelling));
+        return array_any((array) $title, fn (string $spelling): bool => trim($spelling = self::plain($spelling)) !== '' && str_contains($plainText, $spelling))
+            && ($longer === [] || ! self::hasTitle($plainText, $longer));
     }
 
     /**
