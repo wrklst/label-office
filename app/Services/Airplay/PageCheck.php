@@ -139,11 +139,14 @@ class PageCheck
      * Lower case, without punctuation and between spaces, so that a name
      * is found as whole words. Search results and lists run their entries
      * together ("Example ArtistNext Title"): a capital after a small
-     * letter starts a new word.
+     * letter starts a new word. Not so where $capitalStartsWord is false:
+     * a list written in capitals has "McExample" as "MCEXAMPLE", one word.
      */
-    public static function plain(string $words): string
+    public static function plain(string $words, bool $capitalStartsWord = true): string
     {
-        return ' '.trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', Str::lower((string) preg_replace('/(?<=\p{Ll})(?=\p{Lu})/u', ' ', $words)))).' ';
+        $words = $capitalStartsWord ? (string) preg_replace('/(?<=\p{Ll})(?=\p{Lu})/u', ' ', $words) : $words;
+
+        return ' '.trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', Str::lower($words))).' ';
     }
 
     /**

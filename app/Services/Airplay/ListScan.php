@@ -220,13 +220,13 @@ class ListScan
 
             $artist = ArtistCredits::display($track) ?? ($track->release ? ArtistCredits::display($track->release) : null);
             $spellings = PageCheck::spellings([$track->name, ...($track->aliases ?? [])]);
-            $titles = array_values(array_filter(array_map(PageCheck::plain(...), $spellings), fn (string $title): bool => trim($title) !== ''));
+            $titles = array_values(array_filter(self::bothWays($spellings), fn (string $title): bool => trim($title) !== ''));
 
             $tracks[$track->id] = [
                 'label_id' => $track->label_id,
                 'artist' => $artist,
                 'titles' => $titles,
-                'longer' => array_map(PageCheck::plain(...), PageCheck::longer($spellings, $titlesOfLabel[$track->label_id])),
+                'longer' => self::bothWays(PageCheck::longer($spellings, $titlesOfLabel[$track->label_id])),
                 'performers' => $this->people(PageCheck::artists($artist)),
                 'writers' => $this->people($track->credits['composers'] ?? []),
             ];
@@ -244,6 +244,23 @@ class ListScan
     }
 
     /**
+     * Names as plain words in both ways a list writes one that has a
+     * capital inside a word: "McExample" is "mc example" where the list
+     * keeps its capitals and small letters, and "mcexample" where it is
+     * written in capitals throughout, as most lists of societies are.
+     *
+     * @param  list<string>  $names
+     * @return list<string>
+     */
+    private static function bothWays(array $names): array
+    {
+        return array_values(array_unique([
+            ...array_map(fn (string $name): string => PageCheck::plain($name), $names),
+            ...array_map(fn (string $name): string => PageCheck::plain($name, capitalStartsWord: false), $names),
+        ]));
+    }
+
+    /**
      * Names as plain words, each also with the family name first: a
      * society writes a person "Family, Given" or in two columns.
      *
@@ -256,8 +273,8 @@ class ListScan
     {
         $plain = [];
 
-        foreach ($names as $name) {
-            $given = array_values(array_filter(explode(' ', PageCheck::plain($name)), fn (string $word): bool => $word !== ''));
+        foreach (self::bothWays($names) as $name) {
+            $given = array_values(array_filter(explode(' ', $name), fn (string $word): bool => $word !== ''));
             $family = array_pop($given);
 
             if ($family === null) {
@@ -383,15 +400,26 @@ class ListScan
             $key = ['label_id' => $tracks[$trackId]['label_id'], 'track_id' => $trackId];
             $known = AirplayFinding::query()->withoutGlobalScope('label')->where($key)
                 ->where(fn (Builder $query) => array_map(fn (string $own) => $query->orWhere('domain', $own)->orWhere('domain', 'like', "%.{$own}"), $driver->domains()))
-                ->get(['url_hash', 'excerpt']);
+                ->get(['id', 'url_hash', 'excerpt']);
             $rows = array_filter($rows, fn (string $row): bool => ! $known->contains(fn (AirplayFinding $finding): bool => str_contains((string) $finding->excerpt, $row)));
+            $ofThisList = $known->firstWhere('url_hash', $list->url_hash);
 
-            if ($rows === [] || $known->contains('url_hash', $list->url_hash)
-                || $this->sites->category($labels[$key['label_id']], $domain, $page, $tracks[$trackId]['artist'], ask: false)?->isListed() === false) {
+            if ($rows === [] || ($ofThisList === null
+                && $this->sites->category($labels[$key['label_id']], $domain, $page, $tracks[$trackId]['artist'], ask: false)?->isListed() === false)) {
                 continue;
             }
 
             $excerpt = implode("\n", array_slice($rows, 0, self::MAX_ROWS));
+
+            // A search can turn the list up before it is read here, and keeps a finding of it without having read it:
+            // that finding gets its rows. One that has rows keeps them, whatever the label has made of it since.
+            if ($ofThisList !== null) {
+                if (blank($ofThisList->excerpt)) {
+                    $ofThisList->update(['verification' => PageCheck::CONFIRMED, 'page_title' => $list->title, 'excerpt' => $excerpt]);
+                }
+
+                continue;
+            }
 
             AirplayFinding::query()->withoutGlobalScope('label')->create([
                 ...$key,

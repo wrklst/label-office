@@ -7,6 +7,7 @@ use App\Services\Airplay\ListScan;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use PDOException;
 use Throwable;
 
 /**
@@ -41,8 +42,16 @@ class ReadAirplayList implements ShouldBeUnique, ShouldQueue
         }
     }
 
+    /**
+     * The lists are shown to the admins of every label. What the database
+     * says when it refuses a statement quotes the statement with its
+     * values, the titles and numbers of one label's records among them,
+     * so that is never kept as the reason; it is in the log.
+     */
     public function failed(?Throwable $exception): void
     {
-        AirplayList::query()->whereKey($this->listId)->update(['error' => mb_substr($exception?->getMessage() ?? 'Reading the list stopped unexpectedly.', 0, 500)]);
+        $reason = $exception === null || $exception instanceof PDOException ? 'Reading the list stopped unexpectedly.' : $exception->getMessage();
+
+        AirplayList::query()->whereKey($this->listId)->update(['error' => mb_substr($reason, 0, 500)]);
     }
 }

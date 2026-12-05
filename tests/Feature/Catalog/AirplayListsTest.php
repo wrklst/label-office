@@ -12,6 +12,7 @@ use App\Models\Label;
 use App\Models\Track;
 use App\Models\User;
 use App\Services\Airplay\ListScan;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Console\QueuedCommand;
 use Illuminate\Http\Client\Request;
 use Illuminate\Process\PendingProcess;
@@ -123,6 +124,37 @@ test('a list is read for every track of every label: a row is the finding of the
         ->and(findingOf($coded)->only(['label_id', 'station', 'excerpt']))->toBe(['label_id' => $coded->label_id, 'station' => 'KiKA', 'excerpt' => '7917183 Sound Recordings Somebody Another Spelling DE-ABC-26-00001 29.03.2024 KiKA'])
         ->and($list->refresh()->only(['rows_count', 'error']))->toBe(['rows_count' => 6, 'error' => null])
         ->and($list->read_at)->not->toBeNull();
+});
+
+test('a name with a capital inside a word is found on a list written in capitals, and on one that keeps its small letters', function () {
+    $label = Label::factory()->create();
+    $track = listedTrack($label, ['name' => 'LaExample Song', 'artist_id' => Artist::factory()->create(['label_id' => $label->id, 'name' => 'McExample'])]);
+    $list = AirplayList::factory()->create(['society' => 'GVL', 'title' => 'Unallocated usages sound recordings 2024', 'url' => 'https://gvl.de/sites/default/files/GVL_Unallocated_Usages_2024_SR.pdf']);
+    fakeListPdf($list->url, [
+        '     7917180 Sound Recordings   MCEXAMPLE         LAEXAMPLE SONG                                26.03.2024 hr-fernsehen',
+        '     7917181 Sound Recordings   McExample         LaExample Song                                27.03.2024 hr4',
+    ]);
+
+    app(ListScan::class)->read($list);
+
+    expect(findingOf($track)->excerpt)->toBe("7917180 Sound Recordings MCEXAMPLE LAEXAMPLE SONG 26.03.2024 hr-fernsehen\n7917181 Sound Recordings McExample LaExample Song 27.03.2024 hr4");
+});
+
+test('a finding a search made of the list without reading it gets its rows, and one that has rows keeps them', function () {
+    $label = Label::factory()->create();
+    $track = listedTrack($label);
+    $list = AirplayList::factory()->create(['society' => 'GVL', 'title' => 'Unallocated usages sound recordings 2024', 'url' => 'https://gvl.de/sites/default/files/GVL_Unallocated_Usages_2024_SR.pdf']);
+    $found = AirplayFinding::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'url' => $list->url, 'url_hash' => $list->url_hash, 'domain' => 'gvl.de', 'verification' => null, 'excerpt' => null]);
+    fakeListPdf($list->url, ['     7917180 Sound Recordings   EXAMPLE ARTIST         EXAMPLE TRACK                                26.03.2024 hr-fernsehen']);
+
+    expect(app(ListScan::class)->read($list))->toBe(0)
+        ->and($found->refresh()->only(['verification', 'excerpt']))->toBe(['verification' => 'confirmed', 'excerpt' => '7917180 Sound Recordings EXAMPLE ARTIST EXAMPLE TRACK 26.03.2024 hr-fernsehen']);
+
+    fakeListPdf($list->url, ['     7917999 Sound Recordings   EXAMPLE ARTIST         EXAMPLE TRACK                                27.03.2024 hr4']);
+    app(ListScan::class)->read($list);
+
+    expect($found->refresh()->excerpt)->toBe('7917180 Sound Recordings EXAMPLE ARTIST EXAMPLE TRACK 26.03.2024 hr-fernsehen')
+        ->and(AirplayFinding::query()->withoutGlobalScope('label')->count())->toBe(1);
 });
 
 test('a row with the ISRC of one recording is not the finding of another track of the label with the same title, and tracks that share an ISRC are one recording', function () {
@@ -255,6 +287,14 @@ test('a list that cannot be read says why, and keeps what it gave before', funct
     }, 'The PDF could not be turned into text.'],
     'the address is not one of a society' => ['https://files.example.com/Unmatched-Performances.pdf', fn (string $url) => Http::fake(), 'The list is not at a public address of a society the research knows.'],
 ]);
+
+test('a reading the database stopped does not show the statement with the records of a label to the admins of every label', function () {
+    $list = AirplayList::factory()->create();
+
+    (new ReadAirplayList($list->id))->failed(new QueryException('mysql', 'insert into `airplay_findings` (`label_id`, `title`) values (?, ?)', [7, 'Unreleased Track'], new PDOException('Duplicate entry')));
+
+    expect($list->refresh()->error)->toBe('Reading the list stopped unexpectedly.');
+});
 
 test('an admin of a label starts the reading of the lists from the airplay page, a payee and a guest do not', function () {
     Queue::fake();
