@@ -633,9 +633,13 @@ class Agreement extends Model
 
         abort_unless(Storage::disk($disk)->exists($path), 404);
 
-        // Shown in the page it is only ever a PDF or a picture, and is told to be nothing else.
-        return $inline
-            ? Storage::disk($disk)->response($path, (string) $this->signed_copy_name, ['X-Content-Type-Options' => 'nosniff'])
+        // Shown in the page it is only ever a PDF or a picture, and is told to be nothing else: the type is the
+        // one its ending stands for, not what the storage says of the file, since a bucket takes a file for
+        // whatever its name ends in. A copy under any other ending is a download.
+        $type = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png'][strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? null;
+
+        return $inline && $type !== null
+            ? Storage::disk($disk)->response($path, (string) $this->signed_copy_name, ['Content-Type' => $type, 'X-Content-Type-Options' => 'nosniff'])
             : Storage::disk($disk)->download($path, (string) $this->signed_copy_name);
     }
 

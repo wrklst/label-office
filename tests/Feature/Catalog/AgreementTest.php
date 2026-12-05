@@ -579,6 +579,21 @@ test('a filed copy is matched to what exists or to a payee and a contract made o
         ->and($newContract->splits()->count())->toBe(0);
 });
 
+test('a signed copy under a name that is no PDF or picture is refused, and one kept under such a name is only ever a download', function () {
+    ['signatory' => $admin, 'agreement' => $agreement] = agreementBetweenLabelAndPayee();
+    $agreement->send();
+    signAgreement($agreement, $admin, 'label');
+
+    // A PDF by its content, under a name a bucket would serve as a web page.
+    $this->actingAs($admin)->post(route('agreements.signed-copy.store', $agreement->id), ['file' => UploadedFile::fake()->create('scan.shtml', 100, 'application/pdf'), 'confirmed' => '1'])
+        ->assertSessionHasErrors('file');
+
+    Storage::disk('local')->put('agreements/example/copy.shtml', '%PDF-1.4 <script></script>');
+    $agreement->forceFill(['signed_copy_path' => 'local:agreements/example/copy.shtml', 'signed_copy_name' => 'copy.shtml'])->save();
+
+    $this->actingAs($admin)->get(route('agreements.signed-copy', [$agreement->id, 'inline' => 1]))->assertOk()->assertDownload('copy.shtml');
+});
+
 test('a copy signed elsewhere closes an agreement that is out for signature', function () {
     ['signatory' => $admin, 'payeeUser' => $payeeUser, 'agreement' => $agreement] = agreementBetweenLabelAndPayee();
     $copy = fn () => UploadedFile::fake()->create('scan.pdf', 100, 'application/pdf');

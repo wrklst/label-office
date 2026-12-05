@@ -215,6 +215,29 @@ test('a file of another artist is not found as a picture, and a file that is no 
     expect($this->artist->refresh()->image_path)->toBeNull();
 });
 
+test('a picture taken from a file as it is gets the ending of its type, never that of its name, and cannot act as a page', function () {
+    // The start of a PNG and then markup: it reads as a PNG and cannot be reduced, under a name a bucket would serve as a web page.
+    $header = 'IHDR'.pack('NNCCCCC', 64, 64, 8, 2, 0, 0, 0);
+    $contents = "\x89PNG\r\n\x1a\n".pack('N', 13).$header.pack('N', crc32($header))."<script>document.title = 'not a picture'</script>";
+
+    // A real file, so its type is read off its content as for an upload from a browser; a faked one reports the type of its name.
+    file_put_contents($temporary = (string) tempnam(sys_get_temp_dir(), 'png'), $contents);
+
+    $this->post(route('artist-files.store', $this->artist), ['file' => new UploadedFile($temporary, 'press.shtml', test: true)])
+        ->assertSessionHasNoErrors();
+    $file = ArtistFile::query()->sole();
+
+    $this->post(route('artists.image.store', $this->artist), ['artist_file' => $file->id])->assertRedirect();
+
+    [, $path] = explode(':', (string) $this->artist->refresh()->image_path, 2);
+
+    expect($file->mime_type)->toBe('image/png')
+        ->and($file->path)->toEndWith('.shtml')
+        ->and($path)->toEndWith('.png');
+
+    $this->get(route('artists.image.show', $this->artist))->assertOk()->assertHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+});
+
 function storedCover(Release $release, array $attributes = []): ReleaseFile
 {
     $cover = ReleaseFile::factory()->create(['label_id' => $release->label_id, 'release_id' => $release->id, 'kind' => 'cover', 'original_name' => 'cover.png', 'mime_type' => 'image/png', 'path' => "releases/example/{$release->id}.png", ...$attributes]);

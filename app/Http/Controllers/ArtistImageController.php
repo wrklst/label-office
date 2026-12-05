@@ -32,8 +32,16 @@ class ArtistImageController extends Controller
         return self::stored($artist) === null ? null : route('artists.image.show', ['artist' => $artist->id, 'v' => substr(md5((string) $artist->image_path), 0, 8)]);
     }
 
-    /** The types a stored file is taken in as it is: those of an upload. No SVG: it can carry scripts. */
-    private const array TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+    /**
+     * The types a stored file is taken in as it is: those of an upload,
+     * each with the ending its copy gets. No SVG: it can carry scripts.
+     * The ending is never that of the file's name: a bucket serves a file
+     * as what its ending says, and a name is whatever its uploader typed.
+     */
+    private const array TYPES = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'];
+
+    /** Sent with a picture, so that one opened by its address can never act as a page. */
+    public const string NOT_A_PAGE = "default-src 'none'; sandbox";
 
     /**
      * Store an uploaded picture and remove the one it replaces. Answers
@@ -86,7 +94,7 @@ class ArtistImageController extends Controller
 
         abort_unless(Storage::disk($disk)->exists($path), 404);
 
-        return Storage::disk($disk)->response($path, null, ['Cache-Control' => 'private, max-age=31536000, immutable', 'X-Content-Type-Options' => 'nosniff']);
+        return Storage::disk($disk)->response($path, null, ['Cache-Control' => 'private, max-age=31536000, immutable', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => self::NOT_A_PAGE]);
     }
 
     public function destroy(Artist $artist): Response
@@ -145,7 +153,7 @@ class ArtistImageController extends Controller
             $reduced = null;
         }
 
-        if ($reduced === null && ! in_array($file->mime_type, self::TYPES, true)) {
+        if ($reduced === null && ! isset(self::TYPES[(string) $file->mime_type])) {
             throw ValidationException::withMessages([$field => __('This file cannot be used as a picture. Choose a PNG, JPEG or WebP image.')]);
         }
 
@@ -158,7 +166,7 @@ class ArtistImageController extends Controller
         }
 
         $disk = WorkingCopy::disk();
-        $path = "artists/{$artist->label_id}/".Str::uuid().'.'.($reduced === null ? pathinfo($file->path, PATHINFO_EXTENSION) : 'jpg');
+        $path = "artists/{$artist->label_id}/".Str::uuid().'.'.($reduced === null ? self::TYPES[(string) $file->mime_type] : 'jpg');
         Storage::disk($disk)->writeStream($path, $source);
 
         $this->forget($artist);

@@ -266,7 +266,7 @@ class AgreementController extends Controller
      */
     private function signedCopyFrom(Request $request, int $labelId): IncomingFile
     {
-        $request->validate(['file' => ['nullable', 'required_without:upload', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:20480'], ...IncomingFile::RULES]);
+        $request->validate(['file' => ['nullable', 'required_without:upload', 'file', 'mimes:pdf,jpg,jpeg,png', 'extensions:pdf,jpg,jpeg,png', 'max:20480'], ...IncomingFile::RULES]);
 
         return IncomingFile::from($request, $labelId, 20480, ['application/pdf', 'image/jpeg', 'image/png'], ['pdf', 'jpg', 'jpeg', 'png'], ['type' => __('A signed copy is a PDF, JPEG or PNG.')]);
     }

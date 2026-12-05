@@ -142,7 +142,7 @@ class WebsiteController extends Controller
 
         abort_unless(Storage::disk($disk)->exists($path), 404);
 
-        return Storage::disk($disk)->response($path, null, self::imageHeaders(null));
+        return Storage::disk($disk)->response($path, null, [...self::imageHeaders(null), 'Content-Security-Policy' => ArtistImageController::NOT_A_PAGE]);
     }
 
     /**
