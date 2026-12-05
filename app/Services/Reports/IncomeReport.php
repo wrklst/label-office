@@ -34,12 +34,12 @@ use Illuminate\Support\Facades\DB;
  *
  * @phpstan-type Figures array{
  *     income: float, expense: float, net: float, transactions: int, streams: float, stream_total: float, downloads: float, download_total: float, plays: int|null,
- *     payee_share: float|null, label_result: float|null,
+ *     payee_share: float|null, still_owed: float|null, label_result: float|null,
  * }
  * @phpstan-type Row array{
  *     id: int|string|null, label: string, hint: string|null, plays: float|null, streams: float, stream_total: float,
  *     downloads: float, download_total: float, other_total: float, income: float, expense: float, net: float,
- *     payee_share: float|null, label_result: float|null,
+ *     payee_share: float|null, still_owed: float|null, label_result: float|null,
  * }
  */
 class IncomeReport
@@ -233,12 +233,12 @@ class IncomeReport
      *
      * @param  Builder<Transaction>  $transactions
      * @param  Builder<PlayCount>|null  $plays
-     * @param  list<Share>|null  $shares  What the payees get of the selection (ProfitabilityReport::shares()); without it the figures say nothing of shares.
+     * @param  list<Share>|null  $shares  What the payees get of the selection and what of it is still owed (ProfitabilityReport::shares()); without it the figures say nothing of shares.
      * @return Figures
      */
     public static function figures(Builder $transactions, ?Builder $plays = null, ?array $shares = null): array
     {
-        $figures = ['income' => 0.0, 'expense' => 0.0, 'net' => 0.0, 'transactions' => 0, 'streams' => 0.0, 'stream_total' => 0.0, 'downloads' => 0.0, 'download_total' => 0.0, 'plays' => null, 'payee_share' => null, 'label_result' => null];
+        $figures = ['income' => 0.0, 'expense' => 0.0, 'net' => 0.0, 'transactions' => 0, 'streams' => 0.0, 'stream_total' => 0.0, 'downloads' => 0.0, 'download_total' => 0.0, 'plays' => null, 'payee_share' => null, 'still_owed' => null, 'label_result' => null];
 
         foreach ($transactions->clone()->toBase()->selectRaw('type, format, SUM(converted_total) as total, SUM(quantity) as units, COUNT(*) as entries')->groupBy('type', 'format')->get() as $row) {
             $figures['transactions'] += (int) $row->entries;
@@ -264,6 +264,7 @@ class IncomeReport
 
         if ($shares !== null) {
             $figures['payee_share'] = self::sum(0.0, array_sum(array_map(fn (array $share): float => (float) $share['payee_share'], $shares)));
+            $figures['still_owed'] = self::sum(0.0, array_sum(array_map(fn (array $share): float => (float) $share['still_owed'], $shares)));
             $figures['label_result'] = self::sum($figures['net'], -$figures['payee_share']);
         }
 
@@ -325,7 +326,7 @@ class IncomeReport
         $blank = [
             'label' => '', 'hint' => null, 'plays' => $plays === null ? null : 0.0, 'streams' => 0.0, 'stream_total' => 0.0,
             'downloads' => 0.0, 'download_total' => 0.0, 'other_total' => 0.0, 'income' => 0.0, 'expense' => 0.0, 'net' => 0.0,
-            'payee_share' => $shares === null ? null : 0.0, 'label_result' => null,
+            'payee_share' => $shares === null ? null : 0.0, 'still_owed' => $shares === null ? null : 0.0, 'label_result' => null,
         ];
 
         foreach ($booked as $line) {
@@ -393,6 +394,7 @@ class IncomeReport
                 $at = (string) $key;
                 $rows[$at] ??= ['id' => $key, ...$blank];
                 $rows[$at]['payee_share'] = self::sum((float) $rows[$at]['payee_share'], (float) $share['payee_share']);
+                $rows[$at]['still_owed'] = self::sum((float) $rows[$at]['still_owed'], (float) $share['still_owed']);
             }
         }
 

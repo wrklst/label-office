@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\Contract;
+use App\Models\ContractSplit;
 use App\Models\Label;
+use App\Models\Payee;
 use App\Models\PlayCount;
 use App\Models\Release;
 use App\Models\Track;
@@ -75,9 +78,10 @@ test('the report holds the plays the platforms counted against the income, and a
         ->assertNoJavaScriptErrors();
 });
 
-test('the columns switched off stay off after a reload, and the PDF and the CSV are asked for those shown', function () {
+test('the columns switched off are remembered with the account, and the PDF and the CSV are asked for those shown', function () {
     ['label' => $label] = streamedLabel();
-    $this->actingAs(labelAdmin($label));
+    $admin = labelAdmin($label);
+    $this->actingAs($admin);
 
     visit('/reports')
         ->assertSee('Payee share')
@@ -87,12 +91,41 @@ test('the columns switched off stay off after a reload, and the PDF and the CSV 
         ->assertDontSee('Payee share')
         ->assertAttributeContains('a:has-text("CSV")', 'href', 'columns=streams%2Cother%2Ccosts')
         ->assertAttributeContains('a:has-text("PDF")', 'href', 'columns=streams%2Cother%2Ccosts')
-        ->refresh()
+        // This waits until the choice has reached the server.
+        ->assertNoJavaScriptErrors();
+
+    expect($admin->refresh()->hidden_report_columns)->toBe(['downloads', 'shares']);
+
+    // Another browser of the same person: nothing of the choice is kept in this one.
+    visit('/reports')
         ->assertSee('The catalogue')
         ->assertDontSee('Payee share')
         ->assertAttribute('[aria-label="Columns shown"] button:has-text("Shares")', 'aria-pressed', 'false')
         ->assertAttribute('[aria-label="Columns shown"] button:has-text("Streams")', 'aria-pressed', 'true')
         ->assertAttributeContains('a:has-text("PDF")', 'href', 'columns=streams%2Cother%2Ccosts')
+        ->assertNoJavaScriptErrors();
+});
+
+test('what the payees get comes in after the page, and again for what the report is narrowed to', function () {
+    ['label' => $label, 'release' => $release, 'track' => $track] = streamedLabel();
+    $contract = Contract::factory()->create(['label_id' => $label->id]);
+    $payee = Payee::factory()->create(['label_id' => $label->id]);
+    ContractSplit::factory()->create(['contract_id' => $contract->id, 'payee_id' => $payee->id, 'split_amount' => '0.25']);
+    $track->update(['contract_id' => $contract->id]);
+    // Of the 18 the payee earned, 6 were advanced.
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '-6', 'timestamp' => '2026-01-10', 'paid_timestamp' => '2026-01-10']);
+    $this->actingAs(labelAdmin($label));
+
+    visit('/reports')
+        ->waitForText('of that still owed')
+        ->assertSeeIn('[data-shares]', '€18.00')
+        ->assertSeeIn('[data-shares]', '€12.00')
+        ->assertSeeIn('[data-shares]', '€54.00')
+        ->assertSeeIn("[data-catalogue=\"release\"] [data-row=\"{$release->id}\"]", '€12.00')
+        // Spotify paid 18 of the 72: a quarter of the share, and of what is still owed.
+        ->click('[data-platform="spotify"] button')
+        ->waitForText('€4.50 of it')
+        ->assertSeeIn('[data-shares]', '€3.00')
         ->assertNoJavaScriptErrors();
 });
 

@@ -49,16 +49,16 @@ Play counts are plays of a track on a platform on a day. They say nothing by cou
 
 ### The main figures
 
-| Tile                         | Shows                                                                                                                                                      |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Income**                   | What came in, and from how many transactions. Transfers are no income.                                                                                     |
-| **Expenses**                 | What was booked as an expense on the selection.                                                                                                            |
-| **Net**                      | Income plus expenses. Under it what of it the payees get and what the label keeps; see [What the label keeps](#what-the-label-keeps).                      |
-| **Downloads**                | Downloads sold, what they brought in and what one brought in.                                                                                              |
-| **Streams on statements**    | The streams the statements paid for, and what they brought in.                                                                                             |
-| **Per stream**               | Income from streams divided by the streams on statements.                                                                                                  |
-| **Counted by the platforms** | Plays from the platforms' own figures, and how many of them are on statements for the same months. Only once play counts were imported.                    |
-| **Not on statements yet**    | An estimate of what is still to come: the plays counted after a platform's last statement, at what a counted play of that platform paid so far. See below. |
+| Tile                         | Shows                                                                                                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Income**                   | What came in, and from how many transactions. Transfers are no income.                                                                                                    |
+| **Expenses**                 | What was booked as an expense on the selection.                                                                                                                           |
+| **Net**                      | Income plus expenses. Under it what of it the payees get, what of that is still owed to them and what the label keeps; see [What the label keeps](#what-the-label-keeps). |
+| **Downloads**                | Downloads sold, what they brought in and what one brought in.                                                                                                             |
+| **Streams on statements**    | The streams the statements paid for, and what they brought in.                                                                                                            |
+| **Per stream**               | Income from streams divided by the streams on statements.                                                                                                                 |
+| **Counted by the platforms** | Plays from the platforms' own figures, and how many of them are on statements for the same months. Only once play counts were imported.                                   |
+| **Not on statements yet**    | An estimate of what is still to come: the plays counted after a platform's last statement, at what a counted play of that platform paid so far. See below.                |
 
 ### What a counted play paid
 
@@ -80,19 +80,20 @@ Spotify counted 6,600 plays of "Example Track" from January to March, and the st
 
 The table **The catalogue** lists the selection by **Releases**, **Tracks**, **Artists**, **Months** or **Years**, with what was counted, paid and spent side by side:
 
-| Column                | Meaning                                                                                   |
-| --------------------- | ----------------------------------------------------------------------------------------- |
-| **Counted**           | Plays from the platforms' own figures. Only once they counted something in the selection. |
-| **Streams**           | Streams the statements paid for; under the number what they brought in.                   |
-| **Per stream**        | Income from streams divided by streams.                                                   |
-| **Downloads**         | Downloads sold; under the number what they brought in.                                    |
-| **Other income**      | Everything that is neither a stream nor a download: videos, records, rights.              |
-| **Income**            | All of it.                                                                                |
-| **Expenses**, **Net** | What was booked as an expense on the row, and what is left.                               |
-| **Payee share**       | What the payees get of the row under the contracts that apply.                            |
-| **Label keeps**       | Net less the payee share.                                                                 |
+| Column                | Meaning                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Counted**           | Plays from the platforms' own figures. Only once they counted something in the selection.                                                    |
+| **Streams**           | Streams the statements paid for; under the number what they brought in.                                                                      |
+| **Per stream**        | Income from streams divided by streams.                                                                                                      |
+| **Downloads**         | Downloads sold; under the number what they brought in.                                                                                       |
+| **Other**             | Other income: everything that is neither a stream nor a download, such as videos, records and rights.                                        |
+| **Income**            | All of it.                                                                                                                                   |
+| **Expenses**, **Net** | What was booked as an expense on the row, and what is left.                                                                                  |
+| **Payee share**       | What the payees get of the row under the contracts that apply.                                                                               |
+| **Still owed**        | What of the payee share has not been paid: advances, expenses and payouts are set against it. See [What is still owed](#what-is-still-owed). |
+| **Label keeps**       | Net less the payee share.                                                                                                                    |
 
-**Columns** switches the groups **Streams**, **Downloads**, **Other income**, **Costs** and **Shares** off and on. The choice is remembered in this browser, on every page with a report, and the PDF and the CSV hold the columns the page shows. Click a heading to sort. The last row, **Whole selection**, is the selection itself and not the sum of the rows, because rows can overlap:
+**Columns** switches the groups **Streams**, **Downloads**, **Other income**, **Costs** and **Shares** off and on. The choice is remembered with your account, so it holds on every page with a report and on every device you sign in on, and the PDF and the CSV hold the columns the page shows. Click a heading to sort. The last row, **Whole selection**, is the selection itself and not the sum of the rows, because rows can overlap:
 
 - Listed by artist, music with several artists counts for each of them.
 - Listed by release, the plays of a track on several releases count for each of them; a count knows the track, not the release it was played on.
@@ -101,19 +102,45 @@ What has no release, no track or no artist is one row of its own: **No release**
 
 ### What the label keeps
 
-**Payee share** and **Label keeps** put the money beside the plays: of what a release, a track or a month brought in, how much goes to the payees and how much stays.
+**Payee share**, **Still owed** and **Label keeps** put the money beside the plays: of what a release, a track or a month brought in, how much goes to the payees, how much of that they have not had yet, and how much stays. They take a moment longer than the rest of the page: the report is shown at once, with grey bars in their place until they are worked out.
 
 - **Payee share** is worked out as in the [profitability report](33-profitability-and-label-costs.md): each line is split under the contract that applies to it, with territory splits by country and a sale of a whole release divided among its tracks.
 - A recoupable expense lowers the payee share by the payees' part of it. An expense the label bears alone lowers only what the label keeps.
 - **Label keeps** is the net less the payee share. For the whole label and the same dates it is the **Label result** of the profitability report.
 - What is under no contract has no payee share: the label keeps all of it.
-- Advances are not set against it. What a payee is owed after advances and earlier payouts is on their statement; see [Periods, statements and payouts](32-periods-statements-and-payouts.md).
+- Advances and payouts change neither: they are money a payee has had already. They are set against the share under **Still owed**.
 
 The share is that of the selection: narrowed to a platform or a country, it is the payees' part of the income from there.
 
 #### Example
 
 "Example Track" is under a contract that gives Example Payee 50%. It brought in €100.00 in January. In February a recoupable expense of €20.00 and a fee of €8.00 the label bears alone were booked on its release. The release reads **Net** €72.00, **Payee share** €40.00 and **Label keeps** €32.00; the month of February reads **Net** −€28.00, **Payee share** −€10.00 and **Label keeps** −€18.00.
+
+### What is still owed
+
+**Still owed** is the part of the **Payee share** that has not reached the payees. A release or a month has no balance of its own: what a payee earns goes onto their ledger, and advances and payouts are taken from the ledger as a whole. So the report works out, ledger by ledger, which earnings are covered:
+
+- Set against a ledger's earnings are the advances and other transfers given to the payee, the payee's part of recoupable expenses, and the payouts.
+- They cover the earliest earnings first, by the month the money was paid to the label. What was earned since is still owed.
+- A ledger that is **unrecouped**, with more given than earned, is owed nothing, and takes nothing from what another ledger or another payee is owed.
+- It is what is owed today, whatever dates the report is on: the report for last year says what of last year's share is unpaid now.
+
+For the whole label over all time, **Still owed** is the **Still to pay** of the latest period plus what the payees earned since it ended, as far as that does not go towards an unrecouped ledger; see [Periods, statements and payouts](32-periods-statements-and-payouts.md). Narrowed to a platform or a country, it is what is owed of the income from there.
+
+Two things it cannot show. Within the month a payout reaches into, every line counts as paid at the same rate, whatever its day. And what a payee is owed beyond their earnings, such as an opening balance entered as a positive transfer, belongs to no release and is on their statement only.
+
+#### Example
+
+Example Payee gets 50% of "Example Track". The statements paid the label €100.00 in February and €60.00 in March: a share of €50.00 and of €30.00. In March the label gave Example Payee an advance of €30.00 and booked a recoupable expense of €20.00, and in April it paid out €25.00.
+
+| Set against the earnings        | Amount |
+| ------------------------------- | ------ |
+| Advance                         | €30.00 |
+| The payee's half of the expense | €10.00 |
+| Payout                          | €25.00 |
+| Together                        | €65.00 |
+
+The €65.00 cover February's €50.00 and €15.00 of March's €30.00. Listed by month paid, **Still owed** reads €0.00 for February and €15.00 for March; the release and the track read €15.00, which is the **Still to pay** of the period.
 
 ### Drilling in
 

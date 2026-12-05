@@ -46,14 +46,14 @@ function reportedLabel(): array
     return compact('label', 'artist', 'release', 'track', 'other');
 }
 
-test('the report, its PDF and its CSV send a guest to sign in and a payee to their own pages', function (string $route) {
+test('the report, its shares, its PDF and its CSV send a guest to sign in and a payee to their own pages', function (string $route) {
     $label = Label::factory()->create();
     $payee = User::factory()->create(['current_label_id' => $label->id]);
     $label->users()->attach($payee, ['role' => LabelRole::Payee->value, 'payee_id' => Payee::factory()->create(['label_id' => $label->id])->id]);
 
     $this->get(route($route))->assertRedirect(route('login'));
     $this->actingAs($payee)->get(route($route))->assertRedirect(route('portal.index'));
-})->with(['reports.index', 'reports.pdf', 'reports.csv']);
+})->with(['reports.index', 'reports.shares', 'reports.pdf', 'reports.csv']);
 
 test('the report covers the whole label, listed by release, until it is narrowed', function () {
     ['label' => $label, 'release' => $release] = reportedLabel();
@@ -160,12 +160,41 @@ test('the printed report says what it covers and holds only the selection', func
         ->not->toContain('Sample Release');
 });
 
-test('the report says what the payees get of the selection and what the label keeps', function () {
-    ['admin' => $admin, 'release' => $release] = royaltyScenario();
+test('the page is shown without the shares, which it asks for apart: what the payees get, what is still owed and what the label keeps', function () {
+    ['label' => $label, 'admin' => $admin, 'payee' => $payee, 'release' => $release, 'track' => $track] = royaltyScenario();
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '-20']);
 
     $this->actingAs($admin)->get(route('reports.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('figures.net', 100)->where('figures.payee_share', 50)->where('figures.label_result', 50)
-        ->where('rows.0.id', $release->id)->where('rows.0.payee_share', 50)->where('rows.0.label_result', 50));
+        ->where('figures.net', 100)->where('figures.payee_share', null)->where('figures.still_owed', null)->where('figures.label_result', null)
+        ->where('rows.0.id', $release->id)->where('rows.0.payee_share', null)->where('rows.0.label_result', null));
+
+    $shared = ['payee_share' => 50.0, 'still_owed' => 30.0, 'label_result' => 50.0];
+
+    $this->getJson(route('reports.shares'))->assertOk()->assertExactJson(['figures' => $shared, 'rows' => [['id' => $release->id, ...$shared]]]);
+    // The rows are those of the report asked for the same way.
+    $this->getJson(route('reports.shares', ['release' => $release->id]))->assertExactJson(['figures' => $shared, 'rows' => [['id' => $track->id, ...$shared]]]);
+    $this->getJson(route('reports.shares', ['by' => 'month', 'from' => '2026-02-01']))
+        ->assertExactJson(['figures' => ['payee_share' => 0.0, 'still_owed' => 0.0, 'label_result' => 0.0], 'rows' => []]);
+});
+
+test('the groups of columns a person switched off are remembered with their account', function () {
+    $label = Label::factory()->create();
+    $admin = labelAdmin($label);
+    $other = labelAdmin($label);
+
+    $this->put(route('reports.columns'), ['hidden' => ['shares']])->assertRedirect(route('login'));
+    $this->actingAs($admin)->putJson(route('reports.columns'), ['hidden' => ['shares', 'downloads', 'shares']])->assertOk()->assertExactJson(['hidden' => ['shares', 'downloads']]);
+
+    expect($admin->refresh()->hidden_report_columns)->toBe(['shares', 'downloads'])
+        ->and($other->refresh()->hidden_report_columns)->toBeNull();
+
+    $this->get(route('reports.index'))->assertInertia(fn (Assert $page) => $page->where('auth.user.hidden_report_columns', ['shares', 'downloads']));
+    // A group there is none of is refused, and so is saying nothing.
+    $this->putJson(route('reports.columns'), ['hidden' => ['passwords']])->assertJsonValidationErrors('hidden.0');
+    $this->putJson(route('reports.columns'))->assertJsonValidationErrors('hidden');
+    $this->putJson(route('reports.columns'), ['hidden' => []])->assertOk();
+
+    expect($admin->refresh()->hidden_report_columns)->toBe([]);
 });
 
 test('the report downloads as a CSV with every row, the selection as a whole and the columns asked for', function () {
@@ -179,12 +208,12 @@ test('the report downloads as a CSV with every row, the selection as a whole and
         ->assertHeader('Content-Disposition', 'attachment; filename=label-report-example-records.csv');
 
     expect($response->streamedContent())->toBe(<<<'CSV'
-        Release,Artist,"Streams on statements","Income from streams","Per stream",Downloads,"Income from downloads","Other income",Income,Expenses,Net,"Payee share","Label keeps"
-        "'=Example Release","Example Artist",250,100,0.4,0,0,0,100,0,100,50,50
-        "Whole selection",,250,100,0.4,0,0,0,100,0,100,50,50
+        Release,Artist,"Streams on statements","Income from streams","Per stream",Downloads,"Income from downloads","Other income",Income,Expenses,Net,"Payee share","Still owed","Label keeps"
+        "'=Example Release","Example Artist",250,100,0.4,0,0,0,100,0,100,50,50,50
+        "Whole selection",,250,100,0.4,0,0,0,100,0,100,50,50,50
 
         CSV)
-        ->and($this->get(route('reports.csv', ['columns' => 'costs,shares']))->streamedContent())->toStartWith("Release,Artist,Income,Expenses,Net,\"Payee share\",\"Label keeps\"\n")
+        ->and($this->get(route('reports.csv', ['columns' => 'costs,shares']))->streamedContent())->toStartWith("Release,Artist,Income,Expenses,Net,\"Payee share\",\"Still owed\",\"Label keeps\"\n")
         // What the page shows with every group switched off, and a grouping that has no artist.
         ->and($this->get(route('reports.csv', ['columns' => 'none', 'by' => 'month', 'release' => $release->id]))->assertHeader('Content-Disposition', 'attachment; filename=release-report-example-release.csv')->streamedContent())
         ->toBe("Month,Income\n2026-01,100\n\"Whole selection\",100\n");
@@ -198,10 +227,10 @@ test('the printed report holds the columns asked for, and what the payees get on
 
     $catalogue = fn (array $with): string => Str::between($printed($with), '<table class="fixed catalogue">', '</table>');
 
-    expect($catalogue([]))->toContain('Per stream')->toContain('Downloads')->toContain('Other income')->toContain('Expenses')->toContain('Payee share')->toContain('Label keeps')
+    expect($catalogue([]))->toContain('Per stream')->toContain('Downloads')->toContain('Other income')->toContain('Expenses')->toContain('Payee share')->toContain('Still owed')->toContain('Label keeps')
         ->and($catalogue(['columns' => ['costs']]))->toContain('Income')->toContain('Expenses')->not->toContain('Per stream')->not->toContain('Downloads')->not->toContain('Other income')
         // Without the shares nothing of the report says what the payees get.
-        ->and($printed(['columns' => ['costs']]))->not->toContain('Payee share')->not->toContain('Label keeps')
+        ->and($printed(['columns' => ['costs']]))->not->toContain('Payee share')->not->toContain('Still owed')->not->toContain('Label keeps')
         ->and($this->actingAs($admin)->get(route('reports.pdf', ['columns' => 'none']))->assertOk()->getContent())->toStartWith('%PDF-');
 });
 

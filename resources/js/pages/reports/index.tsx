@@ -8,6 +8,8 @@ import {
     Segments,
     columnsQuery,
     useReportColumns,
+    useShares,
+    withShares,
 } from '@/components/income-report';
 import type {
     CatalogueRow,
@@ -93,6 +95,9 @@ export default function Reports({
     // The columns shown are remembered, and the PDF and the CSV hold the same.
     const [columns, setColumns] = useReportColumns();
     const exported = { ...set(filters), ...columnsQuery(columns) };
+    // What the payees get comes after the page: the figures and the rows are shown without it first.
+    const shares = useShares(set(filters));
+    const shared = withShares(figures, rows, shares);
     const subject =
         [
             chosen.track?.name,
@@ -264,7 +269,11 @@ export default function Reports({
                 )}
             </FilterBar>
 
-            <KeyFigures figures={figures} report={report} />
+            <KeyFigures
+                figures={shared.figures}
+                report={report}
+                sharesPending={shares === undefined}
+            />
 
             <IncomeReport
                 report={report}
@@ -276,8 +285,9 @@ export default function Reports({
                 }}
             >
                 <Catalogue
-                    rows={rows}
-                    figures={figures}
+                    rows={shared.rows}
+                    figures={shared.figures}
+                    sharesPending={shares === undefined}
                     by={filters.by}
                     title="The catalogue"
                     description={`What was counted, paid and spent, side by side. Click a row to narrow the report to it.${OVERLAP[filters.by] ?? ''}`}

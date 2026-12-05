@@ -26,6 +26,8 @@ use Illuminate\Support\Facades\DB;
  *   A negative ledger is unrecouped and carries forward; only positive
  *   ledgers are payable, and ledgers never offset one another.
  *
+ * @phpstan-import-type Split from SplitResolver
+ *
  * @phpstan-type PayeeSummary array{
  *     payee_id: int,
  *     payee_name: string,
@@ -175,20 +177,7 @@ class RoyaltyCalculator
 
         foreach ($this->transfers($labelId, $end) as $transfer) {
             $amount = Decimal::parse($transfer['converted_total']) ?? '0';
-            $ledgerId = $transfer['ledger_id'];
-
-            if ($ledgerId === null) {
-                foreach ($transfer['contract_ids'] as $contractId) {
-                    $viaSplit = collect($splits[$contractId] ?? [])->firstWhere('payee_id', $transfer['payee_id']);
-
-                    if ($viaSplit !== null) {
-                        $ledgerId = $viaSplit['ledger_id'];
-
-                        break;
-                    }
-                }
-            }
-
+            $ledgerId = self::ledgerOf($splits, $transfer);
             $ledger = &$this->ledger($payees, $transfer['payee_id'], $ledgerId);
 
             if ($transfer['paid_timestamp'] < $start) {
@@ -476,16 +465,43 @@ class RoyaltyCalculator
     }
 
     /**
+     * The ledger a transfer is booked on: the one it names, otherwise the
+     * one of the payee's split in a contract of what it is booked on,
+     * otherwise the payee's primary ledger, which is null.
+     *
+     * @param  array<int, array<int, Split>>  $splits
+     * @param  TransferRow  $transfer
+     */
+    public static function ledgerOf(array $splits, array $transfer): ?int
+    {
+        if ($transfer['ledger_id'] !== null) {
+            return $transfer['ledger_id'];
+        }
+
+        foreach ($transfer['contract_ids'] as $contractId) {
+            $viaSplit = collect($splits[$contractId] ?? [])->firstWhere('payee_id', $transfer['payee_id']);
+
+            if ($viaSplit !== null) {
+                return $viaSplit['ledger_id'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Every transfer to or from a payee, up to a day or of all time.
+     *
      * @return iterable<TransferRow>
      */
-    private function transfers(int $labelId, string $end): iterable
+    public function transfers(int $labelId, ?string $end = null): iterable
     {
         $releaseSales = new ReleaseSales($labelId);
         $rows = $this->base($labelId)
             ->where('t.type', 'transfer')
             ->whereNotNull('t.payee_id')
             ->whereNotNull('t.converted_total')
-            ->where('t.paid_timestamp', '<=', $end)
+            ->when($end !== null, fn (Builder $query) => $query->where('t.paid_timestamp', '<=', $end))
             ->orderBy('t.paid_timestamp')
             ->selectRaw('t.id, t.payee_id, t.ledger_id, t.release_id, t.paid_timestamp, t.converted_total, t.category, t.memo, '.self::RESOLVED_CONTRACT.' as contract_id')
             ->get();

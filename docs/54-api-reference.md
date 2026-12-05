@@ -334,6 +334,7 @@ Addresses are relative to `/api/v1`. **Token** is the least access a token needs
 | `GET` | `/reports` | Read | The list of reports, as its page shows it. |
 | `GET` | `/reports/csv` | Read | The catalogue of the selection as a CSV, every row of it, with the columns the page shows and the selection as a whole on the last line. |
 | `GET` | `/reports/pdf` | Read | The report of the selection as a PDF: of the label, an artist, a release or a track. |
+| `GET` | `/reports/shares` | Read | What the payees get of the selection, what of that is still owed to them and what the label keeps: for the selection as a whole under `figures`, and for every row of its catalogue under `rows`, by the `id` of the row. The report itself leaves these empty and its page asks for them here once it is shown; the selection and `by` are given as for the report. |
 
 ## Royalty Tools
 

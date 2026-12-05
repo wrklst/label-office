@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, useHttp, usePage } from '@inertiajs/react';
 import { ArrowUpRight, ChartColumn, FileDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
@@ -10,6 +10,7 @@ import { GREY, SegmentedBar, colourAt } from '@/components/segmented-bar';
 import { SortableHead } from '@/components/sortable-head';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
     Table,
     TableBody,
@@ -33,7 +34,12 @@ import {
 import { useTableSort } from '@/hooks/use-table-sort';
 import { cn } from '@/lib/utils';
 import { index as playCounts } from '@/routes/play-counts';
-import { index as reports, pdf as reportPdf } from '@/routes/reports';
+import {
+    columns as rememberColumns,
+    index as reports,
+    pdf as reportPdf,
+    shares as reportShares,
+} from '@/routes/reports';
 
 export type Report = {
     months: string[];
@@ -93,8 +99,9 @@ export type Figures = {
     downloads: number;
     download_total: number;
     plays: number | null;
-    /** What the payees get of the net under their contracts, and what the label keeps of it. Null where shares are not worked out. */
+    /** What the payees get of the net under their contracts, what of that is not paid yet, and what the label keeps of the net. Null where shares are not worked out. */
     payee_share: number | null;
+    still_owed: number | null;
     label_result: number | null;
 };
 
@@ -113,8 +120,73 @@ export type CatalogueRow = {
     expense: number;
     net: number;
     payee_share: number | null;
+    still_owed: number | null;
     label_result: number | null;
 };
+
+type Shared = 'payee_share' | 'still_owed' | 'label_result';
+
+/** What the shares add to the figures of a selection and to the rows of its catalogue. */
+export type Shares = {
+    figures: Pick<Figures, Shared>;
+    rows: Pick<CatalogueRow, 'id' | Shared>[];
+};
+
+/**
+ * What the payees get of a selection, what of it is still owed and what
+ * the label keeps. It is the slowest part of a report, so the page is
+ * shown without it and asks for it then, and again whenever the
+ * selection changes. Undefined while it is on its way, null when it
+ * could not be read.
+ */
+export function useShares(
+    query: Record<string, string | number>,
+): Shares | null | undefined {
+    const address = reportShares.url({ query });
+    const [loaded, setLoaded] = useState<{
+        address: string;
+        shares: Shares | null;
+    }>();
+
+    useEffect(() => {
+        const request = new AbortController();
+
+        fetch(address, {
+            headers: { Accept: 'application/json' },
+            signal: request.signal,
+        })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((shares: Shares | null) => setLoaded({ address, shares }))
+            .catch(() => {
+                if (!request.signal.aborted) {
+                    setLoaded({ address, shares: null });
+                }
+            });
+
+        return () => request.abort();
+    }, [address]);
+
+    // What was read for another selection is not this one's.
+    return loaded?.address === address ? loaded.shares : undefined;
+}
+
+/** The figures and the rows of a selection with the shares that came after them. */
+export function withShares(
+    figures: Figures,
+    rows: CatalogueRow[],
+    shares: Shares | null | undefined,
+): { figures: Figures; rows: CatalogueRow[] } {
+    if (!shares) {
+        return { figures, rows };
+    }
+
+    const of = new Map(shares.rows.map((row) => [String(row.id), row]));
+
+    return {
+        figures: { ...figures, ...shares.figures },
+        rows: rows.map((row) => ({ ...row, ...of.get(String(row.id)) })),
+    };
+}
 
 export type Grouping = 'release' | 'track' | 'artist' | 'month' | 'year';
 
@@ -1323,8 +1395,11 @@ export function KeyFigures({
     report,
     before,
     link,
+    sharesPending = false,
 }: {
     figures: Figures;
+    /** The shares of the figures are still on their way (useShares). */
+    sharesPending?: boolean;
     /** The report of the same selection: what was counted is held against it. */
     report: Report;
     /** The figures of the same span right before: each tile then says which way it went. */
@@ -1380,15 +1455,20 @@ export function KeyFigures({
                 hint={
                     before ? (
                         <Change now={figures.net} before={before.net} />
+                    ) : sharesPending ? (
+                        <Skeleton className="h-4 w-full" />
                     ) : (
                         figures.payee_share !== null &&
+                        figures.still_owed !== null &&
                         figures.label_result !== null && (
-                            <>
+                            <span data-shares>
                                 <Amount value={figures.payee_share} /> of it the
                                 payees' share,{' '}
+                                <Amount value={figures.still_owed} /> of that
+                                still owed;{' '}
                                 <Amount value={figures.label_result} /> the
                                 label keeps
-                            </>
+                            </span>
                         )
                     )
                 }
@@ -1511,46 +1591,40 @@ const COLUMNS = [
 
 export type ColumnGroup = (typeof COLUMNS)[number]['key'];
 
-const HIDDEN_COLUMNS_KEY = 'royalties.report-columns-hidden';
+/** The groups of columns left when those a person switched off are taken away. */
+function shownColumns(hidden: string[] | null | undefined): ColumnGroup[] {
+    return COLUMNS.map((column) => column.key).filter(
+        (key) => !(hidden ?? []).includes(key),
+    );
+}
 
 /**
- * Which groups of columns the catalogue shows, remembered in this
- * browser: the table, its PDF and its CSV all follow it. What is kept
- * are the groups switched off, so a group added later shows by itself.
+ * Which groups of columns the catalogue shows, remembered with the
+ * account of the person signed in: the table, its PDF and its CSV all
+ * follow it, on every device. What is kept are the groups switched off,
+ * so a group added later shows by itself.
  */
 export function useReportColumns(): [
     ColumnGroup[],
     (shown: ColumnGroup[]) => void,
 ] {
-    const [shown, setShown] = useState<ColumnGroup[]>(() => {
-        const all = COLUMNS.map((column) => column.key);
-
-        try {
-            const hidden = (
-                window.localStorage.getItem(HIDDEN_COLUMNS_KEY) ?? ''
-            ).split(',');
-
-            return all.filter((key) => !hidden.includes(key));
-        } catch {
-            return all;
-        }
-    });
+    const { auth } = usePage().props;
+    const [shown, setShown] = useState(() =>
+        shownColumns(auth.user?.hidden_report_columns),
+    );
+    const http = useHttp<{ hidden: ColumnGroup[] }>({ hidden: [] });
 
     return [
         shown,
         (next) => {
             setShown(next);
-
-            try {
-                window.localStorage.setItem(
-                    HIDDEN_COLUMNS_KEY,
-                    COLUMNS.map((column) => column.key)
-                        .filter((key) => !next.includes(key))
-                        .join(','),
-                );
-            } catch {
-                // The choice is then not remembered.
-            }
+            http.transform(() => ({
+                hidden: COLUMNS.map((column) => column.key).filter(
+                    (key) => !next.includes(key),
+                ),
+            }));
+            // Should it fail, the choice holds until the page is left.
+            http.put(rememberColumns.url()).catch(() => undefined);
         },
     ];
 }
@@ -1573,6 +1647,7 @@ const SORTED = {
     expense: (row: CatalogueRow) => row.expense,
     net: (row: CatalogueRow) => row.net,
     payee_share: (row: CatalogueRow) => row.payee_share,
+    still_owed: (row: CatalogueRow) => row.still_owed,
     label_result: (row: CatalogueRow) => row.label_result,
 };
 
@@ -1593,8 +1668,11 @@ export function Catalogue({
     drill,
     columns: shown,
     onColumns: setShown,
+    sharesPending = false,
 }: {
     rows: CatalogueRow[];
+    /** The shares of the rows are still on their way (useShares): their cells hold a place for them. */
+    sharesPending?: boolean;
     /** The selection as a whole, for the last line: rows can overlap. */
     figures: Figures;
     by: Grouping;
@@ -1635,7 +1713,9 @@ export function Catalogue({
             </span>
         );
     const share = (value: number | null) =>
-        value === null ? (
+        sharesPending ? (
+            <Skeleton className="ml-auto h-4 w-14" />
+        ) : value === null ? (
             <span className="text-muted-foreground">–</span>
         ) : (
             <Amount value={value} />
@@ -1707,7 +1787,11 @@ export function Catalogue({
                             )}
                             {has('downloads') && head('downloads', 'Downloads')}
                             {has('other') &&
-                                head('other_total', 'Other income')}
+                                head(
+                                    'other_total',
+                                    'Other',
+                                    'Other income: what is neither a stream nor a download',
+                                )}
                             {head('income', 'Income')}
                             {has('costs') && (
                                 <>
@@ -1718,6 +1802,11 @@ export function Catalogue({
                             {has('shares') && (
                                 <>
                                     {head('payee_share', 'Payee share')}
+                                    {head(
+                                        'still_owed',
+                                        'Still owed',
+                                        'What of the payee share is not paid yet, after advances, expenses and payouts',
+                                    )}
                                     {head('label_result', 'Label keeps')}
                                 </>
                             )}
@@ -1736,7 +1825,7 @@ export function Catalogue({
                                         narrows ? () => drill(row) : undefined
                                     }
                                 >
-                                    <TableCell className="min-w-44 whitespace-normal">
+                                    <TableCell className="min-w-40 whitespace-normal">
                                         <span className="flex items-center gap-1.5">
                                             {narrows ? (
                                                 // The click is the row's: the button makes it reachable by keyboard.
@@ -1824,6 +1913,9 @@ export function Catalogue({
                                             <TableCell className="text-right">
                                                 {share(row.payee_share)}
                                             </TableCell>
+                                            <TableCell className="text-right">
+                                                {share(row.still_owed)}
+                                            </TableCell>
                                             <TableCell className="text-right font-medium">
                                                 {share(row.label_result)}
                                             </TableCell>
@@ -1891,6 +1983,9 @@ export function Catalogue({
                                         {share(figures.payee_share)}
                                     </TableCell>
                                     <TableCell className="text-right">
+                                        {share(figures.still_owed)}
+                                    </TableCell>
+                                    <TableCell className="text-right">
                                         {share(figures.label_result)}
                                     </TableCell>
                                 </>
@@ -1913,7 +2008,9 @@ export function ReportLinks({
     /** What the report is narrowed to, such as `{ release: 12 }`. */
     query: Record<string, string | number>;
 }) {
-    const [columns] = useReportColumns();
+    const columns = shownColumns(
+        usePage().props.auth.user?.hidden_report_columns,
+    );
 
     return (
         <>

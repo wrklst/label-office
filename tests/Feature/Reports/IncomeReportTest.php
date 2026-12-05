@@ -1,15 +1,20 @@
 <?php
 
 use App\Models\Artist;
+use App\Models\ContractSplit;
 use App\Models\DataImport;
 use App\Models\Label;
+use App\Models\Payee;
 use App\Models\Period;
 use App\Models\PlayCount;
 use App\Models\Release;
 use App\Models\Track;
 use App\Models\Transaction;
 use App\Services\Reports\IncomeReport;
+use App\Services\Royalties\PayoutService;
 use App\Services\Royalties\ProfitabilityReport;
+use App\Services\Royalties\RoyaltyCalculator;
+use Illuminate\Database\Eloquent\Builder;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('a platform is one whatever statements call it, with what a stream and a download paid', function () {
@@ -119,7 +124,7 @@ test('the catalogue lists what was counted, paid and spent side by side, by rele
     expect($by('release')['Example Album'])->toBe([
         'id' => $album->id, 'label' => 'Example Album', 'hint' => 'Example Artist', 'plays' => 1500.0, 'streams' => 1000.0, 'stream_total' => 3.0,
         'downloads' => 2.0, 'download_total' => 2.0, 'other_total' => 20.0, 'income' => 25.0, 'expense' => -5.0, 'net' => 20.0,
-        'payee_share' => null, 'label_result' => null,
+        'payee_share' => null, 'still_owed' => null, 'label_result' => null,
     ])
         // The plays of a track count for every release it is on; what no track of the catalog was matched to stays apart.
         ->and($by('release')['Example Single'])->toMatchArray(['plays' => 1500.0, 'income' => 0.0])
@@ -146,7 +151,7 @@ test('the main figures of a selection leave out what is no income and no expense
 
     expect(IncomeReport::figures(Transaction::query()->where('label_id', $label->id), PlayCount::query()->where('label_id', $label->id)))->toBe([
         'income' => 39.0, 'expense' => -5.0, 'net' => 34.0, 'transactions' => 5, 'streams' => 1000.0, 'stream_total' => 3.0, 'downloads' => 2.0, 'download_total' => 16.0, 'plays' => 1200,
-        'payee_share' => null, 'label_result' => null,
+        'payee_share' => null, 'still_owed' => null, 'label_result' => null,
     ])->and(IncomeReport::figures(Transaction::query()->where('label_id', $label->id))['plays'])->toBeNull();
 });
 
@@ -162,7 +167,7 @@ test('what the payees get stands beside the net, and what the label keeps is wha
     $by = fn (string $by) => collect(IncomeReport::catalogue($transactions(), null, $by, 'timestamp', $shares))->keyBy('id');
     $profitability = app(ProfitabilityReport::class)->forLabel($label)['totals'];
 
-    expect(IncomeReport::figures($transactions(), null, $shares))->toMatchArray(['net' => 102.0, 'payee_share' => 40.0, 'label_result' => 62.0])
+    expect(IncomeReport::figures($transactions(), null, $shares))->toMatchArray(['net' => 102.0, 'payee_share' => 40.0, 'still_owed' => 40.0, 'label_result' => 62.0])
         ->and((float) $profitability['payee_share'])->toBe(40.0)
         ->and((float) $profitability['label_result'])->toBe(62.0)
         ->and($by('release')[$release->id])->toMatchArray(['net' => 72.0, 'payee_share' => 40.0, 'label_result' => 32.0])
@@ -179,6 +184,49 @@ test('what the payees get stands beside the net, and what the label keeps is wha
     $february = app(ProfitabilityReport::class)->shares($label, $transactions()->where('timestamp', '>=', '2026-02-01'));
 
     expect(IncomeReport::figures($transactions()->where('timestamp', '>=', '2026-02-01'), null, $february))->toMatchArray(['net' => 2.0, 'payee_share' => -10.0, 'label_result' => 12.0]);
+});
+
+test('what is still owed is the share less advances, expenses and payouts, the earliest earnings first, as the statements have it', function () {
+    ['label' => $label, 'payee' => $payee, 'release' => $release, 'track' => $track, 'period' => $period] = royaltyScenario();
+    $line = ['label_id' => $label->id, 'release_id' => $release->id, 'track_id' => $track->id];
+    // By the paid date the payee earned 50 in February; this makes it 30 more in March.
+    Transaction::factory()->create([...$line, 'total' => '60', 'timestamp' => '2026-02-28', 'paid_timestamp' => '2026-03-15']);
+    $shares = fn (Closure $narrowed) => app(ProfitabilityReport::class)->shares($label, $narrowed(Transaction::query()->where('label_id', $label->id)), 'paid_timestamp');
+    $all = fn (Builder $transactions): Builder => $transactions;
+    $owed = fn (string $by) => collect(IncomeReport::catalogue(Transaction::query()->where('label_id', $label->id), null, $by, 'paid_timestamp', $shares($all)))->pluck('still_owed', 'id')->all();
+
+    expect($owed('month'))->toBe(['2026-03' => 30.0, '2026-02' => 50.0]);
+
+    // An advance of 30 and the payee's half of an expense of 20 are set against February.
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '-30', 'paid_timestamp' => '2026-03-20']);
+    Transaction::factory()->create([...$line, 'type' => 'expense', 'total' => '-20', 'paid_timestamp' => '2026-03-20']);
+
+    expect($owed('month'))->toBe(['2026-03' => 30.0, '2026-02' => 10.0]);
+
+    // A payout of 25 takes the rest of February and half of March.
+    app(PayoutService::class)->record($period, $payee, '25', '2026-04-10');
+    $march = fn (Builder $transactions): Builder => $transactions->where('paid_timestamp', '>=', '2026-03-01');
+    $february = fn (Builder $transactions): Builder => $transactions->where('paid_timestamp', '<', '2026-03-01');
+
+    expect($owed('month'))->toBe(['2026-03' => 15.0, '2026-02' => 0.0])
+        ->and($owed('release'))->toBe([$release->id => 15.0])
+        ->and($owed('track'))->toBe([$track->id => 15.0])
+        ->and((float) app(RoyaltyCalculator::class)->forPeriod($period)['totals']['outstanding'])->toBe(15.0)
+        // Of a part of the label's income, what is owed is what is owed of that part.
+        ->and(IncomeReport::figures($march(Transaction::query()->where('label_id', $label->id)), null, $shares($march)))->toMatchArray(['payee_share' => 20.0, 'still_owed' => 15.0])
+        ->and(IncomeReport::figures($february(Transaction::query()->where('label_id', $label->id)), null, $shares($february)))->toMatchArray(['payee_share' => 50.0, 'still_owed' => 0.0]);
+});
+
+test('a payee whose advance is not recouped is owed nothing and takes nothing from what another is owed', function () {
+    ['label' => $label, 'payee' => $payee, 'contract' => $contract, 'release' => $release] = royaltyScenario();
+    $other = Payee::factory()->create(['label_id' => $label->id]);
+    ContractSplit::factory()->create(['contract_id' => $contract->id, 'payee_id' => $other->id, 'split_amount' => '0.25']);
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '-500']);
+    $transactions = fn () => Transaction::query()->where('label_id', $label->id);
+    $shares = app(ProfitabilityReport::class)->shares($label, $transactions());
+
+    expect(IncomeReport::figures($transactions(), null, $shares))->toMatchArray(['payee_share' => 75.0, 'still_owed' => 25.0, 'label_result' => 25.0])
+        ->and(IncomeReport::catalogue($transactions(), null, 'release', 'timestamp', $shares)[0])->toMatchArray(['id' => $release->id, 'payee_share' => 75.0, 'still_owed' => 25.0]);
 });
 
 test('what earned most comes with its last twelve months and whether it still moves', function () {

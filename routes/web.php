@@ -56,6 +56,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('notices/restore', [NoticeController::class, 'restore'])->name('notices.restore');
     Route::post('notices/{notice}/hide', [NoticeController::class, 'hide'])->whereIn('notice', NoticeController::KEYS)->name('notices.hide');
+    Route::put('reports/columns', [ReportController::class, 'remember'])->name('reports.columns');
 
     Route::middleware('label')->group(function () {
         Route::get('my-statements', [PortalController::class, 'index'])->name('portal.index');
@@ -83,6 +84,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
             Route::get('reports/pdf', [ReportController::class, 'pdf'])->name('reports.pdf');
             Route::get('reports/csv', [ReportController::class, 'csv'])->name('reports.csv');
+            Route::get('reports/shares', [ReportController::class, 'shares'])->name('reports.shares');
 
             Route::get('handbook/{slug}/panel', [HandbookController::class, 'panel'])->where('slug', '[\w-]+')->name('handbook.panel');
             Route::get('handbook/{slug?}', [HandbookController::class, 'show'])->where('slug', '[\w-]+')->name('handbook');

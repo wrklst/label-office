@@ -53,6 +53,7 @@
         $has('costs') ? ['Expenses', fn (array $of): string => $of['expense'] != 0 ? $plain($of['expense']) : '–'] : null,
         $has('costs') ? ['Net', fn (array $of): string => $plain($of['net'])] : null,
         $shared ? ['Payee share', fn (array $of): string => $plain($of['payee_share'])] : null,
+        $shared ? ['Still owed', fn (array $of): string => $plain($of['still_owed'])] : null,
         $shared ? ['Label keeps', fn (array $of): string => $plain($of['label_result'])] : null,
     ]));
     $whole = [...$figures, 'other_total' => $figures['income'] - $figures['stream_total'] - $figures['download_total']];
@@ -116,8 +117,9 @@
         @if ($shared)
             <tr>
                 <td><small>Payee share</small><br><span class="value">{{ $money($figures['payee_share']) }}</span><br><small>of the net, under the contracts</small></td>
+                <td><small>Still owed</small><br><span class="value">{{ $money($figures['still_owed']) }}</span><br><small>of the share, after advances and payouts</small></td>
                 <td><small>Label keeps</small><br><span class="value">{{ $money($figures['label_result']) }}</span><br><small>the net less the payee share</small></td>
-                <td></td><td></td>
+                <td></td>
             </tr>
         @endif
     </table>
@@ -216,7 +218,7 @@
             <p class="note">{{ $filters['by'] === 'artist' ? 'Music with several artists counts for each of them' : 'The plays of a track on several releases count for each of them' }}, so the rows can add up to more than the selection.</p>
         @endif
         @if ($shared)
-            <p class="note">Payee share is what the payees get of the net under their contracts, before what was advanced to them is set against it. Label keeps is the net less that share.</p>
+            <p class="note">Payee share is what the payees get of the net under their contracts. Still owed is what of it was not paid on the day of this report: advances, the payees' part of expenses and payouts are set against the earliest earnings of each payee first. Label keeps is the net less the payee share.</p>
         @endif
     @endif
 </body>

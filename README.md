@@ -133,9 +133,9 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   artist pages.
 - One report for the label, an artist, a release or a track: income, streams,
   downloads and counted plays side by side, what a counted play paid, what
-  is not on a statement yet, what the payees get and what the label keeps,
-  narrowed by clicking, printed as a PDF with the label's logo and downloaded
-  as CSV.
+  is not on a statement yet, what the payees get, what of it is still owed
+  and what the label keeps, narrowed by clicking, printed as a PDF with the
+  label's logo and downloaded as CSV.
 - Bandcamp sales can be fetched automatically through the Bandcamp API.
 - Buyer names, emails and addresses in Bandcamp reports are never stored.
 

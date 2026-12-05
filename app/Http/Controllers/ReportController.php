@@ -12,9 +12,12 @@ use App\Support\Filters;
 use App\Support\Pdf;
 use App\Support\Platforms;
 use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -26,6 +29,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * is narrowed to, listed by release, track, artist, month or year. The
  * dashboard and the pages of the records link into it, and it prints
  * as a PDF and downloads as a CSV, each with the columns the page shows.
+ * What the payees get of it takes a request of its own, so the page
+ * does not wait for it.
  *
  * @phpstan-import-type Platform from IncomeReport
  * @phpstan-import-type Figures from IncomeReport
@@ -39,6 +44,9 @@ class ReportController extends Controller
     /** The groups of columns the catalogue can show; the page switches them and an export names those it wants as `columns`. */
     public const array COLUMNS = ['streams', 'downloads', 'other', 'costs', 'shares'];
 
+    /** What the shares add to the main figures and to a row of the catalogue. */
+    private const array SHARED = ['payee_share', 'still_owed', 'label_result'];
+
     /** How many rows of the catalogue a PDF lists. */
     private const int PRINTED = 200;
 
@@ -47,12 +55,45 @@ class ReportController extends Controller
         $selection = Selection::fromRequest($request);
 
         return Inertia::render('reports/index', [
-            ...self::report($selection, self::grouping($request, $selection)),
+            ...self::report($selection, self::grouping($request, $selection), withShares: false),
             'flow' => MoneyFlow::of($selection->transactions()),
             // The choice lists are closures: narrowing the report leaves them out (useChoiceLists), and then they are not read.
             'platformOptions' => fn () => Selection::platforms(),
             'kindOptions' => fn () => array_map(fn (string $key, string $name): array => ['id' => $key, 'name' => $name], array_keys(Platforms::KINDS), Platforms::KINDS),
         ]);
+    }
+
+    /**
+     * What the payees get of the selection, what of that is still owed to
+     * them and what the label keeps: for the selection as a whole under
+     * `figures`, and for every row of its catalogue under `rows`, by the
+     * `id` of the row. The report itself leaves these empty and its page
+     * asks for them here once it is shown; the selection and `by` are
+     * given as for the report.
+     */
+    public function shares(Request $request): JsonResponse
+    {
+        $selection = Selection::fromRequest($request);
+        ['figures' => $figures, 'rows' => $rows] = self::catalogue($selection, self::grouping($request, $selection), true);
+
+        return response()->json([
+            'figures' => Arr::only($figures, self::SHARED),
+            'rows' => array_map(fn (array $row): array => Arr::only($row, ['id', ...self::SHARED]), $rows),
+        ]);
+    }
+
+    /**
+     * Remembers with the account of the person signed in which groups of
+     * columns of the catalogue they switched off, for every report they open.
+     */
+    public function remember(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['hidden' => ['present', 'array'], 'hidden.*' => ['string', Rule::in(self::COLUMNS)]]);
+        $hidden = array_values(array_unique($validated['hidden']));
+
+        $request->user()->forceFill(['hidden_report_columns' => $hidden])->save();
+
+        return response()->json(['hidden' => $hidden]);
     }
 
     /**
@@ -112,7 +153,7 @@ class ReportController extends Controller
             ...($has('other') ? ['Other income' => $value('other_total')] : []),
             'Income' => $value('income'),
             ...($has('costs') ? ['Expenses' => $value('expense'), 'Net' => $value('net')] : []),
-            ...($has('shares') ? ['Payee share' => $value('payee_share'), 'Label keeps' => $value('label_result')] : []),
+            ...($has('shares') ? ['Payee share' => $value('payee_share'), 'Still owed' => $value('still_owed'), 'Label keeps' => $value('label_result')] : []),
         ];
         $figures = $report['figures'];
         $whole = [...$figures, 'label' => 'Whole selection', 'hint' => null, 'other_total' => round($figures['income'] - $figures['stream_total'] - $figures['download_total'], 4)];
@@ -139,7 +180,8 @@ class ReportController extends Controller
     }
 
     /**
-     * Everything a report shows of a selection, the same for the page and the PDF.
+     * Everything a report shows of a selection, the same for the page,
+     * the PDF and the CSV. The page reads it without the shares.
      *
      * @param  'release'|'track'|'artist'|'month'|'year'  $by
      * @return array{
@@ -150,20 +192,34 @@ class ReportController extends Controller
      *     rows: list<Row>,
      * }
      */
-    public static function report(Selection $selection, string $by): array
+    public static function report(Selection $selection, string $by, bool $withShares = true): array
+    {
+        return [
+            'filters' => [...$selection->toArray(), 'by' => $by],
+            'chosen' => $selection->chosen(),
+            ...self::catalogue($selection, $by, $withShares),
+            'report' => IncomeReport::of($selection->transactions(), $selection->plays(), $selection->range->column()),
+        ];
+    }
+
+    /**
+     * The main figures of a selection and the rows of its catalogue,
+     * with or without what the payees get of them.
+     *
+     * @param  'release'|'track'|'artist'|'month'|'year'  $by
+     * @return array{figures: Figures, rows: list<Row>}
+     */
+    private static function catalogue(Selection $selection, string $by, bool $withShares): array
     {
         $plays = $selection->plays();
         $column = $selection->range->column();
         $label = app(CurrentLabel::class)->get();
-        // What the payees get is worked out once, by the rules of the profitability report, for the figures and the rows alike.
-        // ponytail: read with every report, about half a second for 59,000 lines of all time; make it a deferred prop once that is felt.
-        $shares = $label === null ? null : app(ProfitabilityReport::class)->shares($label, $selection->transactions(), $column);
+        // Worked out once, by the rules of the profitability report and the statements, for the figures and the rows alike.
+        // It reads every line of the selection and, for what is still owed, every line of the label: the slowest part of a report, which is why the page asks for it apart.
+        $shares = $withShares && $label !== null ? app(ProfitabilityReport::class)->shares($label, $selection->transactions(), $column) : null;
 
         return [
-            'filters' => [...$selection->toArray(), 'by' => $by],
-            'chosen' => $selection->chosen(),
             'figures' => IncomeReport::figures($selection->transactions(), $plays, $shares),
-            'report' => IncomeReport::of($selection->transactions(), $plays, $column),
             'rows' => IncomeReport::catalogue($selection->transactions(), $plays, $by, $column, $shares),
         ];
     }
