@@ -41,7 +41,7 @@ class DataImportRequest extends LabelFormRequest
     {
         return [
             'importer' => ['required', Rule::in(app(ImporterRegistry::class)->choices())],
-            'file' => ['required_without:upload', 'file', 'max:'.self::MAX_KILOBYTES, 'extensions:'.implode(',', self::EXTENSIONS)],
+            'file' => ['nullable', 'required_without:upload', 'file', 'max:'.self::MAX_KILOBYTES, 'extensions:'.implode(',', self::EXTENSIONS)],
             ...IncomingFile::RULES,
             'name' => ['nullable', 'string', 'max:255'],
             'default_timestamp' => ['nullable', 'date'],

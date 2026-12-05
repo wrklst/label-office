@@ -141,6 +141,19 @@ test('a statement sent to the bucket is imported from there', function () {
     Storage::disk('s3')->assertMissing($key);
 });
 
+test('a statement sent to the bucket is imported when the page posts its empty file field along', function () {
+    storeInBucket();
+    $label = Label::factory()->create(['currency' => 'EUR']);
+    $key = "uploads/{$label->id}/1c1c9b63-7a1d-4e1f-8a1f-4b2a1d0e3f22.csv";
+    Storage::disk('s3')->put($key, "date,total,release name\n2026-03-31,12.50,Example Release\n");
+
+    $this->actingAs(labelAdmin($label))
+        ->postJson(route('data-imports.store'), ['importer' => 'template', 'file' => null, 'upload' => $key, 'upload_name' => 'Example 2026 Q1.csv'])
+        ->assertRedirect();
+
+    expect(DataImport::query()->withoutGlobalScopes()->sole()->transactions_count)->toBe(1);
+});
+
 test('uploads nobody reported are removed after a day', function () {
     storeInBucket();
     Storage::disk('s3')->put('uploads/1/old.wav', 'example');

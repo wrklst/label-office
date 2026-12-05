@@ -39,7 +39,7 @@ class ReceiptController extends Controller
     public function store(Request $request, CurrentLabel $currentLabel): RedirectResponse
     {
         $request->validate([
-            'file' => ['required_without:upload', 'file', 'max:'.self::MAX_KILOBYTES, 'mimetypes:'.implode(',', self::TYPES)],
+            'file' => ['nullable', 'required_without:upload', 'file', 'max:'.self::MAX_KILOBYTES, 'mimetypes:'.implode(',', self::TYPES)],
             'read' => ['nullable', 'boolean'],
             ...IncomingFile::RULES,
         ], [

@@ -37,7 +37,7 @@ class ReleaseFileController extends Controller
     public function store(Request $request, Release $release, ReleaseFileStore $files, CurrentLabel $currentLabel): RedirectResponse
     {
         $validated = $request->validate([
-            'file' => ['required_without:upload', 'file', 'max:'.config('royalties.uploads.max_kilobytes')],
+            'file' => ['nullable', 'required_without:upload', 'file', 'max:'.config('royalties.uploads.max_kilobytes')],
             ...IncomingFile::RULES,
             'kind' => ['nullable', Rule::enum(ReleaseFileKind::class)],
             'track_id' => ['nullable', 'integer', Rule::exists('release_track', 'track_id')->where('release_id', $release->id)],

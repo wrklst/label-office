@@ -50,7 +50,7 @@ class ArtistFileController extends Controller
         $maxKilobytes = (int) config('royalties.uploads.max_kilobytes');
 
         $validated = $request->validate([
-            'file' => ['required_without:upload', 'file', 'max:'.$maxKilobytes],
+            'file' => ['nullable', 'required_without:upload', 'file', 'max:'.$maxKilobytes],
             ...IncomingFile::RULES,
             'kind' => ['nullable', Rule::enum(ArtistFileKind::class)],
         ], [

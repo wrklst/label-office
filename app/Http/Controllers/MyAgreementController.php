@@ -132,7 +132,7 @@ class MyAgreementController extends Controller
 
         $max = (int) config('royalties.uploads.max_kilobytes');
         $request->validate([
-            'file' => ['required_without:upload', 'file', "max:{$max}"],
+            'file' => ['nullable', 'required_without:upload', 'file', "max:{$max}"],
             ...IncomingFile::RULES,
         ], ['file.uploaded' => 'The upload did not arrive completely. The file may be larger than the server accepts.']);
 
