@@ -19,7 +19,9 @@ test('a one-time payment entered in the form lowers the label result of its rele
         ->fill('total', '30')
         ->fill('timestamp', '2026-02-01')
         ->fill('paid_timestamp', '2026-02-01')
-        ->select('category', 'Remix')
+        // More than ten categories: the list with the search box.
+        ->click('#category')
+        ->click('[role="option"]:has(:text-is("Remix"))')
         ->click('#payee_id')
         ->waitForText('Example Payee')
         ->click('Example Payee')

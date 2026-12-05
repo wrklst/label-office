@@ -88,3 +88,35 @@ test('switching the type of a saved cost shows the amount as it will be stored',
         ->assertSee('Paid by')
         ->assertNoJavaScriptErrors();
 });
+
+test('a dropdown with more than ten choices is searched, a shorter one stays the browser\'s own', function () {
+    $label = Label::factory()->create();
+
+    foreach (range(1, 11) as $number) {
+        Transaction::factory()->create(['label_id' => $label->id, 'retailer' => "Example Store {$number}", 'format' => 'Download Album', 'total' => (string) $number, 'timestamp' => '2026-01-31']);
+    }
+
+    Transaction::factory()->create(['label_id' => $label->id, 'retailer' => 'Sample Shop', 'format' => 'Download Album', 'total' => '50', 'timestamp' => '2026-01-31']);
+    $this->actingAs(labelAdmin($label));
+
+    $page = visit('/reports')
+        ->assertSee('€116.00')
+        // Six kinds of use: a select as the browser draws it.
+        ->assertPresent('select[aria-label="Kind of use"]:not([aria-hidden])')
+        // Twelve platforms: a list with a search box.
+        ->click('button[aria-label="Platform"]')
+        ->assertSeeIn('[role="listbox"]', 'Example Store 7')
+        ->type('input[aria-label="Search"]', 'sample')
+        ->assertDontSeeIn('[role="listbox"]', 'Example Store 7');
+
+    // Enter takes the match that is left; the page hears it as a change of the select.
+    $page->keys('input[aria-label="Search"]', 'Enter')
+        ->waitForText('€50.00')
+        ->assertQueryStringHas('platform', 'x-sample-shop')
+        ->assertSeeIn('button[aria-label="Platform"]', 'Sample Shop')
+        ->click('button[aria-label="Platform"]')
+        ->click('[role="option"]:has-text("All platforms")')
+        ->waitForText('€116.00')
+        ->assertQueryStringMissing('platform')
+        ->assertNoJavaScriptErrors();
+});
