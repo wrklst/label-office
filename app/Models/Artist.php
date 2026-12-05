@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Http\Controllers\ArtistImageController;
 use App\Models\Concerns\BelongsToLabel;
 use Carbon\CarbonImmutable;
 use Database\Factories\ArtistFactory;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -53,6 +55,11 @@ class Artist extends Model
 
         static::deleting(function (Artist $artist): void {
             $artist->files()->get()->each->delete();
+
+            // The picture is a copy of its own, which no other record names.
+            if ($stored = ArtistImageController::stored($artist)) {
+                Storage::disk($stored[0])->delete($stored[1]);
+            }
         });
     }
 

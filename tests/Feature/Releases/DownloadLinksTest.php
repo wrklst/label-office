@@ -1,11 +1,13 @@
 <?php
 
+use App\Jobs\PackDownloadLink;
 use App\Models\DownloadLink;
 use App\Models\Label;
 use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Models\Track;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -60,6 +62,20 @@ test('a download link packs every released release of the label and says why one
         ->where('links.0.pending', 0)
         ->where('links.0.left_out.0.name', 'EX002 Unfinished')
         ->where('links.0.left_out.0.reasons', ['The release has no cover.', 'The release has no tracks.']));
+});
+
+test('a release whose packing stops for good is left out, and the releases after it are still packed', function () {
+    Queue::fake();
+    [$stuck, $next] = [packableRelease($this->label, ['released_on' => today()]), packableRelease($this->label, ['released_on' => today()])];
+    $link = DownloadLink::factory()->create(['label_id' => $this->label->id, 'release_ids' => [$stuck->id, $next->id]]);
+
+    // What the queue does with a job that ran out of time on its last try.
+    (new PackDownloadLink($link->id, $stuck->id))->chain([new PackDownloadLink($link->id, $next->id)])
+        ->failed(new RuntimeException('The job has timed out.'));
+
+    expect($link->refresh()->left_out)->toBe([$stuck->id => ['The ZIP could not be made: The job has timed out.']])
+        ->and($link->pending())->toBe([$next->id]);
+    Queue::assertPushed(PackDownloadLink::class, fn (PackDownloadLink $job): bool => $job->releaseId === $next->id);
 });
 
 test('whoever has the link downloads the ZIPs and the metadata without an account', function () {

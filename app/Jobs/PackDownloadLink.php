@@ -94,6 +94,23 @@ class PackDownloadLink implements ShouldQueue
     }
 
     /**
+     * A release whose packing stopped for good, because the worker ran
+     * out of time or went away, is recorded as left out, and the next
+     * one is packed: a chain sends its next job only after one that went
+     * through, so without this the rest of the catalog would wait for ever.
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $link = $this->link();
+
+        if ($link !== null) {
+            $this->record($link, leftOut: ['The ZIP could not be made: '.($exception?->getMessage() ?? 'packing stopped unexpectedly.')]);
+        }
+
+        $this->dispatchNextJobInChain();
+    }
+
+    /**
      * @param  list<string>  $leftOut
      */
     private function record(DownloadLink $link, ?int $bytes = null, array $leftOut = []): void

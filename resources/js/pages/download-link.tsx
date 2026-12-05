@@ -1,5 +1,6 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePoll } from '@inertiajs/react';
 import { Download, FileSpreadsheet } from 'lucide-react';
+import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Table,
@@ -38,6 +39,19 @@ export default function DownloadLink({
     expires_at: string;
     releases: Release[];
 }) {
+    const packing = releases.some((release) => release.bytes === null);
+
+    // While releases are being packed the page finds out by itself when they are through.
+    const { start, stop } = usePoll(10000, {}, { autoStart: false });
+
+    useEffect(() => {
+        if (packing) {
+            start();
+        } else {
+            stop();
+        }
+    }, [packing, start, stop]);
+
     return (
         <>
             <Head title={`${label}: releases to download`}>

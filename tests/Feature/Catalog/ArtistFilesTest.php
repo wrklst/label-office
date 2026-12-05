@@ -147,9 +147,11 @@ test('files of an artist are out of reach for other labels, payees and guests', 
     Storage::disk('local')->assertExists($file->path);
 });
 
-test('deleting a file or its artist removes the stored file', function () {
+test('deleting a file or its artist removes the stored file, and the picture of the artist with them', function () {
     $first = storedArtistFile($this->artist, ['path' => 'artists/example/first.jpg']);
     $second = storedArtistFile($this->artist, ['path' => 'artists/example/second.jpg']);
+    Storage::disk('local')->put('artists/example/picture.jpg', 'picture');
+    $this->artist->update(['image_path' => 'local:artists/example/picture.jpg']);
 
     $this->delete(route('artist-files.destroy', $first->id))->assertSessionHasNoErrors();
     Storage::disk('local')->assertMissing($first->path);
@@ -157,6 +159,7 @@ test('deleting a file or its artist removes the stored file', function () {
 
     $this->delete(route('artists.destroy', $this->artist->id));
     Storage::disk('local')->assertMissing($second->path);
+    Storage::disk('local')->assertMissing('artists/example/picture.jpg');
     $this->assertDatabaseCount('artist_files', 0);
 });
 

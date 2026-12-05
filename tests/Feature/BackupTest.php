@@ -36,6 +36,9 @@ test('the first backup holds every file, the next only what changed, and each ca
     Storage::disk('local')->put('imports/1/statement.csv', 'first statement');
     Storage::disk('s3')->put('receipts/1/invoice.pdf', 'invoice');
     Storage::disk('local')->put('releases/1/half-written.wav.1a2b.tmp', 'half');
+    // Made from the files above and made again when missing: neither is copied.
+    Storage::disk('local')->put('download-links/1/1.zip', 'the catalog once more');
+    Storage::disk('local')->put('releases/1/thumbs/7-thumb-0123456789abcdef.jpg', 'a reduced cover');
 
     $this->artisan('royalties:backup')->expectsOutputToContain('3 files, 3 of them new or changed')->assertSuccessful();
 

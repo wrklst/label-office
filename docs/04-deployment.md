@@ -176,7 +176,7 @@ With an S3-compatible bucket connected, the application backs itself up every ni
 A backup is a folder under `backups/` in the bucket, for example `backups/2026-11-24-020000-daily`. It holds:
 
 - the database as a packed dump (`database.sql.gz`; for SQLite a copy of the file, `database.sqlite.gz`),
-- the files that are new or changed since the backup before it, from `storage/app/private` and from the bucket for files. The first backup holds all of them.
+- the files that are new or changed since the backup before it, from `storage/app/private` and from the bucket for files. The first backup holds all of them. Two kinds of files are left out, because they are made from files that are in the backup: the reduced copies of images (the folders `thumbs`), which are made again when they are asked for, and the ZIPs packed for download links. On a server that never had them, a download link from before the backup has nothing to hand out: stop it and make a new one.
 - `manifest.json`, the list of every file there was that night and which backup holds it.
 
 **Settings → Backups** has four parts:

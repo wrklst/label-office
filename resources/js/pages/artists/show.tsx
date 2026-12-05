@@ -125,6 +125,16 @@ export default function ShowArtist({
             preserveScroll: true,
             preserveState: true,
             onError: (errors) => toast.error(Object.values(errors).join(' ')),
+            // A file deleted or retyped in the meantime is not found: said as a message, not shown as an error page.
+            onHttpException: (response) => {
+                if (response.status !== 404) {
+                    return;
+                }
+
+                toast.error('This file is no longer there. Reload the page.');
+
+                return false;
+            },
         });
     const releaseSorter = serverSorter(filters, apply, 'releases');
     const trackSorter = serverSorter(filters, apply, 'tracks');

@@ -26,6 +26,7 @@ abstract class TestCase extends BaseTestCase
         // Real masters live on both: no test may ever reach the server's disk or the bucket.
         Storage::fake('local');
         Storage::fake('s3');
+        Storage::fake('public');
 
         // One pair of keys for access tokens per run, as if given in the environment: making a pair takes a moment.
         self::$oauthKeys ??= OAuthKeys::pair(2048);

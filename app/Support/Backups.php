@@ -203,6 +203,13 @@ final class Backups
                     continue;
                 }
 
+                // What is made from files that are copied anyway: the ZIPs packed for a download link, a second
+                // copy of the whole catalog that would stay in the backups long after the link ran out, and the
+                // reduced copies of images, which are made again when they are asked for.
+                if (str_starts_with($item->path(), 'download-links/') || str_contains('/'.$item->path(), '/thumbs/')) {
+                    continue;
+                }
+
                 $path = $item->path();
 
                 $key = "{$source}/{$path}";
