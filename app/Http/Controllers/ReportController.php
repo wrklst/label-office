@@ -156,6 +156,7 @@ class ReportController extends Controller
         $column = $selection->range->column();
         $label = app(CurrentLabel::class)->get();
         // What the payees get is worked out once, by the rules of the profitability report, for the figures and the rows alike.
+        // ponytail: read with every report, about half a second for 59,000 lines of all time; make it a deferred prop once that is felt.
         $shares = $label === null ? null : app(ProfitabilityReport::class)->shares($label, $selection->transactions(), $column);
 
         return [
