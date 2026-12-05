@@ -99,6 +99,7 @@ One cron entry runs everything that happens on its own:
 | Every 5 minutes | Records queue metrics for the Horizon dashboard                                                                                                                              |
 | Every minute    | Checks whether the nightly backup is due at the hour set under **Settings → Backups**, or one was asked for there; see [Deployment](04-deployment.md#the-nightly-backup)     |
 | Daily, 03:30    | Cleans up direct uploads of files that were never reported as finished                                                                                                       |
+| Daily, 03:45    | Removes download links that ran out, with the ZIPs packed for them; see [Files, audio and delivery](22-files-audio-and-delivery.md#download-links)                           |
 | Daily, 03:50    | Removes API tokens that ended or were deleted, and at 03:55 apps that registered at the MCP server without ever being connected; see [API and MCP server](53-api-and-mcp.md) |
 | Daily, 04:00    | Books recurring label costs that have come due                                                                                                                               |
 | Monday, 05:00   | Fetches new Bandcamp sales for labels that work with Bandcamp and have **Sync automatically every week** ticked                                                              |

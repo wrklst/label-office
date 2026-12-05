@@ -224,7 +224,7 @@ Above the table is one tab per type that has files, each with its number of file
 
 Click a column heading to sort the table by it. The arrow at the end of a row downloads the file exactly as it was uploaded. The bin opens the dialog **Delete {file name}?**; confirming removes the file from the server for good.
 
-Files of an artist are private like the files of a release: only signed-in admins of the label can open or download them. Ticking **On website** is the only thing that lets a file out, and only that file: a rider or a contract that is not ticked is never given to a website.
+Files of an artist are private like the files of a release: only signed-in admins of the label can open or download them. Ticking **On website** lets a file out, and only that file: a rider or a contract that is not ticked is never given to a website. An image chosen as the picture of the artist is the one other way: the picture is a reduced copy of its own, and a website shows it like any picture of an artist, ticked or not.
 
 A website of the label reads the profile, the artist's public releases and the ticked files through the website endpoints of the API; see [API and MCP server](53-api-and-mcp.md#a-website-on-the-api).
 

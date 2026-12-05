@@ -132,7 +132,7 @@ class WebsiteController extends Controller
     }
 
     /**
-     * The picture of an artist with a public release, under a signed address like a cover.
+     * The picture of an artist a website shows, one on the roster or with a public release, under a signed address like a cover.
      */
     public function artistImage(Artist $artist): Response
     {

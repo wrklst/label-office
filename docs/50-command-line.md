@@ -309,16 +309,17 @@ php artisan royalties:credit-remixers
 
 `php artisan schedule:list` shows these and when each is next due. They need the scheduler, see [Configuration](03-configuration.md).
 
-| Command                             | When                                                                |
-| ----------------------------------- | ------------------------------------------------------------------- |
-| `royalties:update --scheduled`      | Every minute; does nothing unless an update was asked for or is due |
-| `royalties:backup --scheduled`      | Every minute; does nothing unless a backup is due or was asked for  |
-| `passport:purge`                    | Daily at 03:50; removes API tokens that ended or were deleted       |
-| `royalties:book-recurring-expenses` | Daily at 04:00                                                      |
-| `royalties:research-airplay`        | Daily at 06:30                                                      |
-| `royalties:read-airplay-lists`      | Mondays at 05:30                                                    |
-| `royalties:sync-bandcamp`           | Mondays at 05:00                                                    |
-| `horizon:snapshot`                  | Every five minutes, while the queue is on Redis                     |
+| Command                             | When                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `royalties:update --scheduled`      | Every minute; does nothing unless an update was asked for or is due  |
+| `royalties:backup --scheduled`      | Every minute; does nothing unless a backup is due or was asked for   |
+| `model:prune`                       | Daily at 03:45; removes download links that ran out, with their ZIPs |
+| `passport:purge`                    | Daily at 03:50; removes API tokens that ended or were deleted        |
+| `royalties:book-recurring-expenses` | Daily at 04:00                                                       |
+| `royalties:research-airplay`        | Daily at 06:30                                                       |
+| `royalties:read-airplay-lists`      | Mondays at 05:30                                                     |
+| `royalties:sync-bandcamp`           | Mondays at 05:00                                                     |
+| `horizon:snapshot`                  | Every five minutes, while the queue is on Redis                      |
 
 A daily job at 03:30 also removes files that were uploaded straight to a bucket and never reported. Every minute, what the link pages counted is written to the database and what has expired is removed from the database cache. A daily job at 03:55 removes apps that registered at the MCP server and were never connected.
 

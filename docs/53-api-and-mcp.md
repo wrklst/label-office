@@ -253,9 +253,9 @@ An assistant changes real records, and deleting cannot be undone. It is told to 
 
 ## Good to know
 
-- Only a fingerprint of a token is stored. Nobody, not the installation's admin either, can read a token out of the database.
+- A token is not stored. The database keeps its number, and the token is that number signed with the key of the installation, so no token can be read out of the database. The key is kept encrypted in the same database: whoever has the database and the `APP_KEY` together could sign a token anew, as they could read everything else.
 - The API works in the label of the token whatever label its maker has open in the browser. A connected app is the exception: it works where you work.
 - The answers of the API outside the website endpoints follow the pages. After an update, a field of a page may have moved; the website endpoints and the form of the answers to changes stay.
 - The API has one version, `v1`. Should the website endpoints ever have to change in a way that breaks a site, they get a new version beside the old.
 - Deleting through the API asks nobody "are you sure?". The dialogs of the application are not part of it.
-- A program that gets 401 where it worked before: its token ended or was deleted, or its maker left the label. The list under **Settings → API tokens** says which.
+- A program that gets 401 where it worked before: its token ended or was deleted; the list under **Settings → API tokens** no longer has it or shows it as ended. One that gets 403 where it worked before: whoever made the token no longer runs the label. Make a new one.

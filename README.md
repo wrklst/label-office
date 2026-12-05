@@ -205,7 +205,7 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   an admin connects one.
 - Tokens are made under **Settings → API tokens** for one label, at one of
   three levels (website, read, read and change), with an end date, shown
-  once and stored only as a fingerprint.
+  once and not stored.
 
 **A handbook inside the application**
 

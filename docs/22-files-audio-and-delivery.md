@@ -4,7 +4,7 @@ This page covers the files kept with a release, covers and their thumbnails, aud
 
 ## Who can see files
 
-Files are private. Only signed-in admins of the label can open, play or download them. Payees cannot, and there are no public links. See [Team, roles and sign-in](40-team-roles-and-sign-in.md).
+Files are private. Only signed-in admins of the label can open, play or download them. Payees cannot. A file leaves the label only where you send it out yourself: in a [download link](#download-links) you make, as the cover on a link page of a release, and through the website endpoints of the API for what you marked as public. See [Team, roles and sign-in](40-team-roles-and-sign-in.md).
 
 Files are stored on the server or in a storage bucket, depending on your setup; see [Configuration](03-configuration.md).
 
