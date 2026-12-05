@@ -225,7 +225,7 @@ class LinkPageController extends Controller
     /**
      * The privacy policy of the label, for the visitors of its pages. A label that has written none has no such page.
      */
-    public function privacy(string $code): View
+    public function privacy(string $code): HttpResponse
     {
         return $this->legal($code, 'privacy_policy', 'Privacy policy');
     }
@@ -233,15 +233,18 @@ class LinkPageController extends Controller
     /**
      * The imprint of the label: who is behind its pages. A label that has written none has no such page.
      */
-    public function imprint(string $code): View
+    public function imprint(string $code): HttpResponse
     {
         return $this->legal($code, 'imprint', 'Imprint');
     }
 
     /**
      * A text the label wrote for the visitors of its pages, on a page of its own.
+     * The text may hold a picture by its address, as Markdown allows: the page is
+     * told to load nothing from anywhere else, so a visitor's browser asks no other
+     * site for one, as the privacy policy says of these pages.
      */
-    private function legal(string $code, string $field, string $name): View
+    private function legal(string $code, string $field, string $name): HttpResponse
     {
         $page = LinkPage::findByCode($code) ?? abort(404);
         $page->load(['release.artist:id,name', 'release.artists:id,name', "release.label:id,name,{$field}"]);
@@ -249,13 +252,13 @@ class LinkPageController extends Controller
 
         abort_if(blank($label->{$field}), 404);
 
-        return view('link-page-legal', [
+        return response()->view('link-page-legal', [
             'page' => $page,
             'label' => $label,
             'name' => $name,
             // What the label wrote is text, never markup of its own. A line of it stays a line: an address is written one below the other.
             'text' => Str::markdown((string) $label->{$field}, ['html_input' => 'escape', 'allow_unsafe_links' => false, 'renderer' => ['soft_break' => "<br>\n"]]),
-        ]);
+        ])->header('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'");
     }
 
     /**

@@ -95,7 +95,7 @@ test('the page that asks says where the access goes and what the app could do', 
         ->assertInertia(fn (Assert $page) => $page
             ->component('auth/oauth-authorize')
             ->where('client.name', 'Example Assistant')
-            ->where('sentTo', 'claude.ai')
+            ->where('sentTo', 'claude.ai/api/mcp/auth_callback')
             ->where('onThisComputer', false)
             ->where('user', ['name' => 'Zoe Example', 'email' => 'zoe@example.com'])
             ->where('worksIn', 'Example Records')

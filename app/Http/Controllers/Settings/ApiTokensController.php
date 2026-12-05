@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ApiTokenRequest;
 use App\Models\ApiToken;
 use App\Support\CurrentLabel;
+use App\Support\OAuthConsent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,7 +47,7 @@ class ApiTokensController extends Controller
                 ->map(fn (Collection $tokens, string $client): array => [
                     'id' => $client,
                     'name' => $tokens->first()->client?->name,
-                    'sent_to' => parse_url((string) ($tokens->first()->client->redirect_uris[0] ?? ''), PHP_URL_HOST) ?: null,
+                    'sent_to' => OAuthConsent::sentTo((string) ($tokens->first()->client->redirect_uris[0] ?? '')) ?: null,
                     'connected_at' => $tokens->min('created_at')?->toIso8601String(),
                     'last_used_at' => $tokens->max('last_used_at')?->toIso8601String(),
                 ])

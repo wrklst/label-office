@@ -7,6 +7,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetCurrentLabel;
+use App\Http\Middleware\ThrottleRequestsPerRoute;
 use App\Http\Middleware\UseTokenLabel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -59,6 +60,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'label' => SetCurrentLabel::class,
             'label.admin' => EnsureLabelAdmin::class,
             'label.token' => UseTokenLabel::class,
+            'throttle' => ThrottleRequestsPerRoute::class,
             'scope' => CheckTokenForAnyScope::class,
             'terms' => EnsureTermsAccepted::class,
             'service' => EnsureServiceEnabled::class,

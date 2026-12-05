@@ -35,13 +35,11 @@ class OAuthConsent
 
         $labels = $user->labels()->wherePivot('role', LabelRole::Admin->value)->orderBy('name')->get();
         $target = (string) ($request->query('redirect_uri') ?? ($client->redirect_uris[0] ?? ''));
-        $scheme = (string) parse_url($target, PHP_URL_SCHEME);
-        $host = (string) parse_url($target, PHP_URL_HOST);
 
         return Inertia::render('auth/oauth-authorize', [
             'client' => ['id' => (string) $client->getKey(), 'name' => $client->name],
-            'sentTo' => in_array($scheme, ['http', 'https'], true) ? $host : "{$scheme}://{$host}",
-            'onThisComputer' => in_array($host, ['localhost', '127.0.0.1', '[::1]'], true),
+            'sentTo' => self::sentTo($target),
+            'onThisComputer' => in_array(parse_url($target, PHP_URL_HOST), ['localhost', '127.0.0.1', '[::1]'], true),
             'authToken' => $parameters['authToken'] ?? '',
             'csrfToken' => csrf_token(),
             'user' => $user->only(['name', 'email']),
@@ -49,5 +47,18 @@ class OAuthConsent
             'worksIn' => ($labels->firstWhere('id', $user->current_label_id) ?? $labels->first())?->name,
             'labelsRun' => $labels->count(),
         ])->toResponse($request);
+    }
+
+    /**
+     * Where an app has its access sent, as a person reads it: the site
+     * and the page on it, since a site can have a page that passes on
+     * what it is given; for an app on a device, its own kind of address.
+     */
+    public static function sentTo(string $address): string
+    {
+        $parts = parse_url($address) ?: [];
+        $place = ($parts['host'] ?? '').(isset($parts['port']) ? ":{$parts['port']}" : '').rtrim($parts['path'] ?? '', '/');
+
+        return in_array($parts['scheme'] ?? '', ['http', 'https', ''], true) ? $place : "{$parts['scheme']}://{$place}";
     }
 }

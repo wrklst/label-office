@@ -312,6 +312,18 @@ test('a label saves its privacy policy and takes it away again', function () {
     expect($label->refresh()->privacy_policy)->toBeNull();
 });
 
+test('a request that names the text of the privacy policy or the imprint otherwise is refused and takes nothing away', function (string $route, string $field) {
+    $label = Label::factory()->create([$field => 'Ours.']);
+    $this->actingAs(labelAdmin($label));
+
+    $this->put(route($route), ['text' => 'Other words'])->assertSessionHasErrors($field);
+
+    expect($label->refresh()->{$field})->toBe('Ours.');
+})->with([
+    'privacy policy' => ['label-settings.privacy', 'privacy_policy'],
+    'imprint' => ['label-settings.imprint', 'imprint'],
+]);
+
 test('a privacy policy that still has parts of the example nobody wrote is not published', function () {
     $label = Label::factory()->create(['privacy_policy' => 'Before.']);
 

@@ -150,7 +150,8 @@ class LabelSettingsController extends Controller
     {
         [$unfinished, $saved, $removed] = $messages;
         $text = $request->validate(
-            [$field => ['nullable', 'string', 'max:20000', 'not_regex:/'.preg_quote(PrivacyPolicyExample::UNFINISHED, '/').'/']],
+            // Named and empty takes the text away; not named at all, as by a program that calls the field something else, changes nothing.
+            [$field => ['present', 'nullable', 'string', 'max:20000', 'not_regex:/'.preg_quote(PrivacyPolicyExample::UNFINISHED, '/').'/']],
             ["{$field}.not_regex" => $unfinished],
         )[$field] ?? null;
 

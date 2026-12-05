@@ -387,7 +387,9 @@ test('a page links to the privacy policy of its label once the label has written
         ->assertSee('href="'.$page->url().'"', false)
         ->assertDontSee('<script>alert(1)</script>', false)
         ->assertSee('more')
-        ->assertDontSee('href="javascript:', false);
+        ->assertDontSee('href="javascript:', false)
+        // A picture named by an address of another site is never asked for.
+        ->assertHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'");
     $this->get(route('link-pages.privacy', 'SDG22HJK'))->assertNotFound();
 });
 

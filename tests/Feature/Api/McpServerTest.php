@@ -4,30 +4,6 @@ use App\Enums\ApiAccess;
 use App\Models\Artist;
 use App\Models\Label;
 use App\Models\Release;
-use Illuminate\Testing\TestResponse;
-
-/**
- * Send the MCP server one message, signed in with the token.
- *
- * @param  array<string, mixed>  $params
- */
-function mcp(string $token, string $method, array $params = []): TestResponse
-{
-    return withApiToken($token)->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params], ['Accept' => 'application/json, text/event-stream']);
-}
-
-/**
- * Call a tool of the MCP server and answer with what it said.
- *
- * @param  array<string, mixed>  $arguments
- * @return array{text: string, failed: bool}
- */
-function mcpTool(string $token, string $name, array $arguments = []): array
-{
-    $result = mcp($token, 'tools/call', ['name' => $name, 'arguments' => $arguments])->assertOk()->json('result');
-
-    return ['text' => $result['content'][0]['text'] ?? '', 'failed' => $result['isError'] ?? false];
-}
 
 test('the MCP server asks whoever has no token to sign in and says where', function () {
     $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])

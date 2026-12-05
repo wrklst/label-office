@@ -61,8 +61,10 @@ export default function OAuthAuthorize({
             <div className="space-y-6 text-sm">
                 <div className="space-y-3 rounded-xl border bg-card p-4">
                     <p>
-                        <span className="font-medium">{client.name}</span> asks
-                        to act as you.
+                        <span className="font-medium break-words">
+                            {client.name}
+                        </span>{' '}
+                        asks to act as you.
                     </p>
                     <dl className="grid gap-2">
                         <div>

@@ -185,7 +185,7 @@ test('an admin sees the apps connected to their own account only', function () {
             ->where('apps', [[
                 'id' => $app->client_id,
                 'name' => 'Example Assistant',
-                'sent_to' => 'assistant.example.com',
+                'sent_to' => 'assistant.example.com/callback',
                 'connected_at' => '2026-12-04T10:00:00+00:00',
                 'last_used_at' => null,
             ]]));

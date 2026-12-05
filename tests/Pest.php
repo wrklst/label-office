@@ -20,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Vite;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /*
@@ -111,6 +112,29 @@ function withApiToken(string $token): TestCase
     Auth::forgetGuards();
 
     return test()->withToken($token);
+}
+
+/**
+ * Send the MCP server one message, signed in with the token.
+ *
+ * @param  array<string, mixed>  $params
+ */
+function mcp(string $token, string $method, array $params = []): TestResponse
+{
+    return withApiToken($token)->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params], ['Accept' => 'application/json, text/event-stream']);
+}
+
+/**
+ * Call a tool of the MCP server and answer with what it said.
+ *
+ * @param  array<string, mixed>  $arguments
+ * @return array{text: string, failed: bool}
+ */
+function mcpTool(string $token, string $name, array $arguments = []): array
+{
+    $result = mcp($token, 'tools/call', ['name' => $name, 'arguments' => $arguments])->assertOk()->json('result');
+
+    return ['text' => $result['content'][0]['text'] ?? '', 'failed' => $result['isError'] ?? false];
 }
 
 /**
