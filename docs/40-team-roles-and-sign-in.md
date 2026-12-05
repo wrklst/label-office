@@ -59,7 +59,7 @@ A role belongs to the combination of a person and a label. There are two.
 
 |                                                  | Admin                | Payee               |
 | ------------------------------------------------ | -------------------- | ------------------- |
-| Dashboard, catalog, releases, files              | Yes                  | No                  |
+| Dashboard, reports, catalog, releases, files     | Yes                  | No                  |
 | Imports, transactions, periods, payouts          | Yes                  | No                  |
 | Contracts, payees, ledgers                       | Yes                  | No                  |
 | Profitability, overheads, optional tools         | Yes                  | No                  |

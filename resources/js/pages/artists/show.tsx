@@ -21,7 +21,11 @@ import { Tabs } from '@/components/tabs';
 import type { PlayerTrack } from '@/components/player/player-store';
 import { ReleaseActions } from '@/components/player/track-actions';
 import { RecordLink } from '@/components/record-link';
-import { IncomeReport, MoversPanel } from '@/components/income-report';
+import {
+    IncomeReport,
+    MoversPanel,
+    ReportLinks,
+} from '@/components/income-report';
 import type { Movers, Report } from '@/components/income-report';
 import { SegmentedBar } from '@/components/segmented-bar';
 import { Button } from '@/components/ui/button';
@@ -152,6 +156,7 @@ export default function ShowArtist({
             description={`${plural(releases.total, 'release')}, ${plural(tracks.total, 'track')}.`}
             actions={
                 <>
+                    <ReportLinks query={{ artist: artist.id }} />
                     <FormDialog
                         title={`Edit ${artist.name}`}
                         form={ArtistController.update.form(artist.id)}

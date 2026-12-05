@@ -1,6 +1,6 @@
 # Reports and play counts
 
-Every page that has income shows it in the same report: the dashboard for the whole label, and the pages of a release, a track, an artist, an import and a period for their part of it. Play counts are what the platforms themselves say was played; the report holds them against your statements, on the dashboard and on the release, track and artist pages once you imported some. The import and period pages show the income only.
+Every page that has income shows it in the same report: the dashboard for the whole label at a glance, **Reports** for the whole label or any part of it in full, and the pages of a release, a track, an artist, an import and a period for their part of it. Play counts are what the platforms themselves say was played; the report holds them against your statements, on the dashboard, in **Reports** and on the release, track and artist pages once you imported some. The import and period pages show the income only.
 
 ## The dashboard
 
@@ -18,11 +18,117 @@ The first page after signing in. Until a first statement is imported it says **N
     | N periods ended and not created yet                 | **Accounting → Periods**, where one button creates them; see [Periods due](32-periods-statements-and-payouts.md#periods-due)       |
     | N statements not invoiced yet                       | **Importing → Invoices**; see [Invoicing distributors](13-invoicing-distributors.md)                                               |
 
-- Four tiles for the chosen dates: **Income**, **Expenses**, **Net** (income plus expenses) and **Transactions** (how many).
-- **Where the money went**: what was paid before deductions and what was kept on the way; see [Importing statements](10-importing-statements.md).
-- The report, and the panel **Releases by income**.
+- The main figures for the chosen dates, as tiles; see [The main figures](#the-main-figures). Under a figure is how it went against the span of the same length right before, such as "▼ -22% against the span before". Nothing is said where there was nothing before.
+- **How the income developed**, the chart of the report, with **Open the report**.
+- **Releases by income**, the eight with the most, with **All releases**.
 
-**By sale date** or **By paid date** decides which date of a transaction counts, and **From** and **To** the range. Until you choose other dates the dashboard shows the last twelve months; the note "Without dates: the last twelve months." next to the dates says so. An empty **From** or **To** goes back to that default. A **To** before **From** matches nothing. The dates are the browser's own date fields, so they are written the way your browser is set to; the rest of the page always writes dates as `19 Nov 2026`. The transaction list and the profitability report have the same control, but without dates they cover all time.
+The dashboard is the glimpse; everything on it opens **Reports** on the same dates. A tile opens it narrowed to what the tile is of: **Downloads** to downloads, **Streams on statements** to streams, **Per stream** to streams listed by track, **Counted by the platforms** to the tracks, **Expenses** and **Net** to the months. **Not on statements yet** opens **Importing → Play counts**.
+
+**By sale date** or **By paid date** decides which date of a transaction counts, and **From** and **To** the range. Until you choose other dates the dashboard shows the last twelve months; the note "Without dates: the last twelve months." next to the dates says so. An empty **From** or **To** goes back to that default. A **To** before **From** matches nothing. The dates are the browser's own date fields, so they are written the way your browser is set to; the rest of the page always writes dates as `19 Nov 2026`. **Reports**, the transaction list and the profitability report have the same control, but without dates they cover all time.
+
+## Reports
+
+**Reports**, under **Dashboard** in the sidebar, is one page for every question of the kind "what did this bring in, and what was played for it". It shows the whole label until you narrow it.
+
+### The selection
+
+| Control                             | Narrows the report to                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Artist**                          | Everything booked on the artist's releases, and what their tracks earned on releases of others, in any role. |
+| **Release**                         | What is booked on the release.                                                                               |
+| **Track**                           | The track, with its other recordings of the same ISRC.                                                       |
+| **Platform**                        | One platform, however the statements spell it.                                                               |
+| **Kind of use**                     | Streams, downloads, use in videos, records and merchandise, rights and licences, or other.                   |
+| **By sale date** / **By paid date** | Which date of a transaction counts.                                                                          |
+| **From**, **To**                    | The dates. **All time**, this year and last year set them with one click.                                    |
+| A country                           | Click a country under **Where it was**. It then stands beside the dates; the cross takes it away.            |
+
+Every choice is in the address of the page, so a report can be bookmarked or sent to another admin of the label as a link, and the browser's back button goes one step back. **Clear filters** brings back the whole label.
+
+Play counts are plays of a track on a platform on a day. They say nothing by country and nothing of downloads: narrowed to a country, or to a kind of use other than streams, the report shows the income only.
+
+### The main figures
+
+| Tile                         | Shows                                                                                                                                                      |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Income**                   | What came in, and from how many transactions. Transfers are no income.                                                                                     |
+| **Expenses**                 | What was booked as an expense on the selection.                                                                                                            |
+| **Net**                      | Income plus expenses.                                                                                                                                      |
+| **Downloads**                | Downloads sold, what they brought in and what one brought in.                                                                                              |
+| **Streams on statements**    | The streams the statements paid for, and what they brought in.                                                                                             |
+| **Per stream**               | Income from streams divided by the streams on statements.                                                                                                  |
+| **Counted by the platforms** | Plays from the platforms' own figures, and how many of them are on statements for the same months. Only once play counts were imported.                    |
+| **Not on statements yet**    | An estimate of what is still to come: the plays counted after a platform's last statement, at what a counted play of that platform paid so far. See below. |
+
+### What a counted play paid
+
+A platform counts every play, and pays months later for those above its thresholds. So a count of 10,000 plays is not 10,000 times the rate per stream. The report works out what a counted play was worth so far:
+
+- For each platform it takes the months the label has a statement with streams for. A month the label has no statement for yet is left out, a month where a track was played but not paid is not.
+- **A counted play paid** is the income from streams in those months divided by the plays counted in them. It is lower than **Per stream** by the plays the platform did not pay for.
+- **Not on statements yet** are the plays counted after the last month the label has a statement of that platform for, valued at that rate.
+
+The rate is the selection's own: for a release it is what a counted play of that release paid. Where a platform counted plays but has paid nothing in the selection, there is no rate and no value, only the plays.
+
+It is an estimate. A platform's rate differs by country and subscription, the latest days of a count are still filling up, and a platform with few paid streams so far gives a rate that says little. Read it as "about this much is on its way", not as a claim on anyone.
+
+#### Example
+
+Spotify counted 6,600 plays of "Example Track" from January to March, and the statements for those months have 6,000 streams and €18.00. **Per stream** reads €0.003 and **A counted play paid** €0.002727. In April and May Spotify counted another 2,000 plays and no statement has arrived. **Not on statements yet** reads 2,000 plays, ≈ €5.45.
+
+### The catalogue
+
+The table **The catalogue** lists the selection by **Releases**, **Tracks**, **Artists**, **Months** or **Years**, with what was counted, paid and spent side by side:
+
+| Column                    | Meaning                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| **Counted by platforms**  | Plays from the platforms' own figures.                                       |
+| **Streams on statements** | Streams the statements paid for; under the number what they brought in.      |
+| **Per stream**            | Income from streams divided by streams.                                      |
+| **Downloads**             | Downloads sold; under the number what they brought in.                       |
+| **Other income**          | Everything that is neither a stream nor a download: videos, records, rights. |
+| **Income**                | All of it.                                                                   |
+| **Expenses**, **Net**     | What was booked as an expense on the row, and what is left.                  |
+
+**Columns** switches the groups **Streams**, **Downloads**, **Other income** and **Costs** off and on. Click a heading to sort. The last row, **Whole selection**, is the selection itself and not the sum of the rows, because rows can overlap:
+
+- Listed by artist, music with several artists counts for each of them.
+- Listed by release, the plays of a track on several releases count for each of them; a count knows the track, not the release it was played on.
+
+What has no release, no track or no artist is one row of its own: **No release**, **Not on a track**, **No artist**. Label costs that belong to no release are under **No release**.
+
+### Drilling in
+
+Click a row to narrow the report to it. The catalogue then lists the next level:
+
+| Click     | The report is narrowed to | and lists                                  |
+| --------- | ------------------------- | ------------------------------------------ |
+| An artist | the artist                | their releases                             |
+| A release | the release               | its tracks                                 |
+| A track   | the track                 | its months                                 |
+| A year    | that year                 | its months                                 |
+| A month   | that month                | the releases, or the tracks of the release |
+
+The arrow beside a name opens the page of the release, track or artist instead. In the same way a click on a platform under **Platforms**, on a kind under **What it was** and on a country under **Where it was** narrows the report to it. Everything on the page follows: the tiles, the chart, the platforms and the catalogue are always the same lines.
+
+**Transactions** at the top opens the transaction list for the same dates, release, track and platform. It is not offered once the report is narrowed to an artist, a kind of use or a country, which the transaction list cannot be narrowed to.
+
+Below the catalogue the page has **Platforms**, **What it was** and **Where it was** as described under [The report](#the-report), and **Where the money went**: what was paid before deductions and what was kept on the way; see [Importing statements](10-importing-statements.md).
+
+### PDF
+
+**PDF** at the top of **Reports** downloads the report as it stands, with its dates and everything it is narrowed to. The pages of an artist, a release and a track have the buttons **Report** and **PDF** for the report of that record.
+
+| The report is narrowed to       | Title          | File                                 |
+| ------------------------------- | -------------- | ------------------------------------ |
+| Nothing, or a platform or dates | Label report   | `label-report-example-records.pdf`   |
+| An artist                       | Artist report  | `artist-report-example-artist.pdf`   |
+| A release                       | Release report | `release-report-example-release.pdf` |
+| A track                         | Track report   | `track-report-example-track.pdf`     |
+
+It holds the main figures, the income, streams and counted plays month by month, the platforms with what a counted play paid and what is not on statements yet, the kinds of use, the countries, and the catalogue in the listing chosen on the page, up to 200 rows. Amounts are in the label's currency. It says what it covers under its title, such as "1 Jan 2026 – 31 Dec 2026, by sale date · Release: Example Release".
+
+The PDF is the label's own view: it shows all income of the selection before anyone's share. What a payee is owed is on their statement; see [Periods, statements and payouts](32-periods-statements-and-payouts.md).
 
 ## The report
 
@@ -33,6 +139,8 @@ The first page after signing in. Until a first statement is imported it says **N
 | **Income**     | What each platform brought in per month.                       |
 | **Streams**    | How many streams the statements report per month.              |
 | **Per stream** | What one stream paid on each platform, as a line per platform. |
+
+Once play counts are imported, **Streams** draws a dashed line over the columns: **Counted by the platforms**, what the platforms counted themselves in each month. Where the line runs above the columns, plays were counted that no statement has paid for, or not yet.
 
 Point at a month to read its figures, and at a platform to follow it through the chart. The eight platforms with the most income have a colour of their own; the rest are **Other**. A platform has the same colour on every page.
 
@@ -55,7 +163,7 @@ Statements name platforms in many ways. `Apple` and `Apple/iTunes` are one row, 
 
 **Where it was.** The twelve countries with the most income.
 
-**Releases by income** (dashboard and artist page, the twelve with the most) and **Tracks by income** (release page, up to 30). Each row has a line of its last twelve months, the column **Last three months** held against the three before (with the change in per cent), **Streams**, **Per stream** and **Income**. A row that earned nothing in the last three months is marked **quiet**.
+**Releases by income** (dashboard, the eight with the most, and artist page, the twelve with the most) and **Tracks by income** (release page, up to 30). Each row has a line of its last twelve months, the column **Last three months** held against the three before (with the change in per cent), **Streams**, **Per stream** and **Income**. A row that earned nothing in the last three months is marked **quiet**.
 
 ### Example
 
@@ -128,10 +236,12 @@ A newer file replaces earlier counts of the same track and platform for the days
 Below the upload, **Importing → Play counts** shows what was counted, drawn like the income report:
 
 - **How the plays developed**: the counted plays month by month, stacked by platform.
-- **Platforms**: what each platform counted (**Counted by the platform**), its **Share**, its **Trend**, the streams the statements have for the same months (**On statements**, with their share of the count), and the days the count covers (**Counted from** and **to**).
+- **Platforms**: what each platform counted (**Counted by the platform**), its **Share**, its **Trend**, the streams the statements have for the same months (**On statements**, with their share of the count), what a counted play paid so far (**A counted play paid**), the plays counted since the platform's last statement with their estimated value (**Not on statements yet**; see [What a counted play paid](#what-a-counted-play-paid)), and the days the count covers (**Counted from** and **to**).
 - **Releases by plays** and **Tracks by plays**: the twelve that were played most, each with its last twelve months, the **Last three months** held against the three before and the **Counted** total. A track on several releases counts for the release it came out on first.
 
 Click a platform in **Platforms** to see what was played most on it alone: the page moves to **Tracks by plays on {platform}**, and **Releases by plays** is narrowed the same way. The chart and the table of platforms keep showing all of them, so another platform is one click away. **All platforms**, or a second click on the platform, brings back the plays of all of them.
+
+**Against the income, in Reports** at the top opens **Reports** listed by track, on the platform chosen here, where the plays stand beside what the statements paid.
 
 Country and playlist are not kept, so there is no breakdown by them.
 

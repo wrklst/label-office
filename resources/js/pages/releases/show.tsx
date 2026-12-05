@@ -8,7 +8,11 @@ import type { PlatformLinksProps } from '@/components/platform-links';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { Pencil, Plus } from 'lucide-react';
 import { Amount } from '@/components/amount';
-import { IncomeReport, MoversPanel } from '@/components/income-report';
+import {
+    IncomeReport,
+    MoversPanel,
+    ReportLinks,
+} from '@/components/income-report';
 import type { Movers, Report } from '@/components/income-report';
 import { DatabaseRecords } from '@/components/database-records';
 import { DeliveryMenu } from '@/components/delivery-menu';
@@ -301,6 +305,7 @@ export default function ShowRelease({
             }
             actions={
                 <>
+                    <ReportLinks query={{ release: release.id }} />
                     <DeliveryMenu releaseId={release.id} />
                     <Button variant="outline" asChild>
                         <Link

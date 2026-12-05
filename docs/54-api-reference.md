@@ -327,6 +327,13 @@ Addresses are relative to `/api/v1`. **Token** is the least access a token needs
 | `GET` | `/releases/{release}/subvert-package` | Read | The cover and one audio file per track as the single ZIP file Subvert's uploader takes. When something is missing the release page says what, instead of a download that Subvert would reject. |
 | `GET` | `/releases/{release}/zebralution-package` | Read | Zebralution's metadata sheet filled in, the cover, and the WAV masters in the folder and under the names its FTP server asks for. When Zebralution would send the release back, the release page says why instead. |
 
+## Reports
+
+| Method | Address | Token | What it does |
+| --- | --- | --- | --- |
+| `GET` | `/reports` | Read | The list of reports, as its page shows it. |
+| `GET` | `/reports/pdf` | Read | The report of the selection as a PDF: of the label, an artist, a release or a track. |
+
 ## Royalty Tools
 
 | Method | Address | Token | What it does |

@@ -5,15 +5,13 @@ namespace App\Http\Controllers;
 use App\Enums\ImportStatus;
 use App\Models\DataImport;
 use App\Models\Item;
-use App\Models\PlayCount;
 use App\Models\Release;
 use App\Models\Transaction;
 use App\Services\Catalog\PlatformTitles;
 use App\Services\Reports\IncomeReport;
-use App\Services\Royalties\MoneyFlow;
+use App\Services\Reports\Selection;
 use App\Services\Royalties\PeriodSchedule;
 use App\Support\DateRange;
-use App\Support\Decimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,24 +29,17 @@ class DashboardController extends Controller
         $from = $range->from;
         $to = $range->to;
 
-        $selection = fn () => $range->apply(Transaction::query());
-
-        $byType = $selection()->toBase()->selectRaw('type, SUM(converted_total) as total, COUNT(*) as transactions')->groupBy('type')->get()->keyBy('type');
+        $selection = new Selection($range);
+        // The same number of days right before the range, to say which way the figures went.
+        $first = CarbonImmutable::parse($from);
+        $before = $selection->during(new DateRange($first->subDays((int) $first->diffInDays(CarbonImmutable::parse($to)) + 1)->toDateString(), $first->subDay()->toDateString(), $range->paid));
 
         return Inertia::render('dashboard', [
             'filters' => $range->toArray(),
-            'totals' => [
-                'income' => Decimal::parse($byType['income']->total ?? 0) ?? '0',
-                'expense' => Decimal::parse($byType['expense']->total ?? 0) ?? '0',
-                'transactions' => (int) $byType->sum('transactions'),
-            ],
-            'flow' => MoneyFlow::of($selection()),
-            'report' => IncomeReport::of(
-                $selection(),
-                PlayCount::query()->where('period_end', '>=', $from)->where('period_start', '<=', $to),
-                $dateColumn,
-            ),
-            'movers' => IncomeReport::movers($selection(), 'release_id', dateColumn: $dateColumn),
+            'figures' => IncomeReport::figures($selection->transactions(), $selection->plays()),
+            'before' => IncomeReport::figures($before->transactions(), $before->plays()),
+            'report' => IncomeReport::of($selection->transactions(), $selection->plays(), $dateColumn),
+            'movers' => IncomeReport::movers($selection->transactions(), 'release_id', 8, $dateColumn),
             'attention' => [
                 'unassigned_items' => Item::query()->whereNull('release_id')->count(),
                 'releases_without_contract' => Release::query()->withoutContract()->count(),

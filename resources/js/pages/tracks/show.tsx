@@ -7,7 +7,7 @@ import AirplayResearchController from '@/actions/App/Http/Controllers/AirplayRes
 import TrackController from '@/actions/App/Http/Controllers/TrackController';
 import { Amount } from '@/components/amount';
 import { DeleteButton } from '@/components/delete-button';
-import { IncomeReport } from '@/components/income-report';
+import { IncomeReport, ReportLinks } from '@/components/income-report';
 import type { Report } from '@/components/income-report';
 import { EmptyState, Notice, Page, Panel, Stat } from '@/components/page';
 import { Pagination } from '@/components/pagination';
@@ -185,6 +185,7 @@ export default function ShowTrack({
             }
             actions={
                 <>
+                    <ReportLinks query={{ track: track.id }} />
                     {track.audio_file_id && (
                         <TrackActions
                             track={{

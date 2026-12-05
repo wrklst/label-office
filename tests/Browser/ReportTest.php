@@ -6,7 +6,14 @@ use App\Models\Release;
 use App\Models\Track;
 use App\Models\Transaction;
 
-test('the dashboard draws how income developed by platform and what a stream paid', function () {
+/**
+ * A label whose one release was streamed on Spotify and Apple Music and
+ * sold on Bandcamp in three months, with what Spotify counted itself.
+ *
+ * @return array{label: Label, release: Release, track: Track}
+ */
+function streamedLabel(): array
+{
     $label = Label::factory()->create(['name' => 'Example Records']);
     $release = Release::factory()->create(['label_id' => $label->id, 'name' => 'Example Release']);
     $track = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'name' => 'Example Track']);
@@ -19,19 +26,52 @@ test('the dashboard draws how income developed by platform and what a stream pai
     }
 
     PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'platform' => 'spotify', 'plays' => 6600, 'period_start' => '2026-01-01', 'period_end' => '2026-03-31']);
-    $this->actingAs(labelAdmin($label));
+
+    return compact('label', 'release', 'track');
+}
+
+test('the dashboard draws how income developed by platform, and a figure opens the report narrowed to it', function () {
+    $this->actingAs(labelAdmin(streamedLabel()['label']));
 
     $page = visit('/dashboard?from=2026-01-01&to=2026-12-31')
         ->assertSee('How the income developed')
         ->assertSee('Apple Music')
-        ->assertSee('Counted by the platform')
+        ->assertSee('Counted by the platforms')
         ->assertSee('6,600')
         ->assertSee('Releases by income')
-        ->assertPresent('[data-development="total"] [data-month="2026-03"]')
-        ->assertPresent('[data-platform="spotify"] svg');
+        ->assertPresent('[data-development="total"] [data-month="2026-03"]');
 
-    $page->press('Per stream')
+    // "Per stream" is a figure above the chart too: the one pressed is the chart's.
+    $page->click('[aria-label="What the chart shows"] button:has-text("Per stream")')
         ->assertPresent('[data-development="rate"] svg path')
+        ->click('[data-stat="Streams on statements"]')
+        ->assertPathIs('/reports')
+        ->assertQueryStringHas('kind', 'streams')
+        ->assertQueryStringHas('from', '2026-01-01')
+        ->assertSee('The catalogue')
+        ->assertNoJavaScriptErrors();
+});
+
+test('the report holds the plays the platforms counted against the income, and a row, a platform or a kind narrows it', function () {
+    ['label' => $label, 'release' => $release, 'track' => $track] = streamedLabel();
+    $this->actingAs(labelAdmin($label));
+
+    visit('/reports')
+        ->assertSee('The catalogue')
+        ->assertSee('Whole selection')
+        ->assertPresent('[data-platform="spotify"] svg')
+        ->click('[aria-label="What the chart shows"] button:has-text("Streams")')
+        ->assertPresent('[data-development="streams"] [data-lines="counted"] path')
+        // A release leads to its tracks, a track to its months.
+        ->click("[data-catalogue=\"release\"] [data-row=\"{$release->id}\"]")
+        ->assertQueryStringHas('release', (string) $release->id)
+        ->assertPresent("[data-catalogue=\"track\"] [data-row=\"{$track->id}\"]")
+        ->click("[data-catalogue=\"track\"] [data-row=\"{$track->id}\"]")
+        ->assertQueryStringHas('track', (string) $track->id)
+        ->assertPresent('[data-catalogue="month"] [data-row="2026-03"]')
+        ->click('[data-platform="spotify"] button')
+        ->assertQueryStringHas('platform', 'spotify')
+        ->assertDontSee('Apple Music')
         ->assertNoJavaScriptErrors();
 });
 

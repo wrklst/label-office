@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Upload, X } from 'lucide-react';
+import { ChartColumn, Upload, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import PlayCountController from '@/actions/App/Http/Controllers/PlayCountController';
 import { DeleteButton } from '@/components/delete-button';
@@ -26,6 +26,7 @@ import type { SortDirection } from '@/hooks/use-table-sort';
 import { count, date, month, percent, quantity } from '@/lib/format';
 import { create as createImport } from '@/routes/data-imports';
 import { index } from '@/routes/play-counts';
+import { index as reports } from '@/routes/reports';
 import type { Paginated } from '@/types';
 
 type Span = { from: string; until: string; counted: number; paid: number };
@@ -248,6 +249,23 @@ export default function PlayCounts({
         <Page
             title="Play counts"
             description="What the platforms themselves say was played: how it developed, on which platform, and which releases and tracks it was. Held against the streams on your statements."
+            actions={
+                <Button variant="outline" asChild>
+                    <Link
+                        href={reports({
+                            query: {
+                                by: 'track',
+                                ...(filters.platform
+                                    ? { platform: filters.platform }
+                                    : {}),
+                            },
+                        })}
+                    >
+                        <ChartColumn />
+                        Against the income, in Reports
+                    </Link>
+                </Button>
+            }
         >
             <Panel
                 title="Import a file"

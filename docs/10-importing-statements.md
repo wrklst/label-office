@@ -60,7 +60,7 @@ A statement reports what the label receives. Some also say what was paid in the 
 | **Kept by distributors, platforms and agencies** | The part the contract share leaves to Zebralution              | Bandcamp's revenue share                                 | "Total RightzAudio"                      |
 | **Kept by payment providers**                    | not reported                                                   | The payment provider's fee                               | not reported                             |
 
-The import page, every period and the dashboard add these up in the panel **Where the money went**:
+The import page, every period and **Reports** add these up in the panel **Where the money went**:
 
 | Line                                                                   | Example    |
 | ---------------------------------------------------------------------- | ---------- |

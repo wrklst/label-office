@@ -1,12 +1,13 @@
-import { MoneyFlow } from '@/components/money-flow';
-import type { Flow } from '@/components/money-flow';
 import { Link } from '@inertiajs/react';
 import { Upload } from 'lucide-react';
-import { Amount } from '@/components/amount';
 import { DateRange } from '@/components/date-range';
-import { IncomeReport, MoversPanel } from '@/components/income-report';
-import type { Movers, Report } from '@/components/income-report';
-import { EmptyState, Notice, Page, Stat } from '@/components/page';
+import {
+    IncomeReport,
+    KeyFigures,
+    MoversPanel,
+} from '@/components/income-report';
+import type { Figures, Movers, Report } from '@/components/income-report';
+import { EmptyState, Notice, Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { index as catalog } from '@/routes/catalog';
@@ -17,14 +18,16 @@ import {
 import { index as invoices } from '@/routes/invoices';
 import { index as items } from '@/routes/items';
 import { index as periods } from '@/routes/periods';
+import { index as reports } from '@/routes/reports';
 import { index as tracks } from '@/routes/tracks';
 import { index as transactions } from '@/routes/transactions';
-import { count, plural } from '@/lib/format';
+import { plural } from '@/lib/format';
 
 type Props = {
     filters: { from: string; to: string; date: 'paid' | null };
-    totals: { income: string; expense: string; transactions: number };
-    flow: Flow;
+    figures: Figures;
+    /** The same figures of the same number of days right before the range. */
+    before: Figures;
     report: Report;
     movers: Movers;
     attention: {
@@ -41,13 +44,21 @@ type Props = {
 
 export default function Dashboard({
     filters,
-    totals,
-    flow,
+    figures,
+    before,
     report,
     movers,
     attention,
     hasData,
 }: Props) {
+    // Every figure opens the report on the same dates, narrowed to what the figure is of.
+    const range = {
+        from: filters.from,
+        to: filters.to,
+        ...(filters.date ? { date: filters.date } : {}),
+    };
+    const report_ = (narrowed: Record<string, string> = {}) =>
+        reports({ query: { ...range, ...narrowed } });
     const todo = [
         attention.unassigned_items > 0 && {
             text: `${plural(attention.unassigned_items, 'item')} not assigned to a release`,
@@ -126,33 +137,35 @@ export default function Dashboard({
                 </Notice>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Stat label="Income" value={<Amount value={totals.income} />} />
-                <Stat
-                    label="Expenses"
-                    value={<Amount value={totals.expense} />}
-                />
-                <Stat
-                    label="Net"
-                    value={
-                        <Amount
-                            value={
-                                Number(totals.income) + Number(totals.expense)
-                            }
-                        />
-                    }
-                />
-                <Stat label="Transactions" value={count(totals.transactions)} />
-            </div>
+            <KeyFigures
+                figures={figures}
+                report={report}
+                before={before}
+                link={report_}
+            />
 
-            <MoneyFlow flow={flow} />
-
-            <IncomeReport report={report} empty="No income in this range." />
+            <IncomeReport
+                report={report}
+                empty="No income in this range."
+                brief
+                actions={
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={report_()}>Open the report</Link>
+                    </Button>
+                }
+            />
 
             <MoversPanel
                 movers={movers}
                 to="release"
                 title="Releases by income"
+                actions={
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={report_({ by: 'release' })}>
+                            All releases
+                        </Link>
+                    </Button>
+                }
             />
         </Page>
     );

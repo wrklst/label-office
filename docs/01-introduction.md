@@ -10,6 +10,7 @@ Label Office is royalty accounting and release management for independent record
 - **Keeps the catalog together.** Every release holds its metadata, cover, audio masters and documents. Audio plays in the browser.
 - **Tracks airplay.** Radio plays from neighbouring rights statements are listed per track and can be researched on the web.
 - **Reads play counts.** Streams and plays per track and platform come in from a play counts file and show up on the dashboard and on release, track and artist pages.
+- **Reports on any part of the catalog.** One report holds income, streams, downloads and counted plays side by side, for the label, an artist, a release or a track, on screen and as a PDF.
 - **Keeps the label's own costs.** Overheads are entered once or as recurring costs, in any currency, with receipts you can enter by hand or have read by an AI service.
 - **Works with the services you use.** Zebralution, Bandcamp, Subvert and Rightz Audio each have a switch under **Settings → Connections**; a service the label does not work with is hidden.
 

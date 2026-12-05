@@ -57,7 +57,10 @@ export function SegmentedBar({
     className,
     active,
     onActive,
+    choose,
 }: {
+    /** Makes the name of a part a button, for a page that narrows itself to the part chosen. */
+    choose?: (position: number) => void;
     /** The part pointed at, by its place in `segments`, when the page names the parts itself. */
     active?: number | null;
     onActive?: (position: number | null) => void;
@@ -138,7 +141,17 @@ export function SegmentedBar({
                                 className="size-2.5 shrink-0 self-center rounded-sm"
                                 style={{ backgroundColor: part.colour }}
                             />
-                            <span>{part.label}</span>
+                            {choose ? (
+                                <button
+                                    type="button"
+                                    className="underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
+                                    onClick={() => choose(part.position)}
+                                >
+                                    {part.label}
+                                </button>
+                            ) : (
+                                <span>{part.label}</span>
+                            )}
                             <span className="text-muted-foreground tabular-nums">
                                 {format(part.value)} · {share(part.value)}
                             </span>

@@ -6,6 +6,7 @@ import {
     BookMarked,
     BookOpenText,
     CalendarRange,
+    ChartColumn,
     Coins,
     Disc3,
     FileSignature,
@@ -60,6 +61,7 @@ import { index as playCounts } from '@/routes/play-counts';
 import { index as portal } from '@/routes/portal';
 import { index as profitability } from '@/routes/profitability';
 import { index as releases } from '@/routes/releases';
+import { index as reports } from '@/routes/reports';
 import { index as mechanicals } from '@/routes/royalty-tools/mechanicals';
 import { index as ppd } from '@/routes/royalty-tools/ppd';
 import { index as reserves } from '@/routes/royalty-tools/reserves';
@@ -71,11 +73,15 @@ import { index as transactions } from '@/routes/transactions';
  * The groups are the chapters of the handbook of the same name, in its
  * order: the catalog the label works with every day first, then who gets
  * paid on what terms, the money coming in, the money going out, and what
- * the label is left with. Dashboard stands above them, the Handbook below.
+ * the label is left with. Dashboard and Reports, which cover all of them,
+ * stand above, the Handbook below.
  */
 const adminGroups: NavGroup[] = [
     {
-        items: [{ title: 'Dashboard', href: dashboard(), icon: LayoutGrid }],
+        items: [
+            { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
+            { title: 'Reports', href: reports(), icon: ChartColumn },
+        ],
     },
     {
         title: 'Catalog',

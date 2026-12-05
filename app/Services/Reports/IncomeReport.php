@@ -8,6 +8,7 @@ use App\Support\Platforms;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as BaseBuilder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,9 +22,15 @@ use Illuminate\Support\Facades\DB;
  *     key: string, name: string, position: int, total: float, streams: float, stream_total: float,
  *     downloads: float, download_total: float, other_units: float,
  *     plays: int|null, plays_from: string|null, plays_to: string|null, reported_streams: float|null,
- *     series: array{total: array<int, float>, streams: array<int, float>, stream_total: array<int, float>},
+ *     per_play: float|null, pending_plays: float|null, pending_total: float|null,
+ *     series: array{total: array<int, float>, streams: array<int, float>, stream_total: array<int, float>, plays: array<int, float>},
  * }
  * @phpstan-type Mover array{id: int, label: string, total: float, streams: float, stream_total: float, recent: float, before: float, series: array<int, float>}
+ * @phpstan-type Figures array{income: float, expense: float, net: float, transactions: int, streams: float, stream_total: float, downloads: float, download_total: float, plays: int|null}
+ * @phpstan-type Row array{
+ *     id: int|string|null, label: string, hint: string|null, plays: float|null, streams: float, stream_total: float,
+ *     downloads: float, download_total: float, other_total: float, income: float, expense: float, net: float,
+ * }
  */
 class IncomeReport
 {
@@ -51,7 +58,16 @@ class IncomeReport
             ->selectRaw("{$month} as month, retailer, format, SUM(converted_total) as total, SUM(quantity) as units")
             ->groupByRaw("{$month}, retailer, format")->get();
 
-        $months = self::between($rows->min('month'), $rows->max('month'));
+        // A count over several days is booked in the month it ends. Only a count that lies inside one month can be
+        // held against that month's statement: an export without dates is one count on the day it was uploaded.
+        $ends = self::month('play_counts.period_end');
+        $whole = self::month('play_counts.period_start')." = {$ends} AND NOT (play_counts.period_start = play_counts.period_end AND DATE(play_counts.period_end) = DATE(play_counts.created_at))";
+        $counts = $plays?->clone()->toBase()
+            ->selectRaw("{$ends} as month, platform, MIN(period_start) as starts, MAX(period_end) as ends, SUM(plays) as plays, SUM(CASE WHEN {$whole} THEN plays ELSE 0 END) as held")
+            ->groupByRaw("{$ends}, platform")->get() ?? collect();
+
+        // The months of the statements and of the counts: counts run ahead of statements, and the chart shows by how far.
+        $months = self::between(collect([$rows->min('month'), $counts->min('month')])->filter()->min(), collect([$rows->max('month'), $counts->max('month')])->filter()->max());
         $place = array_flip($months);
         $order = array_flip(array_keys(Platforms::names()));
         $empty = array_fill(0, count($months), 0.0);
@@ -88,22 +104,51 @@ class IncomeReport
             $kinds[$kind]['units'] = self::sum($kinds[$kind]['units'], $units);
         }
 
-        foreach ($plays?->clone()->toBase()->selectRaw('platform, MIN(period_start) as starts, MAX(period_end) as ends, SUM(plays) as plays')->groupBy('platform')->get() ?? [] as $counted) {
+        $held = [];
+
+        foreach ($counts as $counted) {
             $key = (string) $counted->platform;
             $entry = $platforms[$key] ?? self::platform($key, Platforms::names()[$key] ?? Platforms::of(null)['name'], $order, $empty);
-            $from = substr((string) $counted->starts, 0, 7);
-            $to = substr((string) $counted->ends, 0, 7);
-            $reported = 0.0;
+            $at = $place[$counted->month];
+            $first = substr((string) $counted->starts, 0, 10);
+            $final = substr((string) $counted->ends, 0, 10);
 
-            // Statements are monthly, so the months the count touches are held against it.
+            $entry['plays'] = (int) $entry['plays'] + (int) $counted->plays;
+            $entry['plays_from'] = $entry['plays_from'] === null ? $first : min($entry['plays_from'], $first);
+            $entry['plays_to'] = $entry['plays_to'] === null ? $final : max($entry['plays_to'], $final);
+            $entry['series']['plays'][$at] = self::sum($entry['series']['plays'][$at], (float) $counted->plays);
+            $held[$key][$at] = (float) $counted->held;
+            $platforms[$key] = $entry;
+        }
+
+        $covered = $held === [] ? [] : self::statementMonths($dateColumn);
+
+        foreach ($held as $key => $comparable) {
+            $entry = $platforms[$key];
+            $from = substr((string) $entry['plays_from'], 0, 7);
+            $to = substr((string) $entry['plays_to'], 0, 7);
+            $last = ($covered[$key] ?? []) === [] ? null : max(array_keys($covered[$key]));
+            $reported = $paid = $counted = $pending = 0.0;
+
             foreach ($months as $at => $name) {
+                // Statements are monthly, so the months the count touches are held against it.
                 $reported = self::sum($reported, $name >= $from && $name <= $to ? $entry['series']['streams'][$at] : 0.0);
+
+                if (isset($covered[$key][$name]) && ($comparable[$at] ?? 0.0) > 0) {
+                    $paid = self::sum($paid, $entry['series']['stream_total'][$at]);
+                    $counted = self::sum($counted, $comparable[$at]);
+                } elseif ($last !== null && $name > $last) {
+                    $pending = self::sum($pending, $comparable[$at] ?? 0.0);
+                }
             }
 
-            $entry['plays'] = (int) $counted->plays;
-            $entry['plays_from'] = substr((string) $counted->starts, 0, 10);
-            $entry['plays_to'] = substr((string) $counted->ends, 0, 10);
             $entry['reported_streams'] = $reported;
+            // What the statements paid for the plays counted in the months they cover: a month a statement has, in which
+            // the selection was paid nothing, counts too, so plays under a platform's minimum lower the figure.
+            $entry['per_play'] = $counted > 0 ? $paid / $counted : null;
+            // What was counted after the platform's last statement is still to come, at that rate.
+            $entry['pending_plays'] = $last === null ? null : $pending;
+            $entry['pending_total'] = $last === null || $entry['per_play'] === null ? null : round($pending * $entry['per_play'], 4);
             $platforms[$key] = $entry;
         }
 
@@ -157,6 +202,9 @@ class IncomeReport
                 $entry['plays_from'] = $compared['plays_from'];
                 $entry['plays_to'] = $compared['plays_to'];
                 $entry['reported_streams'] = $compared['reported_streams'];
+                $entry['per_play'] = $compared['per_play'];
+                $entry['pending_plays'] = $compared['pending_plays'];
+                $entry['pending_total'] = $compared['pending_total'];
 
                 $platforms[] = $entry;
             }
@@ -165,6 +213,188 @@ class IncomeReport
         usort($platforms, fn (array $a, array $b): int => $b['plays'] <=> $a['plays']);
 
         return ['months' => $months, 'total' => 0.0, 'platforms' => $platforms, 'kinds' => [], 'regions' => []];
+    }
+
+    /**
+     * The main figures of a selection: what came in and went out, the
+     * streams and downloads the statements paid for, and what the
+     * platforms counted. The tiles of the dashboard, of the report and of
+     * its PDF are these.
+     *
+     * @param  Builder<Transaction>  $transactions
+     * @param  Builder<PlayCount>|null  $plays
+     * @return Figures
+     */
+    public static function figures(Builder $transactions, ?Builder $plays = null): array
+    {
+        $figures = ['income' => 0.0, 'expense' => 0.0, 'net' => 0.0, 'transactions' => 0, 'streams' => 0.0, 'stream_total' => 0.0, 'downloads' => 0.0, 'download_total' => 0.0, 'plays' => null];
+
+        foreach ($transactions->clone()->toBase()->selectRaw('type, format, SUM(converted_total) as total, SUM(quantity) as units, COUNT(*) as entries')->groupBy('type', 'format')->get() as $row) {
+            $figures['transactions'] += (int) $row->entries;
+
+            if ($row->type === 'income') {
+                $kind = Platforms::kind($row->format);
+                $figures['income'] = self::sum($figures['income'], (float) $row->total);
+
+                if ($kind === Platforms::STREAMS) {
+                    $figures['streams'] = self::sum($figures['streams'], (float) $row->units);
+                    $figures['stream_total'] = self::sum($figures['stream_total'], (float) $row->total);
+                } elseif ($kind === Platforms::DOWNLOADS) {
+                    $figures['downloads'] = self::sum($figures['downloads'], (float) $row->units);
+                    $figures['download_total'] = self::sum($figures['download_total'], (float) $row->total);
+                }
+            } elseif ($row->type === 'expense') {
+                $figures['expense'] = self::sum($figures['expense'], (float) $row->total);
+            }
+        }
+
+        $figures['net'] = self::sum($figures['income'], $figures['expense']);
+        $figures['plays'] = $plays === null ? null : (int) $plays->clone()->sum('plays');
+
+        return $figures;
+    }
+
+    /**
+     * The catalogue of a selection side by side: for every release,
+     * track, artist, month or year what the platforms counted, what the
+     * statements paid for streams and for downloads, what else came in
+     * and what it cost.
+     *
+     * Music with several artists counts for each of them, and the plays
+     * of a track on several releases for each of those, so such rows add
+     * up to more than the selection: its own total is figures().
+     *
+     * @param  Builder<Transaction>  $transactions
+     * @param  Builder<PlayCount>|null  $plays
+     * @param  'release'|'track'|'artist'|'month'|'year'  $by
+     * @param  'timestamp'|'paid_timestamp'  $dateColumn
+     * @return list<Row>
+     */
+    public static function catalogue(Builder $transactions, ?Builder $plays, string $by, string $dateColumn = 'timestamp'): array
+    {
+        $dated = in_array($by, ['month', 'year'], true);
+        $month = self::month($dateColumn);
+        $counted = self::month('play_counts.period_end');
+        // ponytail: every group of the selection is read and folded here; group and page in the database once a label has tens of thousands of tracks.
+        $booked = $transactions->clone()->whereIn('type', ['income', 'expense'])->whereNotNull('converted_total')->toBase()
+            ->selectRaw(($dated ? "{$month} as month" : 'release_id, track_id').', type, format, SUM(converted_total) as total, SUM(quantity) as units')
+            ->groupByRaw(($dated ? $month : 'release_id, track_id').', type, format')->get();
+        $played = $plays === null ? collect() : $plays->clone()->toBase()
+            ->selectRaw(($dated ? "{$counted} as month" : 'track_id').', SUM(plays) as plays')->groupByRaw($dated ? $counted : 'track_id')->get();
+
+        // Looked up by id; 0 stands for "none", which no record has.
+        $tracks = $dated ? [] : DB::table('tracks')->whereIn('id', $booked->pluck('track_id')->concat($played->pluck('track_id'))->filter()->unique())
+            ->orderBy('id')->get(['id', 'name', 'isrc', 'artist_id'])->keyBy('id')->all();
+        // Entries of one recording that were not merged are one row, under the first of them.
+        $recording = [];
+
+        foreach ($tracks as $track) {
+            $recording[$track->isrc ?? "track {$track->id}"] ??= (int) $track->id;
+        }
+
+        $of = fn (?int $track): ?int => isset($tracks[$track ?? 0]) ? $recording[$tracks[$track]->isrc ?? "track {$track}"] : null;
+        $onReleases = $by === 'release' ? self::linked('release_track', 'track_id', 'release_id', array_keys($tracks)) : [];
+        $releases = DB::table('releases')->whereIn('id', $dated ? [] : $booked->pluck('release_id')->concat(array_merge(...array_values($onReleases)))->filter()->unique())
+            ->get(['id', 'name', 'catalog_number', 'artist_id'])->keyBy('id')->all();
+        $onTrack = $by === 'artist' ? self::linked('artist_track', 'track_id', 'artist_id', array_keys($tracks)) : [];
+        $onRelease = $by === 'artist' ? self::linked('artist_release', 'release_id', 'artist_id', array_keys($releases)) : [];
+        // Everyone a release and a track are by: their main artists and their further credits.
+        $artistsOf = fn (?int $release, ?int $track): array => array_values(array_unique(array_filter([
+            ($releases[$release ?? 0] ?? null)?->artist_id, ...($onRelease[$release ?? 0] ?? []),
+            ($tracks[$track ?? 0] ?? null)?->artist_id, ...($onTrack[$track ?? 0] ?? []),
+        ])));
+
+        $rows = [];
+        $blank = [
+            'label' => '', 'hint' => null, 'plays' => $plays === null ? null : 0.0, 'streams' => 0.0, 'stream_total' => 0.0,
+            'downloads' => 0.0, 'download_total' => 0.0, 'other_total' => 0.0, 'income' => 0.0, 'expense' => 0.0, 'net' => 0.0,
+        ];
+
+        foreach ($booked as $line) {
+            $keys = match ($by) {
+                'release' => [$line->release_id],
+                'track' => [$of($line->track_id)],
+                'artist' => $artistsOf($line->release_id, $line->track_id) ?: [null],
+                'year' => [$line->month === null ? null : substr((string) $line->month, 0, 4)],
+                default => [$line->month],
+            };
+            $kind = Platforms::kind($line->format);
+            $total = (float) $line->total;
+
+            foreach ($keys as $key) {
+                $at = (string) $key;
+                $rows[$at] ??= ['id' => $key, ...$blank];
+                $rows[$at]['net'] = self::sum($rows[$at]['net'], $total);
+
+                if ($line->type === 'expense') {
+                    $rows[$at]['expense'] = self::sum($rows[$at]['expense'], $total);
+
+                    continue;
+                }
+
+                $rows[$at]['income'] = self::sum($rows[$at]['income'], $total);
+
+                if ($kind === Platforms::STREAMS) {
+                    $rows[$at]['streams'] = self::sum($rows[$at]['streams'], (float) $line->units);
+                    $rows[$at]['stream_total'] = self::sum($rows[$at]['stream_total'], $total);
+                } elseif ($kind === Platforms::DOWNLOADS) {
+                    $rows[$at]['downloads'] = self::sum($rows[$at]['downloads'], (float) $line->units);
+                    $rows[$at]['download_total'] = self::sum($rows[$at]['download_total'], $total);
+                } else {
+                    $rows[$at]['other_total'] = self::sum($rows[$at]['other_total'], $total);
+                }
+            }
+        }
+
+        foreach ($played as $count) {
+            $keys = match ($by) {
+                'release' => ($onReleases[$count->track_id ?? 0] ?? []) ?: [null],
+                'track' => [$of($count->track_id)],
+                'artist' => $artistsOf(null, $count->track_id) ?: [null],
+                'year' => [substr((string) $count->month, 0, 4)],
+                default => [$count->month],
+            };
+
+            foreach ($keys as $key) {
+                $at = (string) $key;
+                $rows[$at] ??= ['id' => $key, ...$blank];
+                $rows[$at]['plays'] = self::sum((float) $rows[$at]['plays'], (float) $count->plays);
+            }
+        }
+
+        $artists = DB::table('artists')->whereIn('id', $by === 'artist' ? array_filter(array_keys($rows)) : array_filter(array_column([...$tracks, ...$releases], 'artist_id')))->pluck('name', 'id')->all();
+
+        foreach ($rows as $at => $entry) {
+            $record = match ($by) {
+                'release' => $releases[$entry['id'] ?? 0] ?? null,
+                'track' => $tracks[$entry['id'] ?? 0] ?? null,
+                default => null,
+            };
+            $rows[$at]['label'] = match (true) {
+                $record !== null => (string) $record->name,
+                $by === 'artist' && $entry['id'] !== null => (string) ($artists[$entry['id']] ?? ''),
+                $dated && $entry['id'] !== null => (string) $entry['id'],
+                default => ['release' => 'No release', 'track' => 'Not on a track', 'artist' => 'No artist'][$by] ?? 'Without a date',
+            };
+            $rows[$at]['hint'] = isset($record->artist_id, $artists[$record->artist_id]) ? (string) $artists[$record->artist_id] : null;
+        }
+
+        $rows = array_values($rows);
+        usort($rows, fn (array $a, array $b): int => $dated ? [$b['id'] ?? ''] <=> [$a['id'] ?? ''] : [$b['income'], $b['plays'] ?? 0] <=> [$a['income'], $a['plays'] ?? 0]);
+
+        return $rows;
+    }
+
+    /**
+     * The ids in one column of a link table, by the ids in the other.
+     *
+     * @param  array<int|string>  $ids
+     * @return array<int|string, array<int>>
+     */
+    private static function linked(string $table, string $by, string $column, array $ids): array
+    {
+        return DB::table($table)->whereIn($by, $ids)->get([$by, $column])->groupBy($by)
+            ->map(fn (Collection $links): array => $links->pluck($column)->map(fn (mixed $id): int => (int) $id)->all())->all();
     }
 
     /**
@@ -283,6 +513,29 @@ class IncomeReport
     }
 
     /**
+     * The months the label's statements have streams of each platform
+     * for, whatever a report is narrowed to: a track that was paid
+     * nothing in a month a statement covers was not paid, and is not
+     * still waiting for its statement.
+     *
+     * @param  'timestamp'|'paid_timestamp'  $dateColumn
+     * @return array<string, array<string, true>> Month names by platform key.
+     */
+    private static function statementMonths(string $dateColumn): array
+    {
+        $month = self::month($dateColumn);
+        $covered = [];
+
+        foreach (self::income(Transaction::query())->whereNotNull($dateColumn)->where('quantity', '>', 0)->selectRaw("{$month} as month, retailer, format")->distinct()->get() as $row) {
+            if (Platforms::kind($row->format) === Platforms::STREAMS) {
+                $covered[Platforms::of($row->retailer)['key']][(string) $row->month] = true;
+            }
+        }
+
+        return $covered;
+    }
+
+    /**
      * @param  Builder<Transaction>  $transactions
      */
     private static function income(Builder $transactions): BaseBuilder
@@ -304,7 +557,8 @@ class IncomeReport
             'position' => $order[$key] ?? count($order) + crc32($key) % 24,
             'total' => 0.0, 'streams' => 0.0, 'stream_total' => 0.0, 'downloads' => 0.0, 'download_total' => 0.0, 'other_units' => 0.0,
             'plays' => null, 'plays_from' => null, 'plays_to' => null, 'reported_streams' => null,
-            'series' => ['total' => $empty, 'streams' => $empty, 'stream_total' => $empty],
+            'per_play' => null, 'pending_plays' => null, 'pending_total' => null,
+            'series' => ['total' => $empty, 'streams' => $empty, 'stream_total' => $empty, 'plays' => $empty],
         ];
     }
 

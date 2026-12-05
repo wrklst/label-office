@@ -60,11 +60,11 @@ A Zebralution or Rightz Audio statement is paid only once you have invoiced it. 
 
 Where each date is used:
 
-| Place                                                                 | Date used                                          |
-| --------------------------------------------------------------------- | -------------------------------------------------- |
-| Periods, statements, balances                                         | Paid date, always                                  |
-| Mechanicals, PPD and reserves tools                                   | Paid date, always                                  |
-| Dashboard, profitability report, transaction list (**From** / **To**) | Sale date by default; can be switched to paid date |
+| Place                                                                              | Date used                                          |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Periods, statements, balances                                                      | Paid date, always                                  |
+| Mechanicals, PPD and reserves tools                                                | Paid date, always                                  |
+| Dashboard, **Reports**, profitability report, transaction list (**From** / **To**) | Sale date by default; can be switched to paid date |
 
 ## Currencies and conversion
 

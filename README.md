@@ -131,6 +131,9 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
 - Play counts files, such as Zebralution's analytics export, are imported on
   their own and shown beside the income on the dashboard and on track and
   artist pages.
+- One report for the label, an artist, a release or a track: income, streams,
+  downloads and counted plays side by side, what a counted play paid and what
+  is not on a statement yet, narrowed by clicking and printed as a PDF.
 - Bandcamp sales can be fetched automatically through the Bandcamp API.
 - Buyer names, emails and addresses in Bandcamp reports are never stored.
 

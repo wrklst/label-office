@@ -5,11 +5,10 @@ namespace App\Models;
 use App\Enums\LabelRole;
 use App\Models\Concerns\BelongsToLabel;
 use App\Support\IncomingFile;
+use App\Support\Pdf;
 use App\Support\WorkingCopy;
 use Carbon\CarbonImmutable;
 use Database\Factories\AgreementFactory;
-use Dompdf\Dompdf;
-use Dompdf\Options;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -586,21 +585,8 @@ class Agreement extends Model
             .'<p class="hash">SHA-256 of the text of the agreement: '.e((string) $this->body_hash).'</p></div>'
             .'</body></html>';
 
-        $options = new Options;
-        // Nothing is fetched and nothing outside the text is read; what the library caches goes where the application may write.
-        $options->setIsRemoteEnabled(false);
-        $options->setIsPhpEnabled(false);
-        $options->setFontCache(storage_path('framework/cache'));
-        $options->setTempDir(storage_path('framework/cache'));
-
-        $pdf = new Dompdf($options);
-        $pdf->setPaper('A4');
-        $pdf->loadHtml($html, 'UTF-8');
-        $pdf->render();
         // Every page says which agreement it belongs to and where it stands in it.
-        $pdf->getCanvas()->page_text(62, 800, "Agreement {$this->id} · page {PAGE_NUM} of {PAGE_COUNT}", $pdf->getFontMetrics()->getFont('DejaVu Serif'), 7.5, [0.4, 0.4, 0.4]);
-
-        return (string) $pdf->output();
+        return Pdf::render($html, "Agreement {$this->id} · page {PAGE_NUM} of {PAGE_COUNT}", 'DejaVu Serif');
     }
 
     /**

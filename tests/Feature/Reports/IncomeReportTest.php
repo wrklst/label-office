@@ -29,7 +29,7 @@ test('a platform is one whatever statements call it, with what a stream and a do
         ->and($report['platforms'][1])->toMatchArray([
             'name' => 'Apple Music', 'total' => 2.1, 'streams' => 100.0, 'stream_total' => 0.5, 'downloads' => 2.0, 'download_total' => 1.6, 'plays' => null,
         ])
-        ->and($report['platforms'][1]['series'])->toBe(['total' => [0.5, 0.0, 1.6], 'streams' => [100.0, 0.0, 0.0], 'stream_total' => [0.5, 0.0, 0.0]])
+        ->and($report['platforms'][1]['series'])->toBe(['total' => [0.5, 0.0, 1.6], 'streams' => [100.0, 0.0, 0.0], 'stream_total' => [0.5, 0.0, 0.0], 'plays' => [0.0, 0.0, 0.0]])
         ->and(array_column($report['kinds'], 'total', 'key'))->toBe(['streams' => 0.5, 'downloads' => 1.6, 'physical' => 20.0])
         ->and($report['regions'][0])->toBe(['label' => 'DE', 'total' => 20.0, 'units' => 1.0]);
 });
@@ -62,6 +62,84 @@ test('what a platform counted itself is held against the streams on statements f
 
     expect($platforms['spotify'])->toMatchArray(['plays' => 500, 'plays_from' => '2026-01-01', 'plays_to' => '2026-02-28', 'reported_streams' => 400.0, 'streams' => 450.0])
         ->and($platforms['tidal'])->toMatchArray(['name' => 'Tidal', 'plays' => 12, 'reported_streams' => 0.0, 'total' => 0.0]);
+});
+
+test('a counted play is worth what the statements paid in the months they cover, and what was counted since is still to come', function () {
+    $label = Label::factory()->create();
+    $paid = Track::factory()->create(['label_id' => $label->id]);
+    $unpaid = Track::factory()->create(['label_id' => $label->id]);
+    $stream = ['label_id' => $label->id, 'track_id' => $paid->id, 'retailer' => 'Spotify', 'format' => 'Subscription Audio Stream'];
+    Transaction::factory()->create([...$stream, 'quantity' => 800, 'total' => '3', 'timestamp' => '2026-01-31']);
+    Transaction::factory()->create([...$stream, 'quantity' => 400, 'total' => '1', 'timestamp' => '2026-02-28']);
+
+    foreach ([$paid->id => 1000, $unpaid->id => 200] as $track => $plays) {
+        foreach (['2026-01-15', '2026-02-15', '2026-03-15'] as $day) {
+            PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $track, 'platform' => 'spotify', 'plays' => $plays, 'period_start' => $day, 'period_end' => $day]);
+        }
+    }
+
+    // An export without dates is one count on the day it was uploaded: no month to hold against a statement.
+    PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $paid->id, 'platform' => 'spotify', 'plays' => 5000, 'period_start' => now()->toDateString(), 'period_end' => now()->toDateString()]);
+    $of = fn (array $tracks) => collect(IncomeReport::of(Transaction::query()->whereIn('track_id', $tracks), PlayCount::query()->whereIn('track_id', $tracks)->where('period_end', '<', '2026-06-01'))['platforms'])->keyBy('key')['spotify'];
+
+    expect($of([$paid->id, $unpaid->id]))->toMatchArray(['plays' => 3600, 'per_play' => 4 / 2400, 'pending_plays' => 1200.0, 'pending_total' => 2.0])
+        ->and($of([$paid->id, $unpaid->id])['series']['plays'])->toBe([1200.0, 1200.0, 1200.0])
+        // A track the statements paid nothing for in the months they cover has nothing to come either.
+        ->and($of([$unpaid->id]))->toMatchArray(['plays' => 600, 'per_play' => 0.0, 'pending_plays' => 200.0, 'pending_total' => 0.0])
+        ->and(collect(IncomeReport::of(Transaction::query()->where('label_id', $label->id), PlayCount::query()->where('label_id', $label->id))['platforms'])->keyBy('key')['spotify'])
+        ->toMatchArray(['plays' => 8600, 'per_play' => 4 / 2400, 'pending_plays' => 1200.0]);
+});
+
+test('the catalogue lists what was counted, paid and spent side by side, by release, track, artist, month or year', function () {
+    $label = Label::factory()->create();
+    $artist = Artist::factory()->create(['label_id' => $label->id, 'name' => 'Example Artist']);
+    $remixer = Artist::factory()->create(['label_id' => $label->id, 'name' => 'Example Remixer']);
+    $album = Release::factory()->create(['label_id' => $label->id, 'artist_id' => $artist->id, 'name' => 'Example Album']);
+    $single = Release::factory()->create(['label_id' => $label->id, 'artist_id' => $artist->id, 'name' => 'Example Single']);
+    $track = Track::factory()->create(['label_id' => $label->id, 'release_id' => $album->id, 'artist_id' => $artist->id, 'name' => 'Example Track']);
+    $remix = Track::factory()->create(['label_id' => $label->id, 'release_id' => $album->id, 'artist_id' => $artist->id, 'name' => 'Example Track (Example Remix)']);
+    $track->putOn($single->id);
+    $remix->artists()->attach($remixer->id, ['role' => 'remixer', 'position' => 1]);
+    $shared = ['label_id' => $label->id, 'release_id' => $album->id];
+    Transaction::factory()->create([...$shared, 'track_id' => $track->id, 'format' => 'Subscription Audio Stream', 'quantity' => 1000, 'total' => '3', 'timestamp' => '2025-12-31']);
+    Transaction::factory()->create([...$shared, 'track_id' => $remix->id, 'format' => 'Download Track', 'quantity' => 2, 'total' => '2', 'timestamp' => '2026-01-31']);
+    Transaction::factory()->create([...$shared, 'format' => 'LP', 'quantity' => 1, 'total' => '20', 'timestamp' => '2026-01-31']);
+    Transaction::factory()->create([...$shared, 'type' => 'expense', 'total' => '-5', 'timestamp' => '2026-01-31']);
+    Transaction::factory()->create([...$shared, 'type' => 'transfer', 'total' => '-100']);
+    PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => $track->id, 'plays' => 1500, 'period_start' => '2025-12-01', 'period_end' => '2025-12-31']);
+    PlayCount::factory()->create(['label_id' => $label->id, 'track_id' => null, 'plays' => 7]);
+    $by = fn (string $by) => collect(IncomeReport::catalogue(Transaction::query()->where('label_id', $label->id), PlayCount::query()->where('label_id', $label->id), $by))->keyBy('label');
+
+    expect($by('release')['Example Album'])->toBe([
+        'id' => $album->id, 'label' => 'Example Album', 'hint' => 'Example Artist', 'plays' => 1500.0, 'streams' => 1000.0, 'stream_total' => 3.0,
+        'downloads' => 2.0, 'download_total' => 2.0, 'other_total' => 20.0, 'income' => 25.0, 'expense' => -5.0, 'net' => 20.0,
+    ])
+        // The plays of a track count for every release it is on; what no track of the catalog was matched to stays apart.
+        ->and($by('release')['Example Single'])->toMatchArray(['plays' => 1500.0, 'income' => 0.0])
+        ->and($by('release')['No release'])->toMatchArray(['id' => null, 'plays' => 7.0])
+        ->and($by('track')['Example Track'])->toMatchArray(['id' => $track->id, 'hint' => 'Example Artist', 'plays' => 1500.0, 'streams' => 1000.0, 'income' => 3.0])
+        ->and($by('track')['Not on a track'])->toMatchArray(['id' => null, 'plays' => 7.0, 'other_total' => 20.0, 'expense' => -5.0, 'net' => 15.0])
+        // Everyone on a track or its release has it in their row.
+        ->and($by('artist')['Example Artist'])->toMatchArray(['id' => $artist->id, 'plays' => 1500.0, 'income' => 25.0, 'net' => 20.0])
+        ->and($by('artist')['Example Remixer'])->toMatchArray(['plays' => 0.0, 'downloads' => 2.0, 'income' => 2.0])
+        ->and($by('month')->keys()->all())->toBe(['2026-01', '2025-12'])
+        ->and($by('month')['2025-12'])->toMatchArray(['id' => '2025-12', 'plays' => 1500.0, 'streams' => 1000.0, 'income' => 3.0])
+        ->and($by('year')['2026'])->toMatchArray(['plays' => 7.0, 'income' => 22.0, 'expense' => -5.0, 'net' => 17.0]);
+});
+
+test('the main figures of a selection leave out what is no income and no expense', function () {
+    $label = Label::factory()->create();
+    $shared = ['label_id' => $label->id];
+    Transaction::factory()->create([...$shared, 'format' => 'Subscription Audio Stream', 'quantity' => 1000, 'total' => '3']);
+    Transaction::factory()->create([...$shared, 'format' => 'Download Album', 'quantity' => 2, 'total' => '16']);
+    Transaction::factory()->create([...$shared, 'format' => 'LP', 'quantity' => 1, 'total' => '20']);
+    Transaction::factory()->create([...$shared, 'type' => 'expense', 'total' => '-5']);
+    Transaction::factory()->create([...$shared, 'type' => 'transfer', 'total' => '-100']);
+    PlayCount::factory()->create([...$shared, 'plays' => 1200]);
+
+    expect(IncomeReport::figures(Transaction::query()->where('label_id', $label->id), PlayCount::query()->where('label_id', $label->id)))->toBe([
+        'income' => 39.0, 'expense' => -5.0, 'net' => 34.0, 'transactions' => 5, 'streams' => 1000.0, 'stream_total' => 3.0, 'downloads' => 2.0, 'download_total' => 16.0, 'plays' => 1200,
+    ])->and(IncomeReport::figures(Transaction::query()->where('label_id', $label->id))['plays'])->toBeNull();
 });
 
 test('what earned most comes with its last twelve months and whether it still moves', function () {

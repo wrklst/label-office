@@ -1,11 +1,15 @@
+import { Link, usePage } from '@inertiajs/react';
+import { ArrowUpRight, ChartColumn, FileDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Amount } from '@/components/amount';
-import { Panel } from '@/components/page';
+import { EmptyState, Panel, Stat } from '@/components/page';
 import { PlatformIcon } from '@/components/platform-icon';
 import { RecordLink, recordLinkClass } from '@/components/record-link';
 import { GREY, SegmentedBar, colourAt } from '@/components/segmented-bar';
+import { SortableHead } from '@/components/sortable-head';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
     Table,
     TableBody,
@@ -17,14 +21,19 @@ import {
 } from '@/components/ui/table';
 import {
     compact,
+    count,
     country,
     date,
     decimal,
     money,
     month,
+    percent,
     quantity,
 } from '@/lib/format';
+import { useTableSort } from '@/hooks/use-table-sort';
 import { cn } from '@/lib/utils';
+import { index as playCounts } from '@/routes/play-counts';
+import { index as reports, pdf as reportPdf } from '@/routes/reports';
 
 export type Report = {
     months: string[];
@@ -43,7 +52,17 @@ export type Report = {
         plays_from: string | null;
         plays_to: string | null;
         reported_streams: number | null;
-        series: { total: number[]; streams: number[]; stream_total: number[] };
+        /** What the statements paid for streams, for every play counted in the months they cover. */
+        per_play: number | null;
+        /** Plays counted after the platform's last statement, and what they should bring at that rate. */
+        pending_plays: number | null;
+        pending_total: number | null;
+        series: {
+            total: number[];
+            streams: number[];
+            stream_total: number[];
+            plays: number[];
+        };
     }[];
     kinds: { key: string; label: string; total: number; units: number }[];
     regions: { label: string | null; total: number; units: number }[];
@@ -62,6 +81,37 @@ export type Movers = {
         series: number[];
     }[];
 };
+
+/** The main figures of a selection, as IncomeReport::figures() has them. */
+export type Figures = {
+    income: number;
+    expense: number;
+    net: number;
+    transactions: number;
+    streams: number;
+    stream_total: number;
+    downloads: number;
+    download_total: number;
+    plays: number | null;
+};
+
+/** One release, track, artist, month or year of the catalogue. */
+export type CatalogueRow = {
+    id: number | string | null;
+    label: string;
+    hint: string | null;
+    plays: number | null;
+    streams: number;
+    stream_total: number;
+    downloads: number;
+    download_total: number;
+    other_total: number;
+    income: number;
+    expense: number;
+    net: number;
+};
+
+export type Grouping = 'release' | 'track' | 'artist' | 'month' | 'year';
 
 type Platform = Report['platforms'][number];
 type Metric = 'total' | 'streams' | 'rate';
@@ -87,6 +137,73 @@ function rate(income: number, streams: number): number | null {
     return streams > 0 ? income / streams : null;
 }
 
+/**
+ * The plays counted since each platform's last statement, and what they
+ * should bring at what a counted play paid so far: an estimate.
+ */
+export function pending(report: Report): { plays: number; total: number } {
+    return report.platforms.reduce(
+        (sum, platform) => ({
+            plays: sum.plays + (platform.pending_plays ?? 0),
+            total: sum.total + (platform.pending_total ?? 0),
+        }),
+        { plays: 0, total: 0 },
+    );
+}
+
+/**
+ * A row of buttons to switch between views, or to switch several things
+ * on and off when `pressed` is a list.
+ */
+export function Segments<T extends string>({
+    label,
+    options,
+    pressed,
+    onPress,
+    className,
+}: {
+    /** What the buttons switch, for screen readers. */
+    label: string;
+    options: { key: T; label: string }[];
+    pressed: T | T[];
+    onPress: (key: T) => void;
+    className?: string;
+}) {
+    return (
+        <div
+            role="group"
+            aria-label={label}
+            className={cn(
+                'inline-flex flex-wrap rounded-md border p-0.5 text-xs',
+                className,
+            )}
+        >
+            {options.map((entry) => {
+                const on = Array.isArray(pressed)
+                    ? pressed.includes(entry.key)
+                    : pressed === entry.key;
+
+                return (
+                    <button
+                        key={entry.key}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => onPress(entry.key)}
+                        className={cn(
+                            'rounded px-2.5 py-1 transition-colors',
+                            on
+                                ? 'bg-foreground text-background'
+                                : 'text-muted-foreground hover:text-foreground',
+                        )}
+                    >
+                        {entry.label}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
 /** False for the first frame, so bars and lines start empty and grow in. */
 function useGrown(): boolean {
     const [grown, setGrown] = useState(false);
@@ -106,6 +223,16 @@ function Dot({ colour }: { colour: string }) {
             aria-hidden
             className="size-2.5 shrink-0 rounded-sm"
             style={{ backgroundColor: colour }}
+        />
+    );
+}
+
+/** The dashed line of what the platforms counted, as its legend shows it. */
+function CountedMark() {
+    return (
+        <span
+            aria-hidden
+            className="w-3 shrink-0 border-t-2 border-dashed border-foreground"
         />
     );
 }
@@ -230,10 +357,39 @@ function Development({
     const totals = months.map((_, at) =>
         parts.reduce((total, part) => total + Math.max(part.values[at], 0), 0),
     );
-    const peak =
+    // What the platforms counted themselves is drawn over the streams the statements paid for.
+    const counted =
+        metric === 'streams' && !only
+            ? months.map((_, at) =>
+                  report.platforms.reduce(
+                      (total, platform) => total + platform.series.plays[at],
+                      0,
+                  ),
+              )
+            : [];
+    const lines =
         metric === 'rate'
-            ? Math.max(...parts.flatMap((part) => part.rates.map(Number)), 0)
-            : Math.max(...totals, 0);
+            ? parts.map((part) => ({
+                  key: part.key,
+                  colour: part.colour,
+                  values: part.rates,
+              }))
+            : counted.some((value) => value > 0)
+              ? [
+                    {
+                        key: 'counted',
+                        colour: 'currentColor',
+                        values: counted.map((value) =>
+                            value > 0 ? value : null,
+                        ),
+                    },
+                ]
+              : [];
+    const peak = Math.max(
+        ...(metric === 'rate' ? [] : totals),
+        ...lines.flatMap((line) => line.values.map(Number)),
+        0,
+    );
     const every = Math.ceil(months.length / 12);
     const figure = (value: number | null) =>
         value === null
@@ -245,31 +401,13 @@ function Development({
     return (
         <div className="grid gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                    role="group"
-                    aria-label="What the chart shows"
-                    className={cn(
-                        'inline-flex rounded-md border p-0.5 text-xs',
-                        only && 'invisible',
-                    )}
-                >
-                    {METRICS.map((entry) => (
-                        <button
-                            key={entry.key}
-                            type="button"
-                            aria-pressed={metric === entry.key}
-                            onClick={() => setMetric(entry.key)}
-                            className={cn(
-                                'rounded px-2.5 py-1 transition-colors',
-                                metric === entry.key
-                                    ? 'bg-foreground text-background'
-                                    : 'text-muted-foreground hover:text-foreground',
-                            )}
-                        >
-                            {entry.label}
-                        </button>
-                    ))}
-                </div>
+                <Segments
+                    label="What the chart shows"
+                    options={METRICS}
+                    pressed={metric}
+                    onPress={setMetric}
+                    className={only && 'invisible'}
+                />
                 <span className="text-xs text-muted-foreground tabular-nums">
                     {month_ === null
                         ? `${month(months[0])} – ${month(months[months.length - 1])}`
@@ -297,53 +435,6 @@ function Development({
                         </div>
                     ))}
                 </div>
-
-                {metric === 'rate' ? (
-                    <svg
-                        role="img"
-                        aria-label="What a stream paid, month by month, by platform"
-                        viewBox="0 0 100 100"
-                        preserveAspectRatio="none"
-                        className={cn(
-                            'absolute top-1.5 left-14 h-[calc(100%-1.625rem)] w-[calc(100%-3.5rem)]',
-                            WIPING,
-                        )}
-                        style={{
-                            clipPath: `inset(-4px ${grown ? -4 : 100}% -4px -4px)`,
-                        }}
-                    >
-                        {parts.map((part) => {
-                            // Each month sits over its column; a month alone between gaps is a dot.
-                            const path = part.rates
-                                .map((value, at) =>
-                                    value === null || peak <= 0
-                                        ? null
-                                        : `${at === 0 || part.rates[at - 1] === null ? 'M' : 'L'}${(((at + 0.5) / months.length) * 100).toFixed(2)},${(100 - (value / peak) * 100).toFixed(2)} l0,0`,
-                                )
-                                .filter((entry) => entry !== null)
-                                .join(' ');
-
-                            return (
-                                <path
-                                    key={part.key}
-                                    d={path}
-                                    fill="none"
-                                    stroke={part.colour}
-                                    strokeWidth={2}
-                                    strokeLinejoin="round"
-                                    strokeLinecap="round"
-                                    vectorEffect="non-scaling-stroke"
-                                    className={cn(
-                                        'transition-opacity',
-                                        pointed !== null &&
-                                            pointed !== part.key &&
-                                            'opacity-15',
-                                    )}
-                                />
-                            );
-                        })}
-                    </svg>
-                ) : null}
 
                 <div className="absolute inset-y-0 right-0 left-14 flex gap-0.5">
                     {months.map((name, at) => (
@@ -377,12 +468,72 @@ function Development({
                                         />
                                     ))}
                             </div>
-                            <span className="h-5 truncate pt-1 text-center text-[10px] text-muted-foreground">
-                                {at % every === 0 ? month(name) : ''}
+                            <span className="h-5 pt-1 text-[10px] text-muted-foreground">
+                                {/* A label may be wider than its column: it is centred under it and not cut. */}
+                                <span className="relative left-1/2 inline-block -translate-x-1/2 whitespace-nowrap">
+                                    {at % every === 0 ? month(name) : ''}
+                                </span>
                             </span>
                         </div>
                     ))}
                 </div>
+
+                {lines.length > 0 && (
+                    <svg
+                        role="img"
+                        aria-label={
+                            metric === 'rate'
+                                ? 'What a stream paid, month by month, by platform'
+                                : 'What the platforms counted, month by month'
+                        }
+                        data-lines={metric === 'rate' ? 'rate' : 'counted'}
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        className={cn(
+                            'pointer-events-none absolute top-1.5 left-14 h-[calc(100%-1.625rem)] w-[calc(100%-3.5rem)] text-foreground',
+                            WIPING,
+                        )}
+                        style={{
+                            clipPath: `inset(-4px ${grown ? -4 : 100}% -4px -4px)`,
+                        }}
+                    >
+                        {lines.map((line) => {
+                            // Each month sits over its column; a month alone between gaps is a dot.
+                            const path = line.values
+                                .map((value, at) =>
+                                    value === null || peak <= 0
+                                        ? null
+                                        : `${at === 0 || line.values[at - 1] === null ? 'M' : 'L'}${(((at + 0.5) / months.length) * 100).toFixed(2)},${(100 - (value / peak) * 100).toFixed(2)} l0,0`,
+                                )
+                                .filter((entry) => entry !== null)
+                                .join(' ');
+
+                            return (
+                                <path
+                                    key={line.key}
+                                    d={path}
+                                    fill="none"
+                                    stroke={line.colour}
+                                    strokeWidth={2}
+                                    strokeDasharray={
+                                        line.key === 'counted'
+                                            ? '5 4'
+                                            : undefined
+                                    }
+                                    strokeLinejoin="round"
+                                    strokeLinecap="round"
+                                    vectorEffect="non-scaling-stroke"
+                                    className={cn(
+                                        'transition-opacity',
+                                        pointed !== null &&
+                                            pointed !== line.key &&
+                                            'opacity-15',
+                                    )}
+                                />
+                            );
+                        })}
+                    </svg>
+                )}
 
                 {month_ !== null && (
                     <div
@@ -425,6 +576,17 @@ function Development({
                                         </span>
                                     </li>
                                 ))}
+                            {(counted[month_] ?? 0) > 0 && (
+                                <li className="mt-0.5 flex items-center gap-1.5 border-t pt-1.5">
+                                    <CountedMark />
+                                    <span className="min-w-0 flex-1 truncate">
+                                        Counted by the platforms
+                                    </span>
+                                    <span className="tabular-nums">
+                                        {quantity(counted[month_])}
+                                    </span>
+                                </li>
+                            )}
                         </ul>
                     </div>
                 )}
@@ -453,6 +615,12 @@ function Development({
                         {part.name}
                     </li>
                 ))}
+                {lines[0]?.key === 'counted' && (
+                    <li className="flex items-center gap-1.5">
+                        <CountedMark />
+                        Counted by the platforms
+                    </li>
+                )}
             </ul>
         </div>
     );
@@ -505,10 +673,26 @@ function Ranked({
 export function IncomeReport({
     report,
     empty,
+    brief = false,
+    actions,
+    drill,
+    children,
 }: {
     report: Report;
     /** Said in place of the report when the selection has no income. Without it nothing is shown. */
     empty?: string;
+    /** Only how the income developed, for a page that gives a glimpse and links to the rest. */
+    brief?: boolean;
+    /** Shown in the heading of the chart. */
+    actions?: ReactNode;
+    /** Narrows the page to a platform, a kind of use or a country that is clicked. */
+    drill?: {
+        platform: (key: string) => void;
+        kind: (key: string) => void;
+        region: (code: string) => void;
+    };
+    /** What the page shows of its own, between the chart and the platforms. */
+    children?: ReactNode;
 }) {
     const grown = useGrown();
     const [pointed, point] = useState<string | null>(null);
@@ -517,11 +701,16 @@ export function IncomeReport({
     );
 
     if (report.total <= 0 && !counted) {
-        return empty ? (
-            <Panel title="Income">
-                <p className="text-sm text-muted-foreground">{empty}</p>
-            </Panel>
-        ) : null;
+        return (
+            <>
+                {empty && (
+                    <Panel title="Income">
+                        <p className="text-sm text-muted-foreground">{empty}</p>
+                    </Panel>
+                )}
+                {children}
+            </>
+        );
     }
 
     // A platform keeps its colour wherever it appears: it follows its fixed place, not its rank here.
@@ -556,7 +745,12 @@ export function IncomeReport({
             {report.months.length > 0 && (
                 <Panel
                     title="How the income developed"
-                    description="Month by month and by platform. Point at a platform to follow it; switch to streams or to what a stream paid."
+                    description={
+                        brief
+                            ? 'Month by month and by platform.'
+                            : `Month by month and by platform. Point at a platform to follow it; switch to streams or to what a stream paid.${counted ? ' Under Streams the dashed line is what the platforms counted themselves.' : ''}`
+                    }
+                    actions={actions}
                 >
                     <Development
                         report={report}
@@ -568,208 +762,232 @@ export function IncomeReport({
                 </Panel>
             )}
 
-            <Panel
-                title="Platforms"
-                description={
-                    counted
-                        ? 'What each platform paid, per stream and per download, and its own play count held against the streams on the statements for the same months.'
-                        : 'What each platform paid, per stream and per download.'
-                }
-                flush
-            >
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Platform</TableHead>
-                            <TableHead className="text-right">Income</TableHead>
-                            <TableHead className="w-28">Share</TableHead>
-                            <TableHead className="text-right">
-                                Streams
-                            </TableHead>
-                            <TableHead className="text-right">
-                                Per stream
-                            </TableHead>
-                            <TableHead>Trend</TableHead>
-                            <TableHead className="text-right">
-                                Downloads
-                            </TableHead>
-                            <TableHead className="text-right">
-                                Per download
-                            </TableHead>
-                            {counted && (
-                                <>
-                                    <TableHead className="text-right">
-                                        Counted by the platform
-                                    </TableHead>
-                                    <TableHead className="text-right">
-                                        On statements
-                                    </TableHead>
-                                </>
-                            )}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {report.platforms.map((platform) => (
-                            <TableRow
-                                key={platform.key}
-                                data-platform={platform.key}
-                                onMouseEnter={() =>
-                                    point(
-                                        colours.has(platform.key)
-                                            ? platform.key
-                                            : 'other',
-                                    )
-                                }
-                                onMouseLeave={() => point(null)}
-                            >
-                                <TableCell>
-                                    <span className="flex items-center gap-2">
-                                        <Dot
-                                            colour={
-                                                colours.get(platform.key) ??
-                                                GREY
-                                            }
-                                        />
-                                        <PlatformIcon
-                                            platform={platform.key}
-                                            name={platform.name}
-                                        />
-                                        {platform.name}
-                                    </span>
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    <Amount value={platform.total} />
-                                </TableCell>
-                                <TableCell>
-                                    <div className="flex items-center gap-2">
-                                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                                            <div
-                                                className={cn(
-                                                    'h-full rounded-full',
-                                                    MOVING,
-                                                )}
-                                                style={{
-                                                    width: `${grown && report.total > 0 ? Math.max((platform.total / report.total) * 100, 0) : 0}%`,
-                                                    backgroundColor:
-                                                        colours.get(
-                                                            platform.key,
-                                                        ) ?? GREY,
-                                                }}
-                                            />
-                                        </div>
-                                        <span className="w-9 text-right text-xs text-muted-foreground tabular-nums">
-                                            {report.total > 0
-                                                ? `${Math.round((platform.total / report.total) * 100)}%`
-                                                : '–'}
-                                        </span>
-                                    </div>
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                    {platform.streams > 0
-                                        ? quantity(platform.streams)
-                                        : '–'}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    {each(
-                                        platform.stream_total,
-                                        platform.streams,
-                                    )}
-                                </TableCell>
-                                <TableCell>
-                                    <Sparkline
-                                        label={`What a stream on ${platform.name} paid, month by month`}
-                                        values={platform.series.stream_total.map(
-                                            (income, at) =>
-                                                rate(
-                                                    income,
-                                                    platform.series.streams[at],
-                                                ),
-                                        )}
-                                    />
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                    {platform.downloads > 0
-                                        ? quantity(platform.downloads)
-                                        : '–'}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    {each(
-                                        platform.download_total,
-                                        platform.downloads,
-                                    )}
-                                </TableCell>
+            {children}
+
+            {!brief && (
+                <Panel
+                    title="Platforms"
+                    description={
+                        counted
+                            ? 'What each platform paid, per stream and per download, and its own play count held against the streams on the statements for the same months.'
+                            : 'What each platform paid, per stream and per download.'
+                    }
+                    flush
+                >
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Platform</TableHead>
+                                <TableHead className="text-right">
+                                    Income
+                                </TableHead>
+                                <TableHead className="w-28">Share</TableHead>
+                                <TableHead className="text-right">
+                                    Streams
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    Per stream
+                                </TableHead>
+                                <TableHead>Trend</TableHead>
+                                <TableHead className="text-right">
+                                    Downloads
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    Per download
+                                </TableHead>
                                 {counted && (
                                     <>
-                                        <TableCell className="text-right tabular-nums">
-                                            {platform.plays === null ? (
-                                                <span className="text-muted-foreground">
-                                                    –
-                                                </span>
-                                            ) : (
-                                                <span
-                                                    title={`${date(platform.plays_from)} – ${date(platform.plays_to)}`}
-                                                >
-                                                    {quantity(platform.plays)}
-                                                </span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="text-right tabular-nums">
-                                            {platform.plays === null ||
-                                            platform.reported_streams ===
-                                                null ? (
-                                                <span className="text-muted-foreground">
-                                                    –
-                                                </span>
-                                            ) : (
-                                                <>
-                                                    {quantity(
-                                                        platform.reported_streams,
-                                                    )}
-                                                    {platform.plays > 0 && (
-                                                        <span className="ml-1.5 text-xs text-muted-foreground">
-                                                            {Math.round(
-                                                                (platform.reported_streams /
-                                                                    platform.plays) *
-                                                                    100,
-                                                            )}
-                                                            %
-                                                        </span>
-                                                    )}
-                                                </>
-                                            )}
-                                        </TableCell>
+                                        <TableHead className="text-right">
+                                            Counted by the platform
+                                        </TableHead>
+                                        <TableHead className="text-right">
+                                            On statements
+                                        </TableHead>
                                     </>
                                 )}
                             </TableRow>
-                        ))}
-                    </TableBody>
-                    <TableFooter>
-                        <TableRow>
-                            <TableCell>All platforms</TableCell>
-                            <TableCell className="text-right">
-                                <Amount value={report.total} />
-                            </TableCell>
-                            <TableCell />
-                            <TableCell className="text-right tabular-nums">
-                                {quantity(sums.streams)}
-                            </TableCell>
-                            <TableCell className="text-right">
-                                {each(sums.stream_total, sums.streams)}
-                            </TableCell>
-                            <TableCell />
-                            <TableCell className="text-right tabular-nums">
-                                {quantity(sums.downloads)}
-                            </TableCell>
-                            <TableCell className="text-right">
-                                {each(sums.download_total, sums.downloads)}
-                            </TableCell>
-                            {counted && <TableCell colSpan={2} />}
-                        </TableRow>
-                    </TableFooter>
-                </Table>
-            </Panel>
+                        </TableHeader>
+                        <TableBody>
+                            {report.platforms.map((platform) => (
+                                <TableRow
+                                    key={platform.key}
+                                    data-platform={platform.key}
+                                    onMouseEnter={() =>
+                                        point(
+                                            colours.has(platform.key)
+                                                ? platform.key
+                                                : 'other',
+                                        )
+                                    }
+                                    onMouseLeave={() => point(null)}
+                                >
+                                    <TableCell>
+                                        <span className="flex items-center gap-2">
+                                            <Dot
+                                                colour={
+                                                    colours.get(platform.key) ??
+                                                    GREY
+                                                }
+                                            />
+                                            <PlatformIcon
+                                                platform={platform.key}
+                                                name={platform.name}
+                                            />
+                                            {drill ? (
+                                                <button
+                                                    type="button"
+                                                    className={recordLinkClass}
+                                                    onClick={() =>
+                                                        drill.platform(
+                                                            platform.key,
+                                                        )
+                                                    }
+                                                >
+                                                    {platform.name}
+                                                </button>
+                                            ) : (
+                                                platform.name
+                                            )}
+                                        </span>
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <Amount value={platform.total} />
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                                                <div
+                                                    className={cn(
+                                                        'h-full rounded-full',
+                                                        MOVING,
+                                                    )}
+                                                    style={{
+                                                        width: `${grown && report.total > 0 ? Math.max((platform.total / report.total) * 100, 0) : 0}%`,
+                                                        backgroundColor:
+                                                            colours.get(
+                                                                platform.key,
+                                                            ) ?? GREY,
+                                                    }}
+                                                />
+                                            </div>
+                                            <span className="w-9 text-right text-xs text-muted-foreground tabular-nums">
+                                                {report.total > 0
+                                                    ? `${Math.round((platform.total / report.total) * 100)}%`
+                                                    : '–'}
+                                            </span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        {platform.streams > 0
+                                            ? quantity(platform.streams)
+                                            : '–'}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {each(
+                                            platform.stream_total,
+                                            platform.streams,
+                                        )}
+                                    </TableCell>
+                                    <TableCell>
+                                        <Sparkline
+                                            label={`What a stream on ${platform.name} paid, month by month`}
+                                            values={platform.series.stream_total.map(
+                                                (income, at) =>
+                                                    rate(
+                                                        income,
+                                                        platform.series.streams[
+                                                            at
+                                                        ],
+                                                    ),
+                                            )}
+                                        />
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                        {platform.downloads > 0
+                                            ? quantity(platform.downloads)
+                                            : '–'}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {each(
+                                            platform.download_total,
+                                            platform.downloads,
+                                        )}
+                                    </TableCell>
+                                    {counted && (
+                                        <>
+                                            <TableCell className="text-right tabular-nums">
+                                                {platform.plays === null ? (
+                                                    <span className="text-muted-foreground">
+                                                        –
+                                                    </span>
+                                                ) : (
+                                                    <span
+                                                        title={`${date(platform.plays_from)} – ${date(platform.plays_to)}`}
+                                                    >
+                                                        {quantity(
+                                                            platform.plays,
+                                                        )}
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-right tabular-nums">
+                                                {platform.plays === null ||
+                                                platform.reported_streams ===
+                                                    null ? (
+                                                    <span className="text-muted-foreground">
+                                                        –
+                                                    </span>
+                                                ) : (
+                                                    <>
+                                                        {quantity(
+                                                            platform.reported_streams,
+                                                        )}
+                                                        {platform.plays > 0 && (
+                                                            <span className="ml-1.5 text-xs text-muted-foreground">
+                                                                {Math.round(
+                                                                    (platform.reported_streams /
+                                                                        platform.plays) *
+                                                                        100,
+                                                                )}
+                                                                %
+                                                            </span>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </TableCell>
+                                        </>
+                                    )}
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                        <TableFooter>
+                            <TableRow>
+                                <TableCell>All platforms</TableCell>
+                                <TableCell className="text-right">
+                                    <Amount value={report.total} />
+                                </TableCell>
+                                <TableCell />
+                                <TableCell className="text-right tabular-nums">
+                                    {quantity(sums.streams)}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    {each(sums.stream_total, sums.streams)}
+                                </TableCell>
+                                <TableCell />
+                                <TableCell className="text-right tabular-nums">
+                                    {quantity(sums.downloads)}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    {each(sums.download_total, sums.downloads)}
+                                </TableCell>
+                                {counted && <TableCell colSpan={2} />}
+                            </TableRow>
+                        </TableFooter>
+                    </Table>
+                </Panel>
+            )}
 
-            {report.total > 0 && (
+            {!brief && report.total > 0 && (
                 <div className="grid gap-6 lg:grid-cols-2">
                     <Panel
                         title="What it was"
@@ -781,6 +999,11 @@ export function IncomeReport({
                                 label: `${kind.label} (${quantity(kind.units)})`,
                                 value: kind.total,
                             }))}
+                            choose={
+                                drill &&
+                                ((position) =>
+                                    drill.kind(report.kinds[position].key))
+                            }
                         />
                     </Panel>
                     <Panel
@@ -789,7 +1012,22 @@ export function IncomeReport({
                     >
                         <Ranked
                             rows={report.regions.map((region) => ({
-                                label: country(region.label),
+                                label:
+                                    drill && region.label !== null ? (
+                                        <button
+                                            type="button"
+                                            className={recordLinkClass}
+                                            onClick={() =>
+                                                drill.region(
+                                                    region.label as string,
+                                                )
+                                            }
+                                        >
+                                            {country(region.label)}
+                                        </button>
+                                    ) : (
+                                        country(region.label)
+                                    ),
                                 total: region.total,
                                 units: region.units,
                             }))}
@@ -860,7 +1098,7 @@ export function PlayReport({
 
             <Panel
                 title="Platforms"
-                description={`What each platform counted, and the streams the statements have for the same months. Statements arrive late, so the last months are often missing there.${choose ? ' Choose a platform to see what was played most on it.' : ''}`}
+                description={`What each platform counted, and the streams the statements have for the same months. Statements arrive late, so the last months are often missing there: what was counted since a platform's last statement is valued at what a counted play paid so far.${choose ? ' Choose a platform to see what was played most on it.' : ''}`}
                 flush
             >
                 <Table>
@@ -874,6 +1112,12 @@ export function PlayReport({
                             <TableHead>Trend</TableHead>
                             <TableHead className="text-right">
                                 On statements
+                            </TableHead>
+                            <TableHead className="text-right">
+                                A counted play paid
+                            </TableHead>
+                            <TableHead className="text-right">
+                                Not on statements yet
                             </TableHead>
                             <TableHead>Counted from</TableHead>
                             <TableHead>to</TableHead>
@@ -975,10 +1219,44 @@ export function PlayReport({
                                         )}
                                     </span>
                                 </TableCell>
-                                <TableCell className="text-muted-foreground">
+                                <TableCell className="text-right">
+                                    {platform.per_play === null ? (
+                                        <span className="text-muted-foreground">
+                                            –
+                                        </span>
+                                    ) : (
+                                        <Amount
+                                            value={platform.per_play}
+                                            precise
+                                        />
+                                    )}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                    {platform.pending_plays ? (
+                                        <>
+                                            {quantity(platform.pending_plays)}
+                                            {platform.pending_total !==
+                                                null && (
+                                                <span className="ml-1.5 text-xs text-muted-foreground">
+                                                    ≈{' '}
+                                                    <Amount
+                                                        value={
+                                                            platform.pending_total
+                                                        }
+                                                    />
+                                                </span>
+                                            )}
+                                        </>
+                                    ) : (
+                                        <span className="text-muted-foreground">
+                                            –
+                                        </span>
+                                    )}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap text-muted-foreground">
                                     {date(platform.plays_from)}
                                 </TableCell>
-                                <TableCell className="text-muted-foreground">
+                                <TableCell className="whitespace-nowrap text-muted-foreground">
                                     {date(platform.plays_to)}
                                 </TableCell>
                             </TableRow>
@@ -997,12 +1275,535 @@ export function PlayReport({
                                     {share(reported, all)}
                                 </span>
                             </TableCell>
+                            <TableCell />
+                            <TableCell className="text-right tabular-nums">
+                                {quantity(pending(report).plays)}
+                                <span className="ml-1.5 text-xs text-muted-foreground">
+                                    ≈ <Amount value={pending(report).total} />
+                                </span>
+                            </TableCell>
                             <TableCell colSpan={2} />
                         </TableRow>
                     </TableFooter>
                 </Table>
             </Panel>
         </div>
+    );
+}
+
+/** Which way a figure went against the span before, in per cent; nothing where there was nothing before. */
+function Change({ now, before }: { now: number; before: number }) {
+    if (before === 0) {
+        return null;
+    }
+
+    const change = Math.round(((now - before) / Math.abs(before)) * 100);
+
+    return (
+        <span className="whitespace-nowrap tabular-nums">
+            {change > 0 ? '▲ +' : change < 0 ? '▼ ' : ''}
+            {change}% against the span before
+        </span>
+    );
+}
+
+/**
+ * The main figures of a selection as tiles, the same on the dashboard
+ * and on the report: what came in and went out, the streams and
+ * downloads the statements paid for, what the platforms counted and
+ * what of it is still to come.
+ */
+export function KeyFigures({
+    figures,
+    report,
+    before,
+    link,
+}: {
+    figures: Figures;
+    /** The report of the same selection: what was counted is held against it. */
+    report: Report;
+    /** The figures of the same span right before: each tile then says which way it went. */
+    before?: Figures;
+    /** Where a tile leads, by what it narrows the report to. Without it the tiles are no links. */
+    link?: (
+        narrowed?: Record<string, string>,
+    ) => ComponentProps<typeof Link>['href'];
+}) {
+    const toCome = pending(report);
+    const reported = report.platforms.reduce(
+        (total, platform) => total + (platform.reported_streams ?? 0),
+        0,
+    );
+    const perStream = rate(figures.stream_total, figures.streams);
+    const perStreamBefore = before
+        ? rate(before.stream_total, before.streams)
+        : null;
+
+    return (
+        <div
+            data-key-figures
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
+            <Stat
+                label="Income"
+                value={<Amount value={figures.income} />}
+                hint={
+                    before ? (
+                        <Change now={figures.income} before={before.income} />
+                    ) : (
+                        `${count(figures.transactions)} transactions`
+                    )
+                }
+                href={link?.()}
+            />
+            <Stat
+                label="Expenses"
+                value={<Amount value={figures.expense} />}
+                hint={
+                    before && (
+                        <Change
+                            now={-figures.expense}
+                            before={-before.expense}
+                        />
+                    )
+                }
+                href={link?.({ by: 'month' })}
+            />
+            <Stat
+                label="Net"
+                value={<Amount value={figures.net} />}
+                hint={
+                    before && <Change now={figures.net} before={before.net} />
+                }
+                href={link?.({ by: 'month' })}
+            />
+            <Stat
+                label="Downloads"
+                value={quantity(figures.downloads)}
+                hint={
+                    <>
+                        <Amount value={figures.download_total} />{' '}
+                        {before ? (
+                            <Change
+                                now={figures.downloads}
+                                before={before.downloads}
+                            />
+                        ) : (
+                            figures.downloads > 0 && (
+                                <>
+                                    in all,{' '}
+                                    <Amount
+                                        value={
+                                            figures.download_total /
+                                            figures.downloads
+                                        }
+                                    />{' '}
+                                    each
+                                </>
+                            )
+                        )}
+                    </>
+                }
+                href={link?.({ kind: 'downloads' })}
+            />
+            <Stat
+                label="Streams on statements"
+                value={quantity(figures.streams)}
+                hint={
+                    <>
+                        <Amount value={figures.stream_total} />{' '}
+                        {before ? (
+                            <Change
+                                now={figures.streams}
+                                before={before.streams}
+                            />
+                        ) : (
+                            'in all'
+                        )}
+                    </>
+                }
+                href={link?.({ kind: 'streams' })}
+            />
+            <Stat
+                label="Per stream"
+                value={
+                    perStream === null ? (
+                        '–'
+                    ) : (
+                        <Amount value={perStream} precise />
+                    )
+                }
+                hint={
+                    perStream !== null && perStreamBefore !== null ? (
+                        <Change now={perStream} before={perStreamBefore} />
+                    ) : (
+                        'What a stream on a statement paid'
+                    )
+                }
+                href={link?.({ kind: 'streams', by: 'track' })}
+            />
+            {!!figures.plays && (
+                <>
+                    <Stat
+                        label="Counted by the platforms"
+                        value={quantity(figures.plays)}
+                        hint={
+                            before ? (
+                                <Change
+                                    now={figures.plays}
+                                    before={before.plays ?? 0}
+                                />
+                            ) : (
+                                `${percent(reported / figures.plays, 0)} of them on statements for the same months`
+                            )
+                        }
+                        href={link?.({ by: 'track' })}
+                    />
+                    <Stat
+                        label="Not on statements yet"
+                        value={
+                            <>
+                                ≈ <Amount value={toCome.total} />
+                            </>
+                        }
+                        hint={`${quantity(toCome.plays)} plays counted since the platforms' last statements, at what a counted play paid so far`}
+                        href={playCounts()}
+                    />
+                </>
+            )}
+        </div>
+    );
+}
+
+const HEADINGS: Record<Grouping, string> = {
+    release: 'Release',
+    track: 'Track',
+    artist: 'Artist',
+    month: 'Month',
+    year: 'Year',
+};
+
+/** The groups of columns the catalogue can show or leave out. */
+const COLUMNS = [
+    { key: 'streams', label: 'Streams' },
+    { key: 'downloads', label: 'Downloads' },
+    { key: 'other', label: 'Other income' },
+    { key: 'costs', label: 'Costs' },
+] as const;
+
+type ColumnGroup = (typeof COLUMNS)[number]['key'];
+
+const SORTED = {
+    label: (row: CatalogueRow) => row.label,
+    plays: (row: CatalogueRow) => row.plays,
+    streams: (row: CatalogueRow) => row.streams,
+    rate: (row: CatalogueRow) => rate(row.stream_total, row.streams),
+    downloads: (row: CatalogueRow) => row.downloads,
+    other_total: (row: CatalogueRow) => row.other_total,
+    income: (row: CatalogueRow) => row.income,
+    expense: (row: CatalogueRow) => row.expense,
+    net: (row: CatalogueRow) => row.net,
+};
+
+/**
+ * The catalogue of a selection side by side: for every release, track,
+ * artist, month or year what the platforms counted, what the statements
+ * paid for streams and downloads, what else came in and what it cost.
+ * A row narrows the page to itself when it is clicked.
+ */
+export function Catalogue({
+    rows,
+    figures,
+    by,
+    title,
+    description,
+    actions,
+    drill,
+}: {
+    rows: CatalogueRow[];
+    /** The selection as a whole, for the last line: rows can overlap. */
+    figures: Figures;
+    by: Grouping;
+    title: string;
+    description?: ReactNode;
+    actions?: ReactNode;
+    /** Narrows the page to a row. */
+    drill?: (row: CatalogueRow) => void;
+}) {
+    const currency = usePage().props.label?.currency ?? 'EUR';
+    const [shown, setShown] = useState<ColumnGroup[]>(
+        COLUMNS.map((column) => column.key),
+    );
+    const { rows: sorted, sorter } = useTableSort(rows, SORTED);
+    const counted = figures.plays !== null;
+    const has = (group: ColumnGroup) => shown.includes(group);
+    const number = (value: number | null) =>
+        value ? (
+            quantity(value)
+        ) : (
+            <span className="text-muted-foreground">–</span>
+        );
+    const each = (income: number, units: number) => {
+        const paid = rate(income, units);
+
+        return paid === null ? (
+            <span className="text-muted-foreground">–</span>
+        ) : (
+            <Amount value={paid} precise />
+        );
+    };
+    // What the units of a cell brought in, on a second line under them.
+    const paid = (total: number) =>
+        total !== 0 && (
+            <span className="block text-xs font-normal text-muted-foreground">
+                {money(total, currency)}
+            </span>
+        );
+    const page = by === 'release' || by === 'track' || by === 'artist';
+    const name = (row: CatalogueRow) =>
+        by === 'month' && row.id !== null ? month(row.label) : row.label;
+    const head = (column: keyof typeof SORTED, label: string) => (
+        <SortableHead
+            column={column}
+            sorter={sorter}
+            first="desc"
+            className="text-right"
+        >
+            {label}
+        </SortableHead>
+    );
+
+    return (
+        <Panel title={title} description={description} actions={actions} flush>
+            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs text-muted-foreground">
+                Columns
+                <Segments
+                    label="Columns shown"
+                    options={[...COLUMNS]}
+                    pressed={shown}
+                    onPress={(key) =>
+                        setShown((current) =>
+                            current.includes(key)
+                                ? current.filter((entry) => entry !== key)
+                                : [...current, key],
+                        )
+                    }
+                />
+            </div>
+            {rows.length === 0 ? (
+                <EmptyState compact title="Nothing in this selection." />
+            ) : (
+                <Table data-catalogue={by}>
+                    <TableHeader>
+                        <TableRow>
+                            <SortableHead column="label" sorter={sorter}>
+                                {HEADINGS[by]}
+                            </SortableHead>
+                            {has('streams') && (
+                                <>
+                                    {counted &&
+                                        head('plays', 'Counted by platforms')}
+                                    {head('streams', 'Streams on statements')}
+                                    {head('rate', 'Per stream')}
+                                </>
+                            )}
+                            {has('downloads') && head('downloads', 'Downloads')}
+                            {has('other') &&
+                                head('other_total', 'Other income')}
+                            {head('income', 'Income')}
+                            {has('costs') && (
+                                <>
+                                    {head('expense', 'Expenses')}
+                                    {head('net', 'Net')}
+                                </>
+                            )}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {sorted.map((row) => {
+                            const narrows = drill && row.id !== null;
+
+                            return (
+                                <TableRow
+                                    key={String(row.id)}
+                                    data-row={String(row.id)}
+                                    className={cn(narrows && 'cursor-pointer')}
+                                    onClick={
+                                        narrows ? () => drill(row) : undefined
+                                    }
+                                >
+                                    <TableCell className="min-w-52 whitespace-normal">
+                                        <span className="flex items-center gap-1.5">
+                                            {narrows ? (
+                                                // The click is the row's: the button makes it reachable by keyboard.
+                                                <button
+                                                    type="button"
+                                                    className={cn(
+                                                        recordLinkClass,
+                                                        'text-left',
+                                                    )}
+                                                >
+                                                    {name(row)}
+                                                </button>
+                                            ) : (
+                                                <span className="text-muted-foreground">
+                                                    {name(row)}
+                                                </span>
+                                            )}
+                                            {page && row.id !== null && (
+                                                <RecordLink
+                                                    to={by}
+                                                    id={Number(row.id)}
+                                                    className="text-muted-foreground decoration-transparent hover:text-foreground"
+                                                >
+                                                    <ArrowUpRight
+                                                        className="size-3.5"
+                                                        aria-label={`Open the page of ${row.label}`}
+                                                        onClick={(event) =>
+                                                            event.stopPropagation()
+                                                        }
+                                                    />
+                                                </RecordLink>
+                                            )}
+                                        </span>
+                                        {row.hint && (
+                                            <span className="block text-xs text-muted-foreground">
+                                                {row.hint}
+                                            </span>
+                                        )}
+                                    </TableCell>
+                                    {has('streams') && (
+                                        <>
+                                            {counted && (
+                                                <TableCell className="text-right tabular-nums">
+                                                    {number(row.plays)}
+                                                </TableCell>
+                                            )}
+                                            <TableCell className="text-right tabular-nums">
+                                                {number(row.streams)}
+                                                {paid(row.stream_total)}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                {each(
+                                                    row.stream_total,
+                                                    row.streams,
+                                                )}
+                                            </TableCell>
+                                        </>
+                                    )}
+                                    {has('downloads') && (
+                                        <TableCell className="text-right tabular-nums">
+                                            {number(row.downloads)}
+                                            {paid(row.download_total)}
+                                        </TableCell>
+                                    )}
+                                    {has('other') && (
+                                        <TableCell className="text-right">
+                                            <Amount value={row.other_total} />
+                                        </TableCell>
+                                    )}
+                                    <TableCell className="text-right font-medium">
+                                        <Amount value={row.income} />
+                                    </TableCell>
+                                    {has('costs') && (
+                                        <>
+                                            <TableCell className="text-right">
+                                                <Amount value={row.expense} />
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Amount value={row.net} />
+                                            </TableCell>
+                                        </>
+                                    )}
+                                </TableRow>
+                            );
+                        })}
+                    </TableBody>
+                    <TableFooter>
+                        <TableRow>
+                            <TableCell>Whole selection</TableCell>
+                            {has('streams') && (
+                                <>
+                                    {counted && (
+                                        <TableCell className="text-right tabular-nums">
+                                            {number(figures.plays)}
+                                        </TableCell>
+                                    )}
+                                    <TableCell className="text-right tabular-nums">
+                                        {number(figures.streams)}
+                                        {paid(figures.stream_total)}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {each(
+                                            figures.stream_total,
+                                            figures.streams,
+                                        )}
+                                    </TableCell>
+                                </>
+                            )}
+                            {has('downloads') && (
+                                <TableCell className="text-right tabular-nums">
+                                    {number(figures.downloads)}
+                                    {paid(figures.download_total)}
+                                </TableCell>
+                            )}
+                            {has('other') && (
+                                <TableCell className="text-right">
+                                    <Amount
+                                        value={
+                                            figures.income -
+                                            figures.stream_total -
+                                            figures.download_total
+                                        }
+                                    />
+                                </TableCell>
+                            )}
+                            <TableCell className="text-right">
+                                <Amount value={figures.income} />
+                            </TableCell>
+                            {has('costs') && (
+                                <>
+                                    <TableCell className="text-right">
+                                        <Amount value={figures.expense} />
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <Amount value={figures.net} />
+                                    </TableCell>
+                                </>
+                            )}
+                        </TableRow>
+                    </TableFooter>
+                </Table>
+            )}
+        </Panel>
+    );
+}
+
+/**
+ * From the page of a record to its report: the report page narrowed to
+ * it, and the same as a PDF.
+ */
+export function ReportLinks({
+    query,
+}: {
+    /** What the report is narrowed to, such as `{ release: 12 }`. */
+    query: Record<string, string | number>;
+}) {
+    return (
+        <>
+            <Button variant="outline" asChild>
+                <Link href={reports({ query })}>
+                    <ChartColumn />
+                    Report
+                </Link>
+            </Button>
+            <Button variant="outline" asChild>
+                <a href={reportPdf.url({ query })}>
+                    <FileDown />
+                    PDF
+                </a>
+            </Button>
+        </>
     );
 }
 

@@ -356,9 +356,9 @@ test('the dashboard keeps its last twelve months, shows the dates it uses and sh
     $this->actingAs($admin)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
         ->where('filters', ['from' => '2025-07-01', 'to' => '2026-06-30', 'date' => null]));
     $this->actingAs($admin)->get(route('dashboard', ['from' => '2026-01-01', 'to' => '2026-03-31', 'date' => 'paid']))->assertInertia(fn (Assert $page) => $page
-        ->where('filters', ['from' => '2026-01-01', 'to' => '2026-03-31', 'date' => 'paid'])->where('totals.transactions', 0));
+        ->where('filters', ['from' => '2026-01-01', 'to' => '2026-03-31', 'date' => 'paid'])->where('figures.transactions', 0));
     $this->actingAs($admin)->get(route('dashboard', ['from' => '2026-03-01', 'to' => '2026-01-01']))->assertSessionHasNoErrors()
-        ->assertInertia(fn (Assert $page) => $page->where('filters', ['from' => '2026-03-01', 'to' => '2026-01-01', 'date' => null])->where('totals.transactions', 0));
+        ->assertInertia(fn (Assert $page) => $page->where('filters', ['from' => '2026-03-01', 'to' => '2026-01-01', 'date' => null])->where('figures.transactions', 0));
     // Only an end date given: the start follows it, and the fields show both.
     $this->actingAs($admin)->get(route('dashboard', ['to' => '2024-12-31']))->assertInertia(fn (Assert $page) => $page
         ->where('filters', ['from' => '2024-01-01', 'to' => '2024-12-31', 'date' => null]));

@@ -26,6 +26,7 @@ use App\Http\Controllers\PlatformLinkController;
 use App\Http\Controllers\PlayCountController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ReleaseController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\Settings\ApiTokensController;
 use App\Http\Controllers\Settings\BackupsController;
 use App\Http\Controllers\Settings\ConnectionsController;
@@ -79,6 +80,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('uploads/sign', [UploadController::class, 'sign'])->name('uploads.sign');
 
             Route::get('dashboard', DashboardController::class)->name('dashboard');
+            Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+            Route::get('reports/pdf', [ReportController::class, 'pdf'])->name('reports.pdf');
 
             Route::get('handbook/{slug}/panel', [HandbookController::class, 'panel'])->where('slug', '[\w-]+')->name('handbook.panel');
             Route::get('handbook/{slug?}', [HandbookController::class, 'show'])->where('slug', '[\w-]+')->name('handbook');

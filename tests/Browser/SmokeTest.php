@@ -45,6 +45,7 @@ test('every page of a label with data renders without browser errors', function 
 
     $pages = [
         '/dashboard?from=2026-01-01&to=2026-12-31' => 'Example Store',
+        '/reports' => 'The catalogue',
         '/data-imports' => 'Example statement',
         '/data-imports/create' => 'Detect automatically',
         '/invoices' => 'To invoice',

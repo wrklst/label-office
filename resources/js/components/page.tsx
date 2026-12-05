@@ -1,6 +1,6 @@
-import { Head } from '@inertiajs/react';
-import { TriangleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Head, Link } from '@inertiajs/react';
+import { ArrowUpRight, TriangleAlert } from 'lucide-react';
+import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -91,16 +91,20 @@ export function Stat({
     value,
     hint,
     tone,
+    href,
 }: {
     label: string;
     value: ReactNode;
     hint?: ReactNode;
     tone?: 'negative' | 'positive';
+    /** Where the figure is broken down: the tile becomes a link there. */
+    href?: ComponentProps<typeof Link>['href'];
 }) {
-    return (
-        <div className="rounded-xl border bg-card p-4">
-            <div className="text-xs font-medium text-muted-foreground">
+    const tile = (
+        <>
+            <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
                 {label}
+                {href && <ArrowUpRight aria-hidden className="size-3.5" />}
             </div>
             <div
                 className={cn(
@@ -115,7 +119,19 @@ export function Stat({
             {hint && (
                 <div className="mt-1 text-xs text-muted-foreground">{hint}</div>
             )}
-        </div>
+        </>
+    );
+
+    return href ? (
+        <Link
+            href={href}
+            data-stat={label}
+            className="block rounded-xl border bg-card p-4 transition-colors hover:border-foreground/40 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+            {tile}
+        </Link>
+    ) : (
+        <div className="rounded-xl border bg-card p-4">{tile}</div>
     );
 }
 
