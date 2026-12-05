@@ -79,7 +79,7 @@ test('the command succeeds quietly when no label is connected', function () {
 });
 
 test('the sync is scheduled weekly', function () {
-    $this->artisan('schedule:list')->expectsOutputToContain('royalties:sync-bandcamp');
+    $this->artisan('schedule:list')->expectsOutputToContain('royalties:sync-bandcamp')->assertSuccessful();
 });
 
 test('the command skips a label that switched Bandcamp off under Connections', function () {
