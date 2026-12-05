@@ -4,11 +4,13 @@ namespace App\Services\Reports;
 
 use App\Models\PlayCount;
 use App\Models\Transaction;
+use App\Support\CurrentLabel;
 use App\Support\Platforms;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as BaseBuilder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -518,21 +520,31 @@ class IncomeReport
      * nothing in a month a statement covers was not paid, and is not
      * still waiting for its statement.
      *
+     * Reading them goes through every line of the label, on every page
+     * that shows a count, so they are remembered until a line is added or
+     * removed.
+     *
      * @param  'timestamp'|'paid_timestamp'  $dateColumn
      * @return array<string, array<string, true>> Month names by platform key.
      */
     private static function statementMonths(string $dateColumn): array
     {
-        $month = self::month($dateColumn);
-        $covered = [];
+        $state = Transaction::query()->toBase()->selectRaw('MAX(id) as newest, COUNT(*) as entries')->first();
+        $label = app(CurrentLabel::class)->id();
 
-        foreach (self::income(Transaction::query())->whereNotNull($dateColumn)->where('quantity', '>', 0)->selectRaw("{$month} as month, retailer, format")->distinct()->get() as $row) {
-            if (Platforms::kind($row->format) === Platforms::STREAMS) {
-                $covered[Platforms::of($row->retailer)['key']][(string) $row->month] = true;
+        // ponytail: a line whose date or platform is edited keeps the key; ten minutes later the months are read anew.
+        return Cache::remember("statement-months:{$label}:{$dateColumn}:{$state?->newest}:{$state?->entries}", 600, function () use ($dateColumn): array {
+            $month = self::month($dateColumn);
+            $covered = [];
+
+            foreach (self::income(Transaction::query())->whereNotNull($dateColumn)->where('quantity', '>', 0)->selectRaw("{$month} as month, retailer, format")->distinct()->get() as $row) {
+                if (Platforms::kind($row->format) === Platforms::STREAMS) {
+                    $covered[Platforms::of($row->retailer)['key']][(string) $row->month] = true;
+                }
             }
-        }
 
-        return $covered;
+            return $covered;
+        });
     }
 
     /**

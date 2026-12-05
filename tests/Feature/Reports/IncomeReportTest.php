@@ -88,6 +88,11 @@ test('a counted play is worth what the statements paid in the months they cover,
         ->and($of([$unpaid->id]))->toMatchArray(['plays' => 600, 'per_play' => 0.0, 'pending_plays' => 200.0, 'pending_total' => 0.0])
         ->and(collect(IncomeReport::of(Transaction::query()->where('label_id', $label->id), PlayCount::query()->where('label_id', $label->id))['platforms'])->keyBy('key')['spotify'])
         ->toMatchArray(['plays' => 8600, 'per_play' => 4 / 2400, 'pending_plays' => 1200.0]);
+
+    // The statement for March arrives: what was waiting for it is on a statement now, at once.
+    Transaction::factory()->create([...$stream, 'quantity' => 900, 'total' => '2', 'timestamp' => '2026-03-31']);
+
+    expect($of([$paid->id, $unpaid->id]))->toMatchArray(['per_play' => 6 / 3600, 'pending_plays' => 0.0, 'pending_total' => 0.0]);
 });
 
 test('the catalogue lists what was counted, paid and spent side by side, by release, track, artist, month or year', function () {
