@@ -218,8 +218,8 @@ class ProfitabilityReport
                 $shares[$key]['payee_share'] = Decimal::add($shares[$key]['payee_share'], $part);
 
                 if ($row['type'] === 'income') {
-                    // What was earned since the ledger was last read is not paid yet.
-                    $shares[$key]['still_owed'] = Decimal::add($shares[$key]['still_owed'], Decimal::mul($part, $unpaid[self::ledger($split['payee_id'], $split['ledger_id'])][$row['paid_month'] ?? ''] ?? '1'));
+                    // A line without a paid date has no month here: the label has not had the money, so none of it is owed.
+                    $shares[$key]['still_owed'] = Decimal::add($shares[$key]['still_owed'], Decimal::mul($part, $unpaid[self::ledger($split['payee_id'], $split['ledger_id'])][$row['paid_month'] ?? ''] ?? '0'));
                 }
             }
         }
@@ -238,7 +238,9 @@ class ProfitabilityReport
      * of every ledger add up to what it is owed, and to nothing while it
      * is unrecouped. What a payee is owed beyond their earnings, such as
      * an opening balance entered as a transfer, belongs to no earnings
-     * and is not in here.
+     * and is not in here. Nor is a line without a paid date: it is in no
+     * period until the label has the money, so it is neither owed nor
+     * does it recoup anything.
      *
      * @param  array<int, array<int, Split>>  $splits
      * @return array<string, array<string, numeric-string>>
@@ -250,7 +252,7 @@ class ProfitabilityReport
         $zero = Decimal::add('0', '0');
 
         // ponytail: every line of the label is read for this with each report; keep the ledgers' months in a table once that is felt.
-        foreach ($this->activity($this->shared($labelId), self::usesTerritories($splits), $labelId, IncomeReport::month('t.paid_timestamp')) as $row) {
+        foreach ($this->activity($this->shared($labelId)->whereNotNull('t.paid_timestamp'), self::usesTerritories($splits), $labelId, IncomeReport::month('t.paid_timestamp')) as $row) {
             foreach (self::applying($splits, $row['contract_id'], $row['region']) as $split) {
                 $ledger = self::ledger($split['payee_id'], $split['ledger_id']);
                 $part = Decimal::mul(Decimal::parse($row['total']) ?? '0', $split['fraction']);

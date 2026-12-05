@@ -218,7 +218,7 @@
             <p class="note">{{ $filters['by'] === 'artist' ? 'Music with several artists counts for each of them' : 'The plays of a track on several releases count for each of them' }}, so the rows can add up to more than the selection.</p>
         @endif
         @if ($shared)
-            <p class="note">Payee share is what the payees get of the net under their contracts. Still owed is what of it was not paid on the day of this report: advances, the payees' part of expenses and payouts are set against the earliest earnings of each payee first. Label keeps is the net less the payee share.</p>
+            <p class="note">Payee share is what the payees get of the net under their contracts. Still owed is what of it was not paid on the day of this report: advances, the payees' part of expenses and payouts are set against the earliest earnings of each payee first, and income the label has not been paid yet is not owed. Label keeps is the net less the payee share.</p>
         @endif
     @endif
 </body>

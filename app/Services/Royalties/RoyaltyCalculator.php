@@ -501,6 +501,7 @@ class RoyaltyCalculator
             ->where('t.type', 'transfer')
             ->whereNotNull('t.payee_id')
             ->whereNotNull('t.converted_total')
+            ->whereNotNull('t.paid_timestamp')
             ->when($end !== null, fn (Builder $query) => $query->where('t.paid_timestamp', '<=', $end))
             ->orderBy('t.paid_timestamp')
             ->selectRaw('t.id, t.payee_id, t.ledger_id, t.release_id, t.paid_timestamp, t.converted_total, t.category, t.memo, '.self::RESOLVED_CONTRACT.' as contract_id')

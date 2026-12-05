@@ -229,6 +229,22 @@ test('a payee whose advance is not recouped is owed nothing and takes nothing fr
         ->and(IncomeReport::catalogue($transactions(), null, 'release', 'timestamp', $shares)[0])->toMatchArray(['id' => $release->id, 'payee_share' => 75.0, 'still_owed' => 25.0]);
 });
 
+test('what the label has not been paid yet is earned but not owed, and recoups no advance, as it is in no period', function () {
+    ['label' => $label, 'payee' => $payee, 'release' => $release, 'track' => $track, 'period' => $period] = royaltyScenario();
+    // A statement whose invoice is open: its line has no paid date.
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'track_id' => $track->id, 'total' => '40', 'timestamp' => '2026-02-10', 'paid_timestamp' => null]);
+    $transactions = fn () => Transaction::query()->where('label_id', $label->id);
+    $figures = fn (): array => IncomeReport::figures($transactions(), null, app(ProfitabilityReport::class)->shares($label, $transactions()));
+
+    expect($figures())->toMatchArray(['payee_share' => 70.0, 'still_owed' => 50.0]);
+
+    // With the unpaid 20 the advance of 60 would be recouped; the statement counts the paid 50 only.
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '-60']);
+
+    expect($figures())->toMatchArray(['payee_share' => 70.0, 'still_owed' => 0.0])
+        ->and((float) app(RoyaltyCalculator::class)->forPeriod($period)['totals']['outstanding'])->toBe(0.0);
+});
+
 test('what earned most comes with its last twelve months and whether it still moves', function () {
     $label = Label::factory()->create();
     $moving = Release::factory()->create(['label_id' => $label->id, 'name' => 'Example Release']);

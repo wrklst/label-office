@@ -123,9 +123,10 @@ The share is that of the selection: narrowed to a platform or a country, it is t
 - Set against a ledger's earnings are the advances and other transfers given to the payee, the payee's part of recoupable expenses, and the payouts.
 - They cover the earliest earnings first, by the month the money was paid to the label. What was earned since is still owed.
 - A ledger that is **unrecouped**, with more given than earned, is owed nothing, and takes nothing from what another ledger or another payee is owed.
+- A line that is **Not paid yet**, such as a statement whose invoice is open, is in the **Payee share** but not in **Still owed**, and recoups no advance: it is in no period until the label has the money. See [Sale date and paid date](31-transactions.md#sale-date-and-paid-date).
 - It is what is owed today, whatever dates the report is on: the report for last year says what of last year's share is unpaid now.
 
-For the whole label over all time, **Still owed** is the **Still to pay** of the latest period plus what the payees earned since it ended, as far as that does not go towards an unrecouped ledger; see [Periods, statements and payouts](32-periods-statements-and-payouts.md). Narrowed to a platform or a country, it is what is owed of the income from there.
+For the whole label over all time, **Still owed** is the **Still to pay** of the latest period plus what the payees earned of the money paid to the label since it ended, as far as that does not go towards an unrecouped ledger; see [Periods, statements and payouts](32-periods-statements-and-payouts.md). Narrowed to a platform or a country, it is what is owed of the income from there.
 
 Two things it cannot show. Within the month a payout reaches into, every line counts as paid at the same rate, whatever its day. And what a payee is owed beyond their earnings, such as an opening balance entered as a positive transfer, belongs to no release and is on their statement only.
 

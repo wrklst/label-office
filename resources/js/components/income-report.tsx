@@ -1805,7 +1805,7 @@ export function Catalogue({
                                     {head(
                                         'still_owed',
                                         'Still owed',
-                                        'What of the payee share is not paid yet, after advances, expenses and payouts',
+                                        'What the payees still have to get of their share, after advances, expenses and payouts. Income the label has not been paid yet is not owed',
                                     )}
                                     {head('label_result', 'Label keeps')}
                                 </>
