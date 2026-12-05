@@ -7,6 +7,7 @@ import { SelectInput } from '@/components/field';
 import { FileDrop } from '@/components/file-drop';
 import { EmptyState } from '@/components/page';
 import { SortableHead } from '@/components/sortable-head';
+import { Tabs } from '@/components/tabs';
 import { Button } from '@/components/ui/button';
 import {
     Table,
@@ -18,7 +19,6 @@ import {
 } from '@/components/ui/table';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { date, fileSize } from '@/lib/format';
-import { cn } from '@/lib/utils';
 import { show } from '@/routes/artist-files';
 
 export type ArtistFile = {
@@ -156,32 +156,17 @@ export function ArtistFiles({
                 />
             ) : (
                 <>
-                    <div
-                        role="tablist"
-                        aria-label="File types"
-                        className="flex flex-wrap gap-1 border-b px-4 py-2"
-                    >
-                        {tabs.map((option) => (
-                            <button
-                                key={option.value}
-                                type="button"
-                                role="tab"
-                                aria-selected={shown === option.value}
-                                onClick={() => setTab(option.value)}
-                                className={cn(
-                                    'rounded-md px-3 py-1.5 text-sm transition-colors',
-                                    shown === option.value
-                                        ? 'bg-muted font-medium'
-                                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                                )}
-                            >
-                                {option.label}{' '}
-                                <span className="text-xs text-muted-foreground tabular-nums">
-                                    {option.count}
-                                </span>
-                            </button>
-                        ))}
-                    </div>
+                    <Tabs
+                        variant="pills"
+                        label="File types"
+                        tabs={tabs.map((option) => ({
+                            key: option.value,
+                            label: option.label,
+                            count: option.count,
+                        }))}
+                        value={shown}
+                        onChange={setTab}
+                    />
                     <Table>
                         <TableHeader>
                             <TableRow>

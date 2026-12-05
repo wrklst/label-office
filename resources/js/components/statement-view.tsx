@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Amount } from '@/components/amount';
 import { Panel, Stat } from '@/components/page';
 import { SortableHead } from '@/components/sortable-head';
+import { Tabs } from '@/components/tabs';
 import { Badge } from '@/components/ui/badge';
 import {
     Table,
@@ -15,7 +16,6 @@ import {
 } from '@/components/ui/table';
 import { useTableSort } from '@/hooks/use-table-sort';
 import { date, percent, quantity } from '@/lib/format';
-import { cn } from '@/lib/utils';
 import type {
     StatementData,
     StatementDetailRow,
@@ -333,25 +333,12 @@ export function StatementView({
                     className="max-h-16 max-w-56 self-start object-contain"
                 />
             )}
-            <div role="tablist" className="flex flex-wrap gap-1 border-b">
-                {tabs.map((item) => (
-                    <button
-                        key={item.key}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === item.key}
-                        onClick={() => setTab(item.key)}
-                        className={cn(
-                            '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-                            tab === item.key
-                                ? 'border-foreground text-foreground'
-                                : 'border-transparent text-muted-foreground hover:text-foreground',
-                        )}
-                    >
-                        {item.label}
-                    </button>
-                ))}
-            </div>
+            <Tabs
+                tabs={tabs}
+                value={tab}
+                onChange={setTab}
+                label="Parts of the statement"
+            />
 
             {tab === 'summary' && (
                 <>
