@@ -9,6 +9,7 @@ use App\Models\Release;
 use App\Models\Track;
 use App\Models\Transaction;
 use App\Services\Reports\IncomeReport;
+use App\Services\Royalties\ProfitabilityReport;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('a platform is one whatever statements call it, with what a stream and a download paid', function () {
@@ -118,6 +119,7 @@ test('the catalogue lists what was counted, paid and spent side by side, by rele
     expect($by('release')['Example Album'])->toBe([
         'id' => $album->id, 'label' => 'Example Album', 'hint' => 'Example Artist', 'plays' => 1500.0, 'streams' => 1000.0, 'stream_total' => 3.0,
         'downloads' => 2.0, 'download_total' => 2.0, 'other_total' => 20.0, 'income' => 25.0, 'expense' => -5.0, 'net' => 20.0,
+        'payee_share' => null, 'label_result' => null,
     ])
         // The plays of a track count for every release it is on; what no track of the catalog was matched to stays apart.
         ->and($by('release')['Example Single'])->toMatchArray(['plays' => 1500.0, 'income' => 0.0])
@@ -144,7 +146,39 @@ test('the main figures of a selection leave out what is no income and no expense
 
     expect(IncomeReport::figures(Transaction::query()->where('label_id', $label->id), PlayCount::query()->where('label_id', $label->id)))->toBe([
         'income' => 39.0, 'expense' => -5.0, 'net' => 34.0, 'transactions' => 5, 'streams' => 1000.0, 'stream_total' => 3.0, 'downloads' => 2.0, 'download_total' => 16.0, 'plays' => 1200,
+        'payee_share' => null, 'label_result' => null,
     ])->and(IncomeReport::figures(Transaction::query()->where('label_id', $label->id))['plays'])->toBeNull();
+});
+
+test('what the payees get stands beside the net, and what the label keeps is what the profitability report says', function () {
+    ['label' => $label, 'release' => $release, 'track' => $track] = royaltyScenario();
+    $later = ['label_id' => $label->id, 'timestamp' => '2026-02-10'];
+    // An expense set against the contract lowers the payees' share by their half, a cost of the label only what the label keeps.
+    Transaction::factory()->create([...$later, 'release_id' => $release->id, 'track_id' => $track->id, 'type' => 'expense', 'total' => '-20']);
+    Transaction::factory()->labelCost()->create([...$later, 'release_id' => $release->id, 'total' => '-8']);
+    Transaction::factory()->create([...$later, 'total' => '30']);
+    $transactions = fn () => Transaction::query()->where('label_id', $label->id);
+    $shares = app(ProfitabilityReport::class)->shares($label, $transactions());
+    $by = fn (string $by) => collect(IncomeReport::catalogue($transactions(), null, $by, 'timestamp', $shares))->keyBy('id');
+    $profitability = app(ProfitabilityReport::class)->forLabel($label)['totals'];
+
+    expect(IncomeReport::figures($transactions(), null, $shares))->toMatchArray(['net' => 102.0, 'payee_share' => 40.0, 'label_result' => 62.0])
+        ->and((float) $profitability['payee_share'])->toBe(40.0)
+        ->and((float) $profitability['label_result'])->toBe(62.0)
+        ->and($by('release')[$release->id])->toMatchArray(['net' => 72.0, 'payee_share' => 40.0, 'label_result' => 32.0])
+        // What is under no contract is the label's in full.
+        ->and($by('release')[''])->toMatchArray(['net' => 30.0, 'payee_share' => 0.0, 'label_result' => 30.0])
+        ->and($by('track')[$track->id])->toMatchArray(['net' => 80.0, 'payee_share' => 40.0, 'label_result' => 40.0])
+        ->and($by('track')[''])->toMatchArray(['net' => 22.0, 'payee_share' => 0.0, 'label_result' => 22.0])
+        ->and($by('artist')[$release->artist_id])->toMatchArray(['net' => 72.0, 'payee_share' => 40.0, 'label_result' => 32.0])
+        ->and($by('month')['2026-01'])->toMatchArray(['net' => 100.0, 'payee_share' => 50.0, 'label_result' => 50.0])
+        ->and($by('month')['2026-02'])->toMatchArray(['net' => 2.0, 'payee_share' => -10.0, 'label_result' => 12.0])
+        ->and($by('year')['2026'])->toMatchArray(['net' => 102.0, 'payee_share' => 40.0, 'label_result' => 62.0]);
+
+    // The shares are those of the selection, not of the label.
+    $february = app(ProfitabilityReport::class)->shares($label, $transactions()->where('timestamp', '>=', '2026-02-01'));
+
+    expect(IncomeReport::figures($transactions()->where('timestamp', '>=', '2026-02-01'), null, $february))->toMatchArray(['net' => 2.0, 'payee_share' => -10.0, 'label_result' => 12.0]);
 });
 
 test('what earned most comes with its last twelve months and whether it still moves', function () {

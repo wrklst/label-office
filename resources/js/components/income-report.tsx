@@ -93,6 +93,9 @@ export type Figures = {
     downloads: number;
     download_total: number;
     plays: number | null;
+    /** What the payees get of the net under their contracts, and what the label keeps of it. Null where shares are not worked out. */
+    payee_share: number | null;
+    label_result: number | null;
 };
 
 /** One release, track, artist, month or year of the catalogue. */
@@ -109,6 +112,8 @@ export type CatalogueRow = {
     income: number;
     expense: number;
     net: number;
+    payee_share: number | null;
+    label_result: number | null;
 };
 
 export type Grouping = 'release' | 'track' | 'artist' | 'month' | 'year';
@@ -1373,7 +1378,19 @@ export function KeyFigures({
                 label="Net"
                 value={<Amount value={figures.net} />}
                 hint={
-                    before && <Change now={figures.net} before={before.net} />
+                    before ? (
+                        <Change now={figures.net} before={before.net} />
+                    ) : (
+                        figures.payee_share !== null &&
+                        figures.label_result !== null && (
+                            <>
+                                <Amount value={figures.payee_share} /> of it the
+                                payees' share,{' '}
+                                <Amount value={figures.label_result} /> the
+                                label keeps
+                            </>
+                        )
+                    )
                 }
                 href={link?.({ by: 'month' })}
             />
@@ -1489,9 +1506,61 @@ const COLUMNS = [
     { key: 'downloads', label: 'Downloads' },
     { key: 'other', label: 'Other income' },
     { key: 'costs', label: 'Costs' },
+    { key: 'shares', label: 'Shares' },
 ] as const;
 
-type ColumnGroup = (typeof COLUMNS)[number]['key'];
+export type ColumnGroup = (typeof COLUMNS)[number]['key'];
+
+const HIDDEN_COLUMNS_KEY = 'royalties.report-columns-hidden';
+
+/**
+ * Which groups of columns the catalogue shows, remembered in this
+ * browser: the table, its PDF and its CSV all follow it. What is kept
+ * are the groups switched off, so a group added later shows by itself.
+ */
+export function useReportColumns(): [
+    ColumnGroup[],
+    (shown: ColumnGroup[]) => void,
+] {
+    const [shown, setShown] = useState<ColumnGroup[]>(() => {
+        const all = COLUMNS.map((column) => column.key);
+
+        try {
+            const hidden = (
+                window.localStorage.getItem(HIDDEN_COLUMNS_KEY) ?? ''
+            ).split(',');
+
+            return all.filter((key) => !hidden.includes(key));
+        } catch {
+            return all;
+        }
+    });
+
+    return [
+        shown,
+        (next) => {
+            setShown(next);
+
+            try {
+                window.localStorage.setItem(
+                    HIDDEN_COLUMNS_KEY,
+                    COLUMNS.map((column) => column.key)
+                        .filter((key) => !next.includes(key))
+                        .join(','),
+                );
+            } catch {
+                // The choice is then not remembered.
+            }
+        },
+    ];
+}
+
+/** The columns as a PDF or CSV is asked for them: nothing while all are shown. */
+export function columnsQuery(shown: ColumnGroup[]): { columns?: string } {
+    return shown.length === COLUMNS.length
+        ? {}
+        : { columns: shown.join(',') || 'none' };
+}
 
 const SORTED = {
     label: (row: CatalogueRow) => row.label,
@@ -1503,13 +1572,16 @@ const SORTED = {
     income: (row: CatalogueRow) => row.income,
     expense: (row: CatalogueRow) => row.expense,
     net: (row: CatalogueRow) => row.net,
+    payee_share: (row: CatalogueRow) => row.payee_share,
+    label_result: (row: CatalogueRow) => row.label_result,
 };
 
 /**
  * The catalogue of a selection side by side: for every release, track,
  * artist, month or year what the platforms counted, what the statements
- * paid for streams and downloads, what else came in and what it cost.
- * A row narrows the page to itself when it is clicked.
+ * paid for streams and downloads, what else came in, what it cost, what
+ * the payees get of it and what the label keeps. A row narrows the page
+ * to itself when it is clicked.
  */
 export function Catalogue({
     rows,
@@ -1519,6 +1591,8 @@ export function Catalogue({
     description,
     actions,
     drill,
+    columns: shown,
+    onColumns: setShown,
 }: {
     rows: CatalogueRow[];
     /** The selection as a whole, for the last line: rows can overlap. */
@@ -1529,13 +1603,14 @@ export function Catalogue({
     actions?: ReactNode;
     /** Narrows the page to a row. */
     drill?: (row: CatalogueRow) => void;
+    /** The groups of columns shown, from useReportColumns(): the page hands the same to its PDF and CSV. */
+    columns: ColumnGroup[];
+    onColumns: (shown: ColumnGroup[]) => void;
 }) {
     const currency = usePage().props.label?.currency ?? 'EUR';
-    const [shown, setShown] = useState<ColumnGroup[]>(
-        COLUMNS.map((column) => column.key),
-    );
     const { rows: sorted, sorter } = useTableSort(rows, SORTED);
-    const counted = figures.plays !== null;
+    // What the platforms counted has a column once they counted something in the selection, as in the PDF and the CSV.
+    const counted = (figures.plays ?? 0) > 0;
     const has = (group: ColumnGroup) => shown.includes(group);
     const number = (value: number | null) =>
         value ? (
@@ -1559,17 +1634,28 @@ export function Catalogue({
                 {money(total, currency)}
             </span>
         );
+    const share = (value: number | null) =>
+        value === null ? (
+            <span className="text-muted-foreground">–</span>
+        ) : (
+            <Amount value={value} />
+        );
     const page = by === 'release' || by === 'track' || by === 'artist';
     const name = (row: CatalogueRow) =>
         by === 'month' && row.id !== null ? month(row.label) : row.label;
-    const head = (column: keyof typeof SORTED, label: string) => (
+    // The headings are short so that every column fits side by side; a longer one says what a short one means.
+    const head = (
+        column: keyof typeof SORTED,
+        label: string,
+        meaning?: string,
+    ) => (
         <SortableHead
             column={column}
             sorter={sorter}
             first="desc"
             className="text-right"
         >
-            {label}
+            {meaning ? <span title={meaning}>{label}</span> : label}
         </SortableHead>
     );
 
@@ -1582,10 +1668,10 @@ export function Catalogue({
                     options={[...COLUMNS]}
                     pressed={shown}
                     onPress={(key) =>
-                        setShown((current) =>
-                            current.includes(key)
-                                ? current.filter((entry) => entry !== key)
-                                : [...current, key],
+                        setShown(
+                            shown.includes(key)
+                                ? shown.filter((entry) => entry !== key)
+                                : [...shown, key],
                         )
                     }
                 />
@@ -1593,7 +1679,11 @@ export function Catalogue({
             {rows.length === 0 ? (
                 <EmptyState compact title="Nothing in this selection." />
             ) : (
-                <Table data-catalogue={by}>
+                <Table
+                    data-catalogue={by}
+                    // Up to eleven columns: narrower gaps between them keep the table on a laptop screen.
+                    className="[&_td]:px-2 [&_td:first-child]:pl-3 [&_td:last-child]:pr-3 [&_th]:px-2 [&_th:first-child]:pl-3 [&_th:last-child]:pr-3"
+                >
                     <TableHeader>
                         <TableRow>
                             <SortableHead column="label" sorter={sorter}>
@@ -1602,8 +1692,16 @@ export function Catalogue({
                             {has('streams') && (
                                 <>
                                     {counted &&
-                                        head('plays', 'Counted by platforms')}
-                                    {head('streams', 'Streams on statements')}
+                                        head(
+                                            'plays',
+                                            'Counted',
+                                            'Plays the platforms counted themselves',
+                                        )}
+                                    {head(
+                                        'streams',
+                                        'Streams',
+                                        'Streams the statements paid for, and what they brought in',
+                                    )}
                                     {head('rate', 'Per stream')}
                                 </>
                             )}
@@ -1615,6 +1713,12 @@ export function Catalogue({
                                 <>
                                     {head('expense', 'Expenses')}
                                     {head('net', 'Net')}
+                                </>
+                            )}
+                            {has('shares') && (
+                                <>
+                                    {head('payee_share', 'Payee share')}
+                                    {head('label_result', 'Label keeps')}
                                 </>
                             )}
                         </TableRow>
@@ -1632,7 +1736,7 @@ export function Catalogue({
                                         narrows ? () => drill(row) : undefined
                                     }
                                 >
-                                    <TableCell className="min-w-52 whitespace-normal">
+                                    <TableCell className="min-w-44 whitespace-normal">
                                         <span className="flex items-center gap-1.5">
                                             {narrows ? (
                                                 // The click is the row's: the button makes it reachable by keyboard.
@@ -1715,6 +1819,16 @@ export function Catalogue({
                                             </TableCell>
                                         </>
                                     )}
+                                    {has('shares') && (
+                                        <>
+                                            <TableCell className="text-right">
+                                                {share(row.payee_share)}
+                                            </TableCell>
+                                            <TableCell className="text-right font-medium">
+                                                {share(row.label_result)}
+                                            </TableCell>
+                                        </>
+                                    )}
                                 </TableRow>
                             );
                         })}
@@ -1771,6 +1885,16 @@ export function Catalogue({
                                     </TableCell>
                                 </>
                             )}
+                            {has('shares') && (
+                                <>
+                                    <TableCell className="text-right">
+                                        {share(figures.payee_share)}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {share(figures.label_result)}
+                                    </TableCell>
+                                </>
+                            )}
                         </TableRow>
                     </TableFooter>
                 </Table>
@@ -1789,6 +1913,8 @@ export function ReportLinks({
     /** What the report is narrowed to, such as `{ release: 12 }`. */
     query: Record<string, string | number>;
 }) {
+    const [columns] = useReportColumns();
+
     return (
         <>
             <Button variant="outline" asChild>
@@ -1798,7 +1924,11 @@ export function ReportLinks({
                 </Link>
             </Button>
             <Button variant="outline" asChild>
-                <a href={reportPdf.url({ query })}>
+                <a
+                    href={reportPdf.url({
+                        query: { ...query, ...columnsQuery(columns) },
+                    })}
+                >
                     <FileDown />
                     PDF
                 </a>

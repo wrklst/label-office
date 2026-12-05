@@ -53,7 +53,7 @@ Play counts are plays of a track on a platform on a day. They say nothing by cou
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Income**                   | What came in, and from how many transactions. Transfers are no income.                                                                                     |
 | **Expenses**                 | What was booked as an expense on the selection.                                                                                                            |
-| **Net**                      | Income plus expenses.                                                                                                                                      |
+| **Net**                      | Income plus expenses. Under it what of it the payees get and what the label keeps; see [What the label keeps](#what-the-label-keeps).                      |
 | **Downloads**                | Downloads sold, what they brought in and what one brought in.                                                                                              |
 | **Streams on statements**    | The streams the statements paid for, and what they brought in.                                                                                             |
 | **Per stream**               | Income from streams divided by the streams on statements.                                                                                                  |
@@ -80,22 +80,40 @@ Spotify counted 6,600 plays of "Example Track" from January to March, and the st
 
 The table **The catalogue** lists the selection by **Releases**, **Tracks**, **Artists**, **Months** or **Years**, with what was counted, paid and spent side by side:
 
-| Column                    | Meaning                                                                      |
-| ------------------------- | ---------------------------------------------------------------------------- |
-| **Counted by platforms**  | Plays from the platforms' own figures.                                       |
-| **Streams on statements** | Streams the statements paid for; under the number what they brought in.      |
-| **Per stream**            | Income from streams divided by streams.                                      |
-| **Downloads**             | Downloads sold; under the number what they brought in.                       |
-| **Other income**          | Everything that is neither a stream nor a download: videos, records, rights. |
-| **Income**                | All of it.                                                                   |
-| **Expenses**, **Net**     | What was booked as an expense on the row, and what is left.                  |
+| Column                | Meaning                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| **Counted**           | Plays from the platforms' own figures. Only once they counted something in the selection. |
+| **Streams**           | Streams the statements paid for; under the number what they brought in.                   |
+| **Per stream**        | Income from streams divided by streams.                                                   |
+| **Downloads**         | Downloads sold; under the number what they brought in.                                    |
+| **Other income**      | Everything that is neither a stream nor a download: videos, records, rights.              |
+| **Income**            | All of it.                                                                                |
+| **Expenses**, **Net** | What was booked as an expense on the row, and what is left.                               |
+| **Payee share**       | What the payees get of the row under the contracts that apply.                            |
+| **Label keeps**       | Net less the payee share.                                                                 |
 
-**Columns** switches the groups **Streams**, **Downloads**, **Other income** and **Costs** off and on. Click a heading to sort. The last row, **Whole selection**, is the selection itself and not the sum of the rows, because rows can overlap:
+**Columns** switches the groups **Streams**, **Downloads**, **Other income**, **Costs** and **Shares** off and on. The choice is remembered in this browser, on every page with a report, and the PDF and the CSV hold the columns the page shows. Click a heading to sort. The last row, **Whole selection**, is the selection itself and not the sum of the rows, because rows can overlap:
 
 - Listed by artist, music with several artists counts for each of them.
 - Listed by release, the plays of a track on several releases count for each of them; a count knows the track, not the release it was played on.
 
 What has no release, no track or no artist is one row of its own: **No release**, **Not on a track**, **No artist**. Label costs that belong to no release are under **No release**.
+
+### What the label keeps
+
+**Payee share** and **Label keeps** put the money beside the plays: of what a release, a track or a month brought in, how much goes to the payees and how much stays.
+
+- **Payee share** is worked out as in the [profitability report](33-profitability-and-label-costs.md): each line is split under the contract that applies to it, with territory splits by country and a sale of a whole release divided among its tracks.
+- A recoupable expense lowers the payee share by the payees' part of it. An expense the label bears alone lowers only what the label keeps.
+- **Label keeps** is the net less the payee share. For the whole label and the same dates it is the **Label result** of the profitability report.
+- What is under no contract has no payee share: the label keeps all of it.
+- Advances are not set against it. What a payee is owed after advances and earlier payouts is on their statement; see [Periods, statements and payouts](32-periods-statements-and-payouts.md).
+
+The share is that of the selection: narrowed to a platform or a country, it is the payees' part of the income from there.
+
+#### Example
+
+"Example Track" is under a contract that gives Example Payee 50%. It brought in €100.00 in January. In February a recoupable expense of €20.00 and a fee of €8.00 the label bears alone were booked on its release. The release reads **Net** €72.00, **Payee share** €40.00 and **Label keeps** €32.00; the month of February reads **Net** −€28.00, **Payee share** −€10.00 and **Label keeps** −€18.00.
 
 ### Drilling in
 
@@ -115,7 +133,7 @@ The arrow beside a name opens the page of the release, track or artist instead. 
 
 Below the catalogue the page has **Platforms**, **What it was** and **Where it was** as described under [The report](#the-report), and **Where the money went**: what was paid before deductions and what was kept on the way; see [Importing statements](10-importing-statements.md).
 
-### PDF
+### PDF and CSV
 
 **PDF** at the top of **Reports** downloads the report as it stands, with its dates and everything it is narrowed to. The pages of an artist, a release and a track have the buttons **Report** and **PDF** for the report of that record.
 
@@ -126,9 +144,13 @@ Below the catalogue the page has **Platforms**, **What it was** and **Where it w
 | A release                       | Release report | `release-report-example-release.pdf` |
 | A track                         | Track report   | `track-report-example-track.pdf`     |
 
-It holds the main figures, the income, streams and counted plays month by month, the platforms with what a counted play paid and what is not on statements yet, the kinds of use, the countries, and the catalogue in the listing chosen on the page, up to 200 rows. Amounts are in the label's currency. It says what it covers under its title, such as "1 Jan 2026 – 31 Dec 2026, by sale date · Release: Example Release".
+It holds the main figures, the income, streams and counted plays month by month, the platforms with what a counted play paid and what is not on statements yet, the kinds of use, the countries, and the catalogue in the listing chosen on the page, up to 200 rows. Amounts are in the label's currency. It says what it covers under its title, such as "1 Jan 2026 – 31 Dec 2026, by sale date · Release: Example Release". The label's logo, set under **Settings → Label**, stands at the top right; see [Label settings](41-label-settings.md).
 
-The PDF is the label's own view: it shows all income of the selection before anyone's share. What a payee is owed is on their statement; see [Periods, statements and payouts](32-periods-statements-and-payouts.md).
+**CSV** beside it downloads the catalogue as a sheet: every row of the listing chosen on the page, not only the first 200, and **Whole selection** as the last line. The file is named like the PDF, ending in `.csv`. Amounts are plain numbers in the label's currency.
+
+Both hold the groups of columns the page shows. With **Shares** switched off, neither says anything of what the payees get.
+
+With **Shares** shown, the report is the label's own view: it says what every payee of the selection gets together and what the label keeps. Switch **Shares** off before a report goes to someone outside the label. What one payee is owed is on their statement; see [Periods, statements and payouts](32-periods-statements-and-payouts.md).
 
 ## The report
 

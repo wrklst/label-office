@@ -4,7 +4,10 @@ namespace App\Services\Royalties;
 
 use App\Models\Label;
 use App\Models\Release;
+use App\Models\Transaction;
+use App\Services\Reports\IncomeReport;
 use App\Support\Decimal;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -62,8 +65,11 @@ use Illuminate\Support\Facades\DB;
  *     type: string,
  *     recoupable: int|bool|string,
  *     region: string|null,
- *     total: int|float|string|null
+ *     total: int|float|string|null,
+ *     track_id?: int|null,
+ *     month?: string|null
  * }
+ * @phpstan-type Share array{release_id: int|null, track_id: int|null, month: string|null, payee_share: numeric-string}
  * @phpstan-type AdvanceRow array{release_id: int|null, total: int|float|string|null}
  * @phpstan-type Report array{
  *     currency: string,
@@ -95,12 +101,11 @@ class ProfitabilityReport
     public function forLabel(Label $label, ?string $from = null, ?string $to = null, bool $byPaidDate = false, ?int $artistId = null): array
     {
         $splits = $this->splitResolver->forLabel($label->id);
-        $usesTerritories = collect($splits)->flatten(1)->contains(fn (array $split): bool => $split['countries'] !== null);
         $scope = fn (): Builder => $this->scope($label->id, $from, $to, $byPaidDate, $artistId);
 
         $releases = [];
 
-        foreach ($this->activity($scope(), $usesTerritories, $label->id) as $row) {
+        foreach ($this->activity($scope(), self::usesTerritories($splits), $label->id) as $row) {
             $isLabelCost = $row['type'] === 'expense' && ! $row['recoupable'];
             $key = $row['release_id'] ?? ($isLabelCost ? self::OVERHEAD_KEY : 0);
             $releases[$key] ??= $this->emptySums();
@@ -114,14 +119,7 @@ class ProfitabilityReport
 
             $column = $row['type'] === 'income' ? 'income' : 'expense';
             $releases[$key][$column] = Decimal::add($releases[$key][$column], $amount);
-
-            foreach ($splits[$row['contract_id']] ?? [] as $split) {
-                if ($split['countries'] !== null && ! in_array($row['region'], $split['countries'], true)) {
-                    continue;
-                }
-
-                $releases[$key]['payee_share'] = Decimal::add($releases[$key]['payee_share'], Decimal::mul($amount, $split['fraction']));
-            }
+            $releases[$key]['payee_share'] = Decimal::add($releases[$key]['payee_share'], self::payeeShare($splits, $row['contract_id'], $row['region'], $amount));
         }
 
         foreach ($this->advances($scope()) as $row) {
@@ -191,6 +189,63 @@ class ProfitabilityReport
     }
 
     /**
+     * What the payees get of a selection of transactions, by release,
+     * track and month, under the same contract, territory and release
+     * rules as forLabel(). Costs the label bears alone have no share and
+     * are left out; what the label keeps of a row is its net less this.
+     *
+     * @param  EloquentBuilder<Transaction>  $transactions
+     * @param  'timestamp'|'paid_timestamp'  $dateColumn
+     * @return list<Share>
+     */
+    public function shares(Label $label, EloquentBuilder $transactions, string $dateColumn = 'timestamp'): array
+    {
+        $splits = $this->splitResolver->forLabel($label->id);
+        $scope = $this->lines($label->id)
+            ->whereIn('t.id', $transactions->clone()->select('transactions.id'))
+            ->where(fn (Builder $shared) => $shared->where('t.type', 'income')->orWhere('t.recoupable', true));
+        $shares = [];
+
+        foreach ($this->activity($scope, self::usesTerritories($splits), $label->id, IncomeReport::month("t.{$dateColumn}")) as $row) {
+            $track = $row['track_id'] ?? null;
+            $month = $row['month'] ?? null;
+            $key = "{$row['release_id']} {$track} {$month}";
+            $shares[$key] ??= ['release_id' => $row['release_id'], 'track_id' => $track, 'month' => $month, 'payee_share' => Decimal::add('0', '0')];
+            $shares[$key]['payee_share'] = Decimal::add($shares[$key]['payee_share'], self::payeeShare($splits, $row['contract_id'], $row['region'], Decimal::parse($row['total']) ?? '0'));
+        }
+
+        return array_values($shares);
+    }
+
+    /**
+     * @param  array<int, array<int, Split>>  $splits
+     */
+    private static function usesTerritories(array $splits): bool
+    {
+        return collect($splits)->flatten(1)->contains(fn (array $split): bool => $split['countries'] !== null);
+    }
+
+    /**
+     * The part of an amount the payees of a contract get in a country.
+     *
+     * @param  array<int, array<int, Split>>  $splits
+     * @param  numeric-string  $amount
+     * @return numeric-string
+     */
+    private static function payeeShare(array $splits, ?int $contractId, ?string $region, string $amount): string
+    {
+        $share = Decimal::add('0', '0');
+
+        foreach ($splits[$contractId] ?? [] as $split) {
+            if ($split['countries'] === null || in_array($region, $split['countries'], true)) {
+                $share = Decimal::add($share, Decimal::mul($amount, $split['fraction']));
+            }
+        }
+
+        return $share;
+    }
+
+    /**
      * @return Sums
      */
     private function emptySums(): array
@@ -228,23 +283,32 @@ class ProfitabilityReport
     {
         $dateColumn = $byPaidDate ? 't.paid_timestamp' : 't.timestamp';
 
-        return DB::table('transactions as t')
-            ->leftJoin('items as i', 'i.id', '=', 't.item_id')
-            ->leftJoin('tracks as tr', 'tr.id', '=', 't.track_id')
-            ->leftJoin('releases as r', 'r.id', '=', 't.release_id')
-            ->where('t.label_id', $labelId)
+        return $this->lines($labelId)
             ->when($from !== null, fn (Builder $query) => $query->where($dateColumn, '>=', $from))
             ->when($to !== null, fn (Builder $query) => $query->where($dateColumn, '<=', $to))
             ->when($artistId !== null, fn (Builder $query) => $query->where('r.artist_id', $artistId));
     }
 
     /**
+     * Every transaction of the label, with what its contract is read from.
+     */
+    private function lines(int $labelId): Builder
+    {
+        return DB::table('transactions as t')
+            ->leftJoin('items as i', 'i.id', '=', 't.item_id')
+            ->leftJoin('tracks as tr', 'tr.id', '=', 't.track_id')
+            ->leftJoin('releases as r', 'r.id', '=', 't.release_id')
+            ->where('t.label_id', $labelId);
+    }
+
+    /**
      * Income and expenses summed per release, applicable contract and,
      * when territory splits exist, country.
      *
+     * @param  literal-string|null  $month  SQL of the month a line falls in: the sums are then kept apart by track and month too.
      * @return iterable<ActivityRow>
      */
-    private function activity(Builder $scope, bool $withRegion, int $labelId): iterable
+    private function activity(Builder $scope, bool $withRegion, int $labelId, ?string $month = null): iterable
     {
         $region = $withRegion ? 't.region' : 'NULL';
 
@@ -253,6 +317,7 @@ class ProfitabilityReport
             ->whereNotNull('t.converted_total')
             ->selectRaw(self::RESOLVED_CONTRACT." as contract_id, t.release_id, t.type, t.recoupable, {$region} as region, ".ReleaseSales::BOOKED_ON_RELEASE.' as booked_on_release, SUM(t.converted_total) as total')
             ->groupByRaw('1, 2, 3, 4, 5, 6')
+            ->when($month !== null, fn (Builder $query) => $query->selectRaw("t.track_id, {$month} as month")->groupByRaw('8, 9'))
             ->cursor();
         $releaseSales = new ReleaseSales($labelId);
 
@@ -266,6 +331,7 @@ class ProfitabilityReport
                     'recoupable' => $row->recoupable,
                     'region' => $row->region,
                     'total' => ReleaseSales::part($row->total, $fraction),
+                    ...($month === null ? [] : ['track_id' => $row->track_id, 'month' => $row->month]),
                 ];
             }
         }

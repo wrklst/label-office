@@ -35,6 +35,27 @@
         'plays' => collect($platforms)->sum(fn (array $platform): float => $platform['series']['plays'][$at]),
     ]);
     $peak = max((float) $monthly->max('income'), 0.0);
+
+    // The groups of columns the page shows; a report printed without naming any has them all.
+    $columns ??= \App\Http\Controllers\ReportController::COLUMNS;
+    $logo ??= null;
+    $has = fn (string $group): bool => in_array($group, $columns, true);
+    $shared = $has('shares') && $figures['payee_share'] !== null;
+    $plain = fn (float|int|null $value, int $digits = 2): string => $value === null ? '–' : number_format((float) $value, $digits);
+    // The columns of the catalogue table: a heading, and what a row or the whole selection has under it. Amounts stand without the currency, which the head of the report names.
+    $table = array_values(array_filter([
+        $has('streams') && $counted ? ['Counted', fn (array $of): string => $of['plays'] ? $number($of['plays']) : '–'] : null,
+        $has('streams') ? ['Streams', fn (array $of): string => $of['streams'] > 0 ? $number($of['streams']) : '–'] : null,
+        $has('streams') ? ['Per stream', fn (array $of): string => $of['streams'] > 0 ? $plain($of['stream_total'] / $of['streams'], 4) : '–'] : null,
+        $has('downloads') ? ['Downloads', fn (array $of): string => $of['downloads'] > 0 ? $number($of['downloads']) : '–'] : null,
+        $has('other') ? ['Other income', fn (array $of): string => $of['other_total'] != 0 ? $plain($of['other_total']) : '–'] : null,
+        ['Income', fn (array $of): string => $plain($of['income'])],
+        $has('costs') ? ['Expenses', fn (array $of): string => $of['expense'] != 0 ? $plain($of['expense']) : '–'] : null,
+        $has('costs') ? ['Net', fn (array $of): string => $plain($of['net'])] : null,
+        $shared ? ['Payee share', fn (array $of): string => $plain($of['payee_share'])] : null,
+        $shared ? ['Label keeps', fn (array $of): string => $plain($of['label_result'])] : null,
+    ]));
+    $whole = [...$figures, 'other_total' => $figures['income'] - $figures['stream_total'] - $figures['download_total']];
 @endphp
 <html>
 <head>
@@ -61,9 +82,15 @@
         .figures small, small { color: #555; font-size: 7.5pt; }
         .bar { background: #111; height: 5pt; }
         .note { color: #555; font-size: 7.5pt; margin: 4pt 0 0; }
+        .logo { float: right; max-height: 44pt; max-width: 150pt; }
+        .catalogue td, .catalogue th { font-size: 7.5pt; padding-right: 4pt; }
+        .catalogue th { font-size: 6.5pt; }
     </style>
 </head>
 <body>
+    @if ($logo !== null)
+        <img class="logo" src="{{ $logo }}" alt="">
+    @endif
     <div class="label">{{ $label->name }} · {{ $title }}</div>
     <h1>{{ $name }}</h1>
     <p class="meta">{{ $dates }}, by {{ $filters['date'] === 'paid' ? 'paid' : 'sale' }} date{{ $narrowed === [] ? '' : ' · '.implode(' · ', $narrowed) }}</p>
@@ -86,6 +113,13 @@
                 <td></td><td></td>
             @endif
         </tr>
+        @if ($shared)
+            <tr>
+                <td><small>Payee share</small><br><span class="value">{{ $money($figures['payee_share']) }}</span><br><small>of the net, under the contracts</small></td>
+                <td><small>Label keeps</small><br><span class="value">{{ $money($figures['label_result']) }}</span><br><small>the net less the payee share</small></td>
+                <td></td><td></td>
+            </tr>
+        @endif
     </table>
 
     @if ($monthly->isNotEmpty())
@@ -158,32 +192,20 @@
 
     @if ($rows !== [])
         <h2>{{ $grouping }}</h2>
-        <table>
-            <thead><tr><th>{{ rtrim($grouping, 's') }}</th>@if ($counted)<th class="n">Counted</th>@endif<th class="n">Streams</th><th class="n">Per stream</th><th class="n">Downloads</th><th class="n">Income</th><th class="n">Expenses</th><th class="n">Net</th></tr></thead>
+        <table class="fixed catalogue">
+            <thead><tr><th style="width: {{ max(16, 100 - count($table) * 8.4) }}%">{{ rtrim($grouping, 's') }}</th>@foreach ($table as [$heading])<th class="n">{{ $heading }}</th>@endforeach</tr></thead>
             <tbody>
                 @foreach ($rows as $row)
                     <tr>
                         <td>{{ $monthName($row['label']) }}@if ($row['hint'])<br><small>{{ $row['hint'] }}</small>@endif</td>
-                        @if ($counted)<td class="n">{{ $row['plays'] ? $number($row['plays']) : '–' }}</td>@endif
-                        <td class="n">{{ $row['streams'] > 0 ? $number($row['streams']) : '–' }}</td>
-                        <td class="n">{{ $each($row['stream_total'], $row['streams']) }}</td>
-                        <td class="n">{{ $row['downloads'] > 0 ? $number($row['downloads']) : '–' }}</td>
-                        <td class="n">{{ $money($row['income']) }}</td>
-                        <td class="n">{{ $row['expense'] != 0 ? $money($row['expense']) : '–' }}</td>
-                        <td class="n">{{ $money($row['net']) }}</td>
+                        @foreach ($table as [, $cell])<td class="n">{{ $cell($row) }}</td>@endforeach
                     </tr>
                 @endforeach
             </tbody>
             <tfoot>
                 <tr>
                     <td>Whole selection</td>
-                    @if ($counted)<td class="n">{{ $number($figures['plays']) }}</td>@endif
-                    <td class="n">{{ $number($figures['streams']) }}</td>
-                    <td class="n">{{ $each($figures['stream_total'], $figures['streams']) }}</td>
-                    <td class="n">{{ $number($figures['downloads']) }}</td>
-                    <td class="n">{{ $money($figures['income']) }}</td>
-                    <td class="n">{{ $money($figures['expense']) }}</td>
-                    <td class="n">{{ $money($figures['net']) }}</td>
+                    @foreach ($table as [, $cell])<td class="n">{{ $cell($whole) }}</td>@endforeach
                 </tr>
             </tfoot>
         </table>
@@ -192,6 +214,9 @@
         @endif
         @if (in_array($filters['by'], ['artist', 'release'], true))
             <p class="note">{{ $filters['by'] === 'artist' ? 'Music with several artists counts for each of them' : 'The plays of a track on several releases count for each of them' }}, so the rows can add up to more than the selection.</p>
+        @endif
+        @if ($shared)
+            <p class="note">Payee share is what the payees get of the net under their contracts, before what was advanced to them is set against it. Label keeps is the net less that share.</p>
         @endif
     @endif
 </body>

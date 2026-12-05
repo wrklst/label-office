@@ -75,6 +75,27 @@ test('the report holds the plays the platforms counted against the income, and a
         ->assertNoJavaScriptErrors();
 });
 
+test('the columns switched off stay off after a reload, and the PDF and the CSV are asked for those shown', function () {
+    ['label' => $label] = streamedLabel();
+    $this->actingAs(labelAdmin($label));
+
+    visit('/reports')
+        ->assertSee('Payee share')
+        ->assertAttributeDoesntContain('a:has-text("CSV")', 'href', 'columns=')
+        ->click('[aria-label="Columns shown"] button:has-text("Shares")')
+        ->click('[aria-label="Columns shown"] button:has-text("Downloads")')
+        ->assertDontSee('Payee share')
+        ->assertAttributeContains('a:has-text("CSV")', 'href', 'columns=streams%2Cother%2Ccosts')
+        ->assertAttributeContains('a:has-text("PDF")', 'href', 'columns=streams%2Cother%2Ccosts')
+        ->refresh()
+        ->assertSee('The catalogue')
+        ->assertDontSee('Payee share')
+        ->assertAttribute('[aria-label="Columns shown"] button:has-text("Shares")', 'aria-pressed', 'false')
+        ->assertAttribute('[aria-label="Columns shown"] button:has-text("Streams")', 'aria-pressed', 'true')
+        ->assertAttributeContains('a:has-text("PDF")', 'href', 'columns=streams%2Cother%2Ccosts')
+        ->assertNoJavaScriptErrors();
+});
+
 test('the play counts page draws how the plays developed by platform and what was played most, on all of them or on the one chosen', function () {
     $label = Label::factory()->create(['name' => 'Example Records']);
     $release = Release::factory()->create(['label_id' => $label->id, 'name' => 'Example Release']);

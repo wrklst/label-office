@@ -332,6 +332,7 @@ Addresses are relative to `/api/v1`. **Token** is the least access a token needs
 | Method | Address | Token | What it does |
 | --- | --- | --- | --- |
 | `GET` | `/reports` | Read | The list of reports, as its page shows it. |
+| `GET` | `/reports/csv` | Read | The catalogue of the selection as a CSV, every row of it, with the columns the page shows and the selection as a whole on the last line. |
 | `GET` | `/reports/pdf` | Read | The report of the selection as a PDF: of the label, an artist, a release or a track. |
 
 ## Royalty Tools

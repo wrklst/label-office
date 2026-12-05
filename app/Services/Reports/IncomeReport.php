@@ -4,6 +4,7 @@ namespace App\Services\Reports;
 
 use App\Models\PlayCount;
 use App\Models\Transaction;
+use App\Services\Royalties\ProfitabilityReport;
 use App\Support\CurrentLabel;
 use App\Support\Platforms;
 use Carbon\CarbonImmutable;
@@ -28,10 +29,17 @@ use Illuminate\Support\Facades\DB;
  *     series: array{total: array<int, float>, streams: array<int, float>, stream_total: array<int, float>, plays: array<int, float>},
  * }
  * @phpstan-type Mover array{id: int, label: string, total: float, streams: float, stream_total: float, recent: float, before: float, series: array<int, float>}
- * @phpstan-type Figures array{income: float, expense: float, net: float, transactions: int, streams: float, stream_total: float, downloads: float, download_total: float, plays: int|null}
+ *
+ * @phpstan-import-type Share from ProfitabilityReport
+ *
+ * @phpstan-type Figures array{
+ *     income: float, expense: float, net: float, transactions: int, streams: float, stream_total: float, downloads: float, download_total: float, plays: int|null,
+ *     payee_share: float|null, label_result: float|null,
+ * }
  * @phpstan-type Row array{
  *     id: int|string|null, label: string, hint: string|null, plays: float|null, streams: float, stream_total: float,
  *     downloads: float, download_total: float, other_total: float, income: float, expense: float, net: float,
+ *     payee_share: float|null, label_result: float|null,
  * }
  */
 class IncomeReport
@@ -225,11 +233,12 @@ class IncomeReport
      *
      * @param  Builder<Transaction>  $transactions
      * @param  Builder<PlayCount>|null  $plays
+     * @param  list<Share>|null  $shares  What the payees get of the selection (ProfitabilityReport::shares()); without it the figures say nothing of shares.
      * @return Figures
      */
-    public static function figures(Builder $transactions, ?Builder $plays = null): array
+    public static function figures(Builder $transactions, ?Builder $plays = null, ?array $shares = null): array
     {
-        $figures = ['income' => 0.0, 'expense' => 0.0, 'net' => 0.0, 'transactions' => 0, 'streams' => 0.0, 'stream_total' => 0.0, 'downloads' => 0.0, 'download_total' => 0.0, 'plays' => null];
+        $figures = ['income' => 0.0, 'expense' => 0.0, 'net' => 0.0, 'transactions' => 0, 'streams' => 0.0, 'stream_total' => 0.0, 'downloads' => 0.0, 'download_total' => 0.0, 'plays' => null, 'payee_share' => null, 'label_result' => null];
 
         foreach ($transactions->clone()->toBase()->selectRaw('type, format, SUM(converted_total) as total, SUM(quantity) as units, COUNT(*) as entries')->groupBy('type', 'format')->get() as $row) {
             $figures['transactions'] += (int) $row->entries;
@@ -253,6 +262,11 @@ class IncomeReport
         $figures['net'] = self::sum($figures['income'], $figures['expense']);
         $figures['plays'] = $plays === null ? null : (int) $plays->clone()->sum('plays');
 
+        if ($shares !== null) {
+            $figures['payee_share'] = self::sum(0.0, array_sum(array_map(fn (array $share): float => (float) $share['payee_share'], $shares)));
+            $figures['label_result'] = self::sum($figures['net'], -$figures['payee_share']);
+        }
+
         return $figures;
     }
 
@@ -270,9 +284,10 @@ class IncomeReport
      * @param  Builder<PlayCount>|null  $plays
      * @param  'release'|'track'|'artist'|'month'|'year'  $by
      * @param  'timestamp'|'paid_timestamp'  $dateColumn
+     * @param  list<Share>|null  $shares  What the payees get of the selection, read by the same date column; a row then says what the label keeps of its net.
      * @return list<Row>
      */
-    public static function catalogue(Builder $transactions, ?Builder $plays, string $by, string $dateColumn = 'timestamp'): array
+    public static function catalogue(Builder $transactions, ?Builder $plays, string $by, string $dateColumn = 'timestamp', ?array $shares = null): array
     {
         $dated = in_array($by, ['month', 'year'], true);
         $month = self::month($dateColumn);
@@ -310,6 +325,7 @@ class IncomeReport
         $blank = [
             'label' => '', 'hint' => null, 'plays' => $plays === null ? null : 0.0, 'streams' => 0.0, 'stream_total' => 0.0,
             'downloads' => 0.0, 'download_total' => 0.0, 'other_total' => 0.0, 'income' => 0.0, 'expense' => 0.0, 'net' => 0.0,
+            'payee_share' => $shares === null ? null : 0.0, 'label_result' => null,
         ];
 
         foreach ($booked as $line) {
@@ -364,6 +380,22 @@ class IncomeReport
             }
         }
 
+        foreach ($shares ?? [] as $share) {
+            $keys = match ($by) {
+                'release' => [$share['release_id']],
+                'track' => [$of($share['track_id'])],
+                'artist' => $artistsOf($share['release_id'], $share['track_id']) ?: [null],
+                'year' => [$share['month'] === null ? null : substr($share['month'], 0, 4)],
+                default => [$share['month']],
+            };
+
+            foreach ($keys as $key) {
+                $at = (string) $key;
+                $rows[$at] ??= ['id' => $key, ...$blank];
+                $rows[$at]['payee_share'] = self::sum((float) $rows[$at]['payee_share'], (float) $share['payee_share']);
+            }
+        }
+
         $artists = DB::table('artists')->whereIn('id', $by === 'artist' ? array_filter(array_keys($rows)) : array_filter(array_column([...$tracks, ...$releases], 'artist_id')))->pluck('name', 'id')->all();
 
         foreach ($rows as $at => $entry) {
@@ -379,6 +411,7 @@ class IncomeReport
                 default => ['release' => 'No release', 'track' => 'Not on a track', 'artist' => 'No artist'][$by] ?? 'Without a date',
             };
             $rows[$at]['hint'] = isset($record->artist_id, $artists[$record->artist_id]) ? (string) $artists[$record->artist_id] : null;
+            $rows[$at]['label_result'] = $entry['payee_share'] === null ? null : self::sum($entry['net'], -$entry['payee_share']);
         }
 
         $rows = array_values($rows);

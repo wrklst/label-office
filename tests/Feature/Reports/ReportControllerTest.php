@@ -12,7 +12,11 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Reports\Selection;
 use App\Support\CurrentLabel;
+use App\Support\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -42,14 +46,14 @@ function reportedLabel(): array
     return compact('label', 'artist', 'release', 'track', 'other');
 }
 
-test('the report and its PDF send a guest to sign in and a payee to their own pages', function (string $route) {
+test('the report, its PDF and its CSV send a guest to sign in and a payee to their own pages', function (string $route) {
     $label = Label::factory()->create();
     $payee = User::factory()->create(['current_label_id' => $label->id]);
     $label->users()->attach($payee, ['role' => LabelRole::Payee->value, 'payee_id' => Payee::factory()->create(['label_id' => $label->id])->id]);
 
     $this->get(route($route))->assertRedirect(route('login'));
     $this->actingAs($payee)->get(route($route))->assertRedirect(route('portal.index'));
-})->with(['reports.index', 'reports.pdf']);
+})->with(['reports.index', 'reports.pdf', 'reports.csv']);
 
 test('the report covers the whole label, listed by release, until it is narrowed', function () {
     ['label' => $label, 'release' => $release] = reportedLabel();
@@ -155,3 +159,74 @@ test('the printed report says what it covers and holds only the selection', func
         ->toContain('Counted by the platforms')
         ->not->toContain('Sample Release');
 });
+
+test('the report says what the payees get of the selection and what the label keeps', function () {
+    ['admin' => $admin, 'release' => $release] = royaltyScenario();
+
+    $this->actingAs($admin)->get(route('reports.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('figures.net', 100)->where('figures.payee_share', 50)->where('figures.label_result', 50)
+        ->where('rows.0.id', $release->id)->where('rows.0.payee_share', 50)->where('rows.0.label_result', 50));
+});
+
+test('the report downloads as a CSV with every row, the selection as a whole and the columns asked for', function () {
+    ['admin' => $admin, 'release' => $release] = royaltyScenario();
+    // A name that a spreadsheet would run as a formula.
+    $release->update(['name' => '=Example Release']);
+    $this->actingAs($admin);
+
+    $response = $this->get(route('reports.csv'))->assertOk()
+        ->assertHeader('Content-Type', 'text/csv; charset=utf-8')
+        ->assertHeader('Content-Disposition', 'attachment; filename=label-report-example-records.csv');
+
+    expect($response->streamedContent())->toBe(<<<'CSV'
+        Release,Artist,"Streams on statements","Income from streams","Per stream",Downloads,"Income from downloads","Other income",Income,Expenses,Net,"Payee share","Label keeps"
+        "'=Example Release","Example Artist",250,100,0.4,0,0,0,100,0,100,50,50
+        "Whole selection",,250,100,0.4,0,0,0,100,0,100,50,50
+
+        CSV)
+        ->and($this->get(route('reports.csv', ['columns' => 'costs,shares']))->streamedContent())->toStartWith("Release,Artist,Income,Expenses,Net,\"Payee share\",\"Label keeps\"\n")
+        // What the page shows with every group switched off, and a grouping that has no artist.
+        ->and($this->get(route('reports.csv', ['columns' => 'none', 'by' => 'month', 'release' => $release->id]))->assertHeader('Content-Disposition', 'attachment; filename=release-report-example-release.csv')->streamedContent())
+        ->toBe("Month,Income\n2026-01,100\n\"Whole selection\",100\n");
+});
+
+test('the printed report holds the columns asked for, and what the payees get only with the shares', function () {
+    ['label' => $label, 'admin' => $admin] = royaltyScenario();
+    app(CurrentLabel::class)->set($label, LabelRole::Admin);
+    $report = ReportController::report(Selection::fromRequest(Request::create(route('reports.index'))), 'release');
+    $printed = fn (array $with): string => view('report-pdf', [...$report, 'label' => $label, 'title' => 'Label report', 'name' => $label->name, 'grouping' => 'Releases', 'more' => 0, ...$with])->render();
+
+    $catalogue = fn (array $with): string => Str::between($printed($with), '<table class="fixed catalogue">', '</table>');
+
+    expect($catalogue([]))->toContain('Per stream')->toContain('Downloads')->toContain('Other income')->toContain('Expenses')->toContain('Payee share')->toContain('Label keeps')
+        ->and($catalogue(['columns' => ['costs']]))->toContain('Income')->toContain('Expenses')->not->toContain('Per stream')->not->toContain('Downloads')->not->toContain('Other income')
+        // Without the shares nothing of the report says what the payees get.
+        ->and($printed(['columns' => ['costs']]))->not->toContain('Payee share')->not->toContain('Label keeps')
+        ->and($this->actingAs($admin)->get(route('reports.pdf', ['columns' => 'none']))->assertOk()->getContent())->toStartWith('%PDF-');
+});
+
+test('the printed report carries the logo of the label, made small enough to print', function () {
+    ['label' => $label, 'admin' => $admin] = royaltyScenario();
+    Storage::disk('local')->put('branding/logo.webp', UploadedFile::fake()->image('logo.webp', 1200, 400)->getContent());
+    $label->update(['logo_path' => 'local:branding/logo.webp']);
+
+    $logo = Pdf::logo($label);
+
+    expect($logo)->toStartWith('data:image/png;base64,')
+        ->and(getimagesizefromstring(base64_decode(substr((string) $logo, 22)))[0])->toBe(600)
+        ->and(view('report-pdf', [...ReportController::report(Selection::fromRequest(Request::create(route('reports.index'))), 'release'), 'label' => $label, 'logo' => $logo, 'title' => 'Label report', 'name' => $label->name, 'grouping' => 'Releases', 'more' => 0])->render())
+        ->toContain('<img class="logo" src="data:image/png;base64,')
+        ->and($this->actingAs($admin)->get(route('reports.pdf'))->assertOk()->getContent())->toStartWith('%PDF-');
+});
+
+test('a logo that is gone or is no image leaves the report without one', function (?string $content) {
+    ['label' => $label, 'admin' => $admin] = royaltyScenario();
+    $label->update(['logo_path' => 'local:branding/logo.png']);
+
+    if ($content !== null) {
+        Storage::disk('local')->put('branding/logo.png', $content);
+    }
+
+    expect(Pdf::logo($label))->toBeNull()
+        ->and($this->actingAs($admin)->get(route('reports.pdf'))->assertOk()->getContent())->toStartWith('%PDF-');
+})->with(['gone' => [null], 'no image' => ['<svg xmlns="http://www.w3.org/2000/svg"/>']]);

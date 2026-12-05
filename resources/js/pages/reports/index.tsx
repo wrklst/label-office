@@ -1,11 +1,13 @@
 import { Link } from '@inertiajs/react';
-import { FileDown, X } from 'lucide-react';
+import { FileDown, Sheet, X } from 'lucide-react';
 import { FilterBar } from '@/components/filter-bar';
 import {
     Catalogue,
     IncomeReport,
     KeyFigures,
     Segments,
+    columnsQuery,
+    useReportColumns,
 } from '@/components/income-report';
 import type {
     CatalogueRow,
@@ -19,7 +21,7 @@ import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { useFilters } from '@/hooks/use-filters';
 import { country, today } from '@/lib/format';
-import { index, pdf } from '@/routes/reports';
+import { csv, index, pdf } from '@/routes/reports';
 import { index as transactions } from '@/routes/transactions';
 
 type Filters = {
@@ -88,6 +90,9 @@ export default function Reports({
     kindOptions,
 }: Props) {
     const { apply } = useFilters(index.url(), filters);
+    // The columns shown are remembered, and the PDF and the CSV hold the same.
+    const [columns, setColumns] = useReportColumns();
+    const exported = { ...set(filters), ...columnsQuery(columns) };
     const subject =
         [
             chosen.track?.name,
@@ -166,7 +171,13 @@ export default function Reports({
                         </Button>
                     )}
                     <Button variant="outline" asChild>
-                        <a href={pdf.url({ query: set(filters) })}>
+                        <a href={csv.url({ query: exported })}>
+                            <Sheet />
+                            CSV
+                        </a>
+                    </Button>
+                    <Button variant="outline" asChild>
+                        <a href={pdf.url({ query: exported })}>
                             <FileDown />
                             PDF
                         </a>
@@ -279,6 +290,8 @@ export default function Reports({
                         />
                     }
                     drill={drill}
+                    columns={columns}
+                    onColumns={setColumns}
                 />
             </IncomeReport>
 
