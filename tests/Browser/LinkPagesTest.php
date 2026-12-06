@@ -8,6 +8,7 @@ use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Models\Track;
 use App\Services\Releases\LinkPageCounts;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -144,13 +145,16 @@ test('the example privacy policy only gets into the field once its reader has sa
 });
 
 test('a listening link is made on the release page, allows downloads once that is saved, and plays the tracks to whoever has its address', function () {
+    // The page asks for the WebM copy of its track: nothing here runs ffmpeg for it.
+    Queue::fake();
     $release = releaseWithLinks();
     $track = Track::factory()->create(['label_id' => $release->label_id, 'release_id' => $release->id, 'name' => 'Example Track', 'track_number' => 1]);
     $file = ReleaseFile::factory()->create([
         'label_id' => $release->label_id, 'release_id' => $release->id, 'track_id' => $track->id, 'kind' => 'audio',
         'path' => 'releases/browser/example.mp3', 'original_name' => 'example.mp3', 'mime_type' => 'audio/mpeg',
     ]);
-    Storage::disk('local')->put($file->path, 'an mp3 upload');
+    // Sound a browser can play, whatever the file says it is.
+    Storage::disk('local')->put($file->path, wavFile(5));
     $this->actingAs(labelAdmin($release->label));
 
     $page = visit("/releases/{$release->id}?tab=links")
@@ -177,7 +181,14 @@ test('a listening link is made on the release page, allows downloads once that i
     visit(route('link-pages.show', $linkPage->code))
         ->assertSee('Example Release')
         ->assertSee('Example Track')
-        ->assertPresent("audio[src*='/audio/{$track->id}.mp3']")
+        // The page's own player and none of the browser's, whose menu offers the file to keep.
+        ->assertMissing('audio')
+        ->assertPresent("[data-track][data-src*='/audio/{$track->id}.mp3']")
+        ->click('button[aria-label="Play Example Track"]')
+        ->assertPresent('button[aria-label="Pause Example Track"]')
+        ->assertDontSee('This track could not be played.')
+        ->click('button[aria-label="Pause Example Track"]')
+        ->assertPresent('button[aria-label="Play Example Track"]')
         ->assertSee('Download MP3')
         ->assertNoJavaScriptErrors();
 });

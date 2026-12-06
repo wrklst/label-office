@@ -6,9 +6,11 @@ use App\Http\Controllers\Concerns\ServesPrivateFiles;
 use App\Models\LinkPage;
 use App\Models\PlatformLink;
 use App\Models\Release;
+use App\Models\ReleaseFile;
 use App\Models\Track;
 use App\Services\Catalog\PlatformLinks;
 use App\Services\Releases\ArtistCredits;
+use App\Services\Releases\AudioPreviews;
 use App\Services\Releases\ImageTooLarge;
 use App\Services\Releases\LinkPageCounts;
 use App\Services\Releases\ReleaseImageSize;
@@ -192,7 +194,7 @@ class LinkPageController extends Controller
      * there to be read: the code alone finds the page, so an address
      * shared before the release was renamed keeps working.
      */
-    public function show(Request $request, string $code): View
+    public function show(Request $request, string $code, AudioPreviews $previews): View
     {
         $page = LinkPage::findByCode($code) ?? abort(404);
         $page->load(['release.artist:id,name', 'release.artists:id,name', 'release.cover', 'release.label:id,name,privacy_policy,imprint']);
@@ -225,14 +227,27 @@ class LinkPageController extends Controller
                 },
             ]),
             'links' => array_map(fn (array $link): array => [...$link, 'mark' => $marks[$link['platform']] ?? null], $page->links()),
-            'tracks' => $page->plays() ? array_values(array_map(fn (array $entry): array => [
-                'title' => self::trackTitle($entry['track']),
-                'artist' => ArtistCredits::display($entry['track']),
-                'url' => route('link-pages.audio', array_filter(['code' => $page->code, 'track' => $entry['track']->id, 'preview' => $preview ? 1 : null]), false),
-                'download' => $page->downloads
-                    ? route('link-pages.audio', array_filter(['code' => $page->code, 'track' => $entry['track']->id, 'download' => 1, 'preview' => $preview ? 1 : null]), false)
-                    : null,
-            ], array_filter($page->tracks(), fn (array $entry): bool => $entry['path'] !== null))) : [],
+            'tracks' => $page->plays() ? array_values(array_map(function (array $entry) use ($page, $preview, $previews): array {
+                /** @var ReleaseFile $file A track with a path to play has the file it is the copy of. */
+                $file = $entry['file'];
+                $address = fn (string $route, array $more = []): string => route($route, array_filter(['code' => $page->code, 'track' => $entry['track']->id, ...$more, 'preview' => $preview ? 1 : null]), false);
+                // ponytail: asks the disk once per track and visit whether the copy is there; keep its path on the file if a bucket makes that slow.
+                $stream = $previews->streamPath($file) !== null;
+
+                // A track whose WebM copy is not made yet gets it made now, and plays as MP3 until then.
+                if (! $stream) {
+                    $previews->queueStream($file);
+                }
+
+                return [
+                    'title' => self::trackTitle($entry['track']),
+                    'artist' => ArtistCredits::display($entry['track']),
+                    'length' => $entry['track']->duration ?: $file->duration,
+                    'url' => $address('link-pages.audio'),
+                    'stream' => $stream ? $address('link-pages.stream') : null,
+                    'download' => $page->downloads ? $address('link-pages.audio', ['download' => 1]) : null,
+                ];
+            }, array_filter($page->tracks(), fn (array $entry): bool => $entry['path'] !== null))) : [],
             'cover' => self::coverUrl($page, ReleaseImageSize::Medium),
             'coverLarge' => self::coverUrl($page, ReleaseImageSize::Share),
         ]);
@@ -257,18 +272,31 @@ class LinkPageController extends Controller
 
     /**
      * A track of a listening link, to play or, where the page allows it,
-     * to keep: the MP3 copy, never the master. A play is counted when the
-     * file is asked for from its start, so going on or seeking in a track
-     * counts nothing, and the page needs no script for it.
+     * to keep: a copy made for listening, never the master. It is played
+     * as WebM where there is such a copy and the browser plays it, as MP3
+     * otherwise; what is kept is the MP3. A play is counted when the file
+     * is asked for from its start, so going on or seeking in a track
+     * counts nothing.
+     *
+     * What is played is not offered as a file: the address answers the
+     * player of a page and nothing else that says what it is, so opened
+     * in a tab or saved from a link it is not found. A browser tells
+     * what asks in Sec-Fetch-Dest; one too old to say so is let through,
+     * and a program that claims to be a player gets the file, as any
+     * player does. This keeps the file from who would just save it, not
+     * from who is set on it.
      */
-    public function audio(Request $request, string $code, int $track): FileResponse
+    public function audio(Request $request, AudioPreviews $previews, string $code, int $track, string $format = 'mp3'): FileResponse
     {
         $page = LinkPage::findByCode($code) ?? abort(404);
         $download = $request->boolean('download');
+        $stream = $format === 'webm';
 
-        abort_unless($page->plays() && (! $download || $page->downloads), 404);
+        abort_unless($page->plays() && (! $download || ($page->downloads && ! $stream)), 404);
+        abort_unless($download || in_array($request->header('Sec-Fetch-Dest', 'audio'), ['audio', 'video'], true), 404);
 
         $entry = collect($page->tracks())->first(fn (array $entry): bool => $entry['track']->id === $track && $entry['file'] !== null) ?? abort(404);
+        $path = $stream ? ($previews->streamPath($entry['file']) ?? abort(404)) : (string) $entry['path'];
         $range = (string) $request->header('Range');
 
         // A browser asks for "bytes=0-", or for the first two bytes before anything else; what follows is the same play.
@@ -276,7 +304,9 @@ class LinkPageController extends Controller
             LinkPageCounts::count($page, ($download ? LinkPageCounts::DOWNLOAD : LinkPageCounts::PLAY).$track);
         }
 
-        return $this->privateFile($entry['file']->disk, (string) $entry['path'], 'audio/mpeg', $this->disposition(! $download, self::trackTitle($entry['track']).'.mp3'));
+        return $stream
+            ? $this->privateFile($entry['file']->disk, $path, 'audio/webm', $this->disposition(true, 'listen.webm'))
+            : $this->privateFile($entry['file']->disk, $path, 'audio/mpeg', $this->disposition(! $download, self::trackTitle($entry['track']).'.mp3'));
     }
 
     /**

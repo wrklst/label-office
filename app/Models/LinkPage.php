@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
  * A listening link is a link page that also plays the release, for the
  * press and DJs a label sends it to before the release is out. It is made
  * as one, with an address too long to be found by trying, and plays the
- * MP3 copies of the tracks, never a master.
+ * copies made of the tracks for listening, never a master.
  *
  * @property int $id
  * @property int $label_id

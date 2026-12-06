@@ -61,6 +61,8 @@ Route::middleware('throttle:300,1')->withoutMiddleware([
     Route::get('lnk/{code}/cover-{size}.jpg', [LinkPageController::class, 'cover'])->whereAlphaNumeric('code')
         ->whereIn('size', [ReleaseImageSize::Medium->value, ReleaseImageSize::Share->value])->name('link-pages.cover');
     Route::get('lnk/{code}/audio/{track}.mp3', [LinkPageController::class, 'audio'])->whereAlphaNumeric('code')->whereNumber('track')->name('link-pages.audio');
+    // The same track as the WebM copy a listening link plays where the browser can.
+    Route::get('lnk/{code}/audio/{track}.webm', [LinkPageController::class, 'audio'])->whereAlphaNumeric('code')->whereNumber('track')->defaults('format', 'webm')->name('link-pages.stream');
     Route::post('lnk/{code}/click/{position}', [LinkPageController::class, 'click'])->whereAlphaNumeric('code')->whereNumber('position')->name('link-pages.click');
     Route::get('lnk/{code}/legal/privacy', [LinkPageController::class, 'privacy'])->whereAlphaNumeric('code')->name('link-pages.privacy');
     Route::get('lnk/{code}/legal/imprint', [LinkPageController::class, 'imprint'])->whereAlphaNumeric('code')->name('link-pages.imprint');

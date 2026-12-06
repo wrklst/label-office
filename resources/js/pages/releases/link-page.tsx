@@ -327,7 +327,7 @@ function Editor({
                     {linkPage.listening && (
                         <Panel
                             title="Listening"
-                            description="The page plays the MP3 copies of the tracks, never a master. A track is counted as played when someone starts it."
+                            description="The page plays a copy of each track made for listening, never a master, on its own player and without offering the file. A track is counted as played when someone starts it."
                         >
                             <div className="grid gap-4">
                                 {audioInBucket && (

@@ -342,15 +342,17 @@ A link page is public. At its foot it links to the imprint and to the privacy po
 A listening link is a link page that also plays the release: for the press, DJs or a shop you send it to before the release is out. **Make a listening link** in the panel **Link pages** makes one. Whoever has its address hears the release, without an account, so:
 
 - Its code has sixteen characters instead of eight, for example `/lnk/QBB3E2PJU63DCB83/example-release`. Nobody finds it by trying; who you give it to can pass it on.
-- It plays the MP3 copies of the tracks, see [Files, audio and delivery](22-files-audio-and-delivery.md), never a master. A track that has no MP3 copy yet is not on the page; the panel **Listening** of the page says which.
-- Each track has the player of the visitor's own browser. Nothing is loaded before someone starts a track.
+- It plays a copy made for listening, see [Files, audio and delivery](22-files-audio-and-delivery.md), never a master. A track that has no MP3 copy yet is not on the page; the panel **Listening** of the page says which.
+- Each track has a button to play and pause it, a bar to move within it and its time, on a player of the page itself. Nothing is loaded before someone starts a track, and when a track ends the next one plays. Playing needs JavaScript.
+- The file is not offered. The page has no player of the browser, whose menu would offer to save the track, and no address of the file to click. What is played is a WebM copy with Opus where the visitor's browser plays that, and the MP3 copy otherwise: a format for listening that a music library or a DJ's player does not take, without title or artist written into it. The address it is loaded from answers the player and nothing else, so opened in a tab or saved as a link it is not found.
+- This keeps a track from whoever would just save it. It does not keep it from someone set on it: a browser receives the audio it plays, as with any player, and what can be heard can be recorded.
 - Whether a page is a listening link is decided when it is made. A link page does not become one later, since its short address is made for posting; make a listening link beside it.
 
 The panel **Listening** has two settings, saved with **Save page**:
 
 | Field                                   | Meaning                                                                                                                                                        |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **The tracks can be downloaded as MP3** | Adds **Download MP3** under each track. Off, the tracks are only played; a visitor's browser still receives the audio it plays, as with any player.            |
+| **The tracks can be downloaded as MP3** | Adds **Download MP3** under each track. Off, as it is until you tick it, the tracks are only played and the page offers no file.                               |
 | **Plays until**                         | The last day the tracks are played and downloaded. After it the page stays, with its cover and links and without the tracks. Empty: until you delete the page. |
 
 **What is counted:** beside **Opened** and **Links followed**, the panel **Visits** shows **Tracks played** and **Tracks downloaded**, and the panel **Listening** the plays and downloads of each track. A play is counted when someone starts a track, once, however far they listen or seek; a download each time. They are numbers per day like the others, with nothing about who it was. One listening link per recipient, named under **What it is for**, tells you who listened: the numbers are the page's.

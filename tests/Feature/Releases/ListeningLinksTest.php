@@ -1,16 +1,24 @@
 <?php
 
+use App\Jobs\GenerateAudioPreview;
 use App\Models\Artist;
 use App\Models\Label;
 use App\Models\LinkPage;
 use App\Models\Release;
 use App\Models\ReleaseFile;
 use App\Models\Track;
+use App\Services\Releases\AudioPreviews;
 use App\Services\Releases\LinkPageCounts;
+use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    // Opening a listening link asks for the WebM copies of its tracks: nothing here runs ffmpeg for them.
+    Queue::fake();
+    Process::preventStrayProcesses();
     $this->travelTo('2026-12-06 12:00:00');
     $this->label = Label::factory()->create(['name' => 'Example Records']);
     $artist = Artist::factory()->create(['label_id' => $this->label->id, 'name' => 'Example Artist']);
@@ -68,8 +76,10 @@ test('whoever has the address plays the MP3 copies of the tracks in their order,
 
     $this->get(route('link-pages.show', $page->code))->assertOk()->assertHeaderMissing('Set-Cookie')
         ->assertSeeInOrder(['First Track', 'Second Track'])
-        ->assertSee('src="'.route('link-pages.audio', [$page->code, $first->id], false).'"', false)
-        ->assertSee('preload="none"', false)
+        ->assertSee('data-src="'.route('link-pages.audio', [$page->code, $first->id], false).'"', false)
+        ->assertSee('aria-label="Play First Track"', false)
+        // The page's own player: the browser's, which offers the file to keep in its menu, is not on it.
+        ->assertDontSee('<audio', false)
         ->assertDontSee('Unfinished Track')
         ->assertDontSee('Download MP3');
 
@@ -100,7 +110,7 @@ test('a page plays nothing that is not a track of its own release, and a link pa
     $this->get(route('link-pages.audio', [$listening->code, $other->id]))->assertNotFound();
     $this->get(route('link-pages.audio', [$listening->code, $foreign->id]))->assertNotFound();
     $this->get(route('link-pages.audio', [$plain->code, $own->id]))->assertNotFound();
-    $this->get(route('link-pages.show', $plain->code))->assertOk()->assertDontSee('<audio', false);
+    $this->get(route('link-pages.show', $plain->code))->assertOk()->assertDontSee('data-track', false);
 });
 
 test('a link page does not become a listening link by being saved as one', function () {
@@ -131,6 +141,78 @@ test('the tracks are downloaded only from a page that allows it', function () {
     expect($this->get($download)->assertOk()->headers->get('Content-Disposition'))->toContain('attachment')->toContain('Example Track.mp3');
 });
 
+test('what is played is not handed out as a file: the address answers a player and nothing that says it is something else', function () {
+    $track = trackWithMaster($this->release, 'Example Track', 1);
+    $page = listeningLink($this->release);
+    $audio = route('link-pages.audio', [$page->code, $track->id]);
+
+    $this->get($audio, ['Sec-Fetch-Dest' => 'audio'])->assertOk();
+    // Opened in a tab, saved from a link, fetched by a script.
+    $this->get($audio, ['Sec-Fetch-Dest' => 'document'])->assertNotFound();
+    $this->get($audio, ['Sec-Fetch-Dest' => 'empty'])->assertNotFound();
+    // A browser too old to say what asks still plays.
+    $this->get($audio)->assertOk();
+
+    $page->update(['downloads' => true]);
+
+    // Where the label allows the tracks to be kept, the link to keep one opens as a file.
+    $this->get(route('link-pages.audio', [$page->code, $track->id, 'download' => 1]), ['Sec-Fetch-Dest' => 'document'])->assertOk();
+    $this->get($audio, ['Sec-Fetch-Dest' => 'document'])->assertNotFound();
+});
+
+test('a track is played as WebM once that copy is made, which opening the page asks for once', function () {
+    $track = trackWithMaster($this->release, 'Example Track', 1);
+    $file = ReleaseFile::query()->sole();
+    $page = listeningLink($this->release, ['downloads' => true]);
+    $stream = route('link-pages.stream', [$page->code, $track->id]);
+
+    // No copy yet: the MP3 is played, and the copy is asked for, once however often the page is opened.
+    $this->get(route('link-pages.show', $page->code))->assertOk()->assertDontSee('data-stream', false);
+    $this->get(route('link-pages.show', $page->code))->assertOk();
+    $this->get($stream)->assertNotFound();
+    Queue::assertPushed(GenerateAudioPreview::class, 1);
+    Queue::assertPushed(GenerateAudioPreview::class, fn (GenerateAudioPreview $job): bool => $job->releaseFileId === $file->id && $job->stream);
+
+    Process::fake(function (PendingProcess $process) {
+        file_put_contents((string) last($process->command), 'the webm copy');
+
+        return Process::result();
+    });
+
+    expect(app(AudioPreviews::class)->generateStream($file))->toBeTrue();
+    // Opus in WebM, of the first audio stream, with no title or artist written into it.
+    Process::assertRan(fn (PendingProcess $process): bool => in_array('libopus', $process->command, true)
+        && in_array('webm', $process->command, true)
+        && ! in_array('-metadata', $process->command, true));
+
+    $this->get(route('link-pages.show', $page->code))->assertOk()
+        ->assertSee('data-stream="'.route('link-pages.stream', [$page->code, $track->id], false).'"', false)
+        ->assertSee('data-src="'.route('link-pages.audio', [$page->code, $track->id], false).'"', false);
+
+    $response = $this->get($stream, ['Sec-Fetch-Dest' => 'audio'])->assertOk()->assertHeader('Content-Type', 'audio/webm');
+
+    expect($response->baseResponse->getFile()->getContent())->toBe('the webm copy')
+        // Its name says nothing of the track.
+        ->and($response->headers->get('Content-Disposition'))->toContain('inline')->toContain('listen.webm')->not->toContain('Example Track');
+
+    // The copy is for listening: what is kept is the MP3, and neither opens in a tab.
+    $this->get(route('link-pages.stream', [$page->code, $track->id, 'download' => 1]))->assertNotFound();
+    $this->get($stream, ['Sec-Fetch-Dest' => 'document'])->assertNotFound();
+    Queue::assertPushed(GenerateAudioPreview::class, 1);
+});
+
+test('a track whose WebM copy cannot be made is played as MP3', function () {
+    $track = trackWithMaster($this->release, 'Example Track', 1);
+    $page = listeningLink($this->release);
+    Process::fake(fn () => Process::result(errorOutput: "Unknown encoder 'libopus'\n", exitCode: 1));
+
+    expect(app(AudioPreviews::class)->generateStream(ReleaseFile::query()->sole()))->toBeFalse();
+
+    $this->get(route('link-pages.show', $page->code))->assertOk()->assertDontSee('data-stream', false);
+    $this->get(route('link-pages.stream', [$page->code, $track->id]))->assertNotFound();
+    $this->get(route('link-pages.audio', [$page->code, $track->id]))->assertOk()->assertHeader('Content-Type', 'audio/mpeg');
+});
+
 test('after its last day a listening link plays nothing and stays as a page', function () {
     $track = trackWithMaster($this->release, 'Example Track', 1);
     $page = listeningLink($this->release, ['downloads' => true]);
@@ -138,12 +220,12 @@ test('after its last day a listening link plays nothing and stays as a page', fu
     $this->actingAs(labelAdmin($this->label))->put(route('link-pages.update', $page), ['color' => '#112233', 'entries' => [], 'downloads' => true, 'listening_until' => '2026-12-06'])->assertSessionHasNoErrors();
     auth()->logout();
 
-    $this->get(route('link-pages.show', $page->code))->assertOk()->assertSee('<audio', false);
+    $this->get(route('link-pages.show', $page->code))->assertOk()->assertSee('data-track', false);
     $this->get(route('link-pages.audio', [$page->code, $track->id]))->assertOk();
 
     $this->travelTo('2026-12-07 00:00:01');
 
-    $this->get(route('link-pages.show', $page->code))->assertOk()->assertSee('Example Release')->assertDontSee('<audio', false)->assertDontSee('Download MP3');
+    $this->get(route('link-pages.show', $page->code))->assertOk()->assertSee('Example Release')->assertDontSee('data-track', false)->assertDontSee('Download MP3');
     $this->get(route('link-pages.audio', [$page->code, $track->id]))->assertNotFound();
     $this->get(route('link-pages.audio', [$page->code, $track->id, 'download' => 1]))->assertNotFound();
 });

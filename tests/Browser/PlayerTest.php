@@ -6,23 +6,6 @@ use App\Models\ReleaseFile;
 use App\Models\Track;
 use Illuminate\Support\Facades\Storage;
 
-/**
- * A valid mono 8-bit PCM WAV file holding a quiet tone.
- */
-function wavFile(int $seconds): string
-{
-    $rate = 8000;
-    $samples = '';
-
-    for ($index = 0; $index < $rate * $seconds; $index++) {
-        $samples .= chr(128 + (int) round(4 * sin($index / 6)));
-    }
-
-    return 'RIFF'.pack('V', 36 + strlen($samples)).'WAVE'
-        .'fmt '.pack('VvvVVvv', 16, 1, 1, $rate, $rate, 1, 8)
-        .'data'.pack('V', strlen($samples)).$samples;
-}
-
 function trackWithAudio(Release $release, Track $track): ReleaseFile
 {
     $file = ReleaseFile::factory()->create([

@@ -6,6 +6,8 @@ use App\Enums\AudioPreviewStatus;
 use App\Jobs\GenerateAudioPreview;
 use App\Models\ReleaseFile;
 use App\Support\WorkingCopy;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -16,9 +18,17 @@ use Throwable;
  * is; ffmpeg makes a copy for listening, kept on the same private disk
  * in a "previews" folder next to the master. A file that already is an
  * MP3 is played as it is and gets no copy.
+ *
+ * A listening link plays a second copy where the visitor's browser can:
+ * WebM with Opus, made on demand and kept beside the MP3. It is a
+ * format to listen to, not the MP3 a music library or a DJ's player takes,
+ * and it carries no title or artist.
  */
 class AudioPreviews
 {
+    /** What the copy for listening links is encoded at, in kbit/s: Opus is past telling apart from the master well below it. */
+    private const int STREAM_BITRATE = 160;
+
     /**
      * Mark the file as waiting for its playback copy and start the
      * conversion: on the queue by default, or right after the response
@@ -68,7 +78,7 @@ class AudioPreviews
         $source = $copy->path;
 
         if ($this->isOwnPreview($file)) {
-            $this->forget($file);
+            $this->forget($file, except: [$this->target($file, 'webm')]);
             $file->update([
                 'preview_path' => null,
                 'preview_status' => AudioPreviewStatus::Ready,
@@ -84,7 +94,7 @@ class AudioPreviews
             return true;
         }
 
-        $target = $this->directory($file).'/'.$file->id.'-'.substr($file->checksum ?? hash('sha256', $file->path), 0, 16).'.mp3';
+        $target = $this->target($file, 'mp3');
         $disk->makeDirectory($this->directory($file));
 
         // Written under a temporary name first, so a half-written copy is never played.
@@ -111,7 +121,7 @@ class AudioPreviews
             return false;
         }
 
-        $this->forget($file, except: $target);
+        $this->forget($file, except: [$target, $this->target($file, 'webm')]);
         $file->update([
             'preview_path' => $target,
             'preview_status' => AudioPreviewStatus::Ready,
@@ -138,6 +148,77 @@ class AudioPreviews
     }
 
     /**
+     * The path of the WebM copy a listening link plays, or null when
+     * none has been made of the file as it is now.
+     */
+    public function streamPath(ReleaseFile $file): ?string
+    {
+        $target = $this->target($file, 'webm');
+
+        return Storage::disk($file->disk)->exists($target) ? $target : null;
+    }
+
+    /**
+     * Start making the WebM copy unless there is one: on the queue, or
+     * after the response where no worker runs. A file is tried once a
+     * day at most, so an ffmpeg that cannot write Opus is not run again
+     * for every visitor; until there is a copy the MP3 is played.
+     */
+    public function queueStream(ReleaseFile $file): void
+    {
+        if (! $file->isAudio() || $this->streamPath($file) !== null || ! Cache::add('stream-copy:'.basename($this->target($file, 'webm')), true, now()->addDay())) {
+            return;
+        }
+
+        if (config('royalties.audio.queue')) {
+            GenerateAudioPreview::dispatch($file->id, stream: true);
+
+            return;
+        }
+
+        GenerateAudioPreview::dispatchAfterResponse($file->id, stream: true);
+    }
+
+    /**
+     * Make the WebM copy now, from the upload itself. Returns whether
+     * there is one afterwards. Nothing is recorded on the file when it
+     * fails: the MP3 is played instead, and the log says why.
+     */
+    public function generateStream(ReleaseFile $file): bool
+    {
+        $disk = Storage::disk($file->disk);
+
+        if (! $file->isAudio() || ! $disk->exists($file->path)) {
+            return false;
+        }
+
+        if ($this->streamPath($file) !== null) {
+            return true;
+        }
+
+        $target = $this->target($file, 'webm');
+        $disk->makeDirectory($this->directory($file));
+        $temporary = WorkingCopy::scratch($file->disk, $target);
+
+        try {
+            $copy = WorkingCopy::of($file->disk, $file->path);
+            $result = Process::timeout((int) config('royalties.audio.timeout'))->run($this->streamCommand($copy->path, $temporary));
+            $made = $result->successful() && is_file($temporary) && filesize($temporary) > 0 && WorkingCopy::publish($file->disk, $target, $temporary);
+            $reason = $made ? '' : ($this->lastLines($result->errorOutput()) ?: 'ffmpeg wrote no file.');
+        } catch (Throwable $exception) {
+            $made = false;
+            $reason = 'ffmpeg could not be run: '.$exception->getMessage();
+        }
+
+        if (! $made) {
+            @unlink($temporary);
+            Log::warning("No WebM copy of audio file {$file->id} for listening links, its MP3 is played instead: {$reason}");
+        }
+
+        return $made;
+    }
+
+    /**
      * Whether the file is an MP3 already and needs no copy. Its content
      * decides, not its name: a renamed master still has to be converted.
      */
@@ -157,9 +238,11 @@ class AudioPreviews
     }
 
     /**
-     * Delete the stored playback copies of a file from disk.
+     * Delete the stored copies of a file from disk, but for those named.
+     *
+     * @param  list<string>  $except
      */
-    public function forget(ReleaseFile $file, ?string $except = null): void
+    public function forget(ReleaseFile $file, array $except = []): void
     {
         $disk = Storage::disk($file->disk);
         $directory = $this->directory($file);
@@ -170,7 +253,7 @@ class AudioPreviews
 
         $disk->delete(array_values(array_filter(
             $disk->files($directory),
-            fn (string $path): bool => $path !== $except && str_starts_with(basename($path), $file->id.'-'),
+            fn (string $path): bool => ! in_array($path, $except, true) && str_starts_with(basename($path), $file->id.'-'),
         )));
     }
 
@@ -204,6 +287,25 @@ class AudioPreviews
     }
 
     /**
+     * The ffmpeg call for the WebM copy: the first audio stream alone as
+     * Opus, with nothing of what the upload says about itself and no
+     * tags written, so the copy does not say which track it is.
+     *
+     * @return list<string>
+     */
+    public function streamCommand(string $source, string $target): array
+    {
+        return [
+            (string) config('royalties.audio.ffmpeg'), '-hide_banner', '-nostdin', '-y',
+            '-protocol_whitelist', 'file,crypto',
+            '-i', $source,
+            '-map', '0:a:0', '-vn', '-sn', '-dn', '-map_metadata', '-1', '-map_chapters', '-1',
+            '-c:a', 'libopus', '-b:a', self::STREAM_BITRATE.'k', '-ac', '2',
+            '-f', 'webm', $target,
+        ];
+    }
+
+    /**
      * @return array<string, string>
      */
     private function tags(ReleaseFile $file): array
@@ -221,6 +323,15 @@ class AudioPreviews
             'artist' => ArtistCredits::display($track) ?? ArtistCredits::display($release) ?? '',
             'album' => $release->name.($release->version ? " ({$release->version})" : ''),
         ], fn (string $value): bool => $value !== '');
+    }
+
+    /**
+     * Where a copy of the file is kept: named after the file and its
+     * content, so a replaced upload never plays the copy of the one before.
+     */
+    private function target(ReleaseFile $file, string $extension): string
+    {
+        return $this->directory($file).'/'.$file->id.'-'.substr($file->checksum ?? hash('sha256', $file->path), 0, 16).'.'.$extension;
     }
 
     private function directory(ReleaseFile $file): string

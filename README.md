@@ -187,9 +187,11 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   included, as an example and not as legal advice.
 - Listening links: a link page that also plays the release, for the press and
   DJs you send it to before it is out. Its address is too long to be found
-  by trying, it plays the MP3 copies and never a master, downloads and a last
-  day are yours to set, and plays and downloads are counted per track as
-  plain numbers.
+  by trying. It plays a copy made for listening and never a master, on a
+  player of its own that does not offer the file: WebM where the browser
+  plays it, from an address that answers only the player. Downloads are off
+  until you allow them, a last day is yours to set, and plays and downloads
+  are counted per track as plain numbers.
 - Export of all metadata as a CSV sheet, the metadata of a release as CSV,
   JSON and a DDEX release message (ERN 4.3), a delivery package per release, a
   ZIP for Zebralution, a ZIP for [Subvert](https://subvert.fm)'s uploader and

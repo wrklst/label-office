@@ -168,7 +168,7 @@ and so must the web server (nginx: `client_max_body_size 1024m;`). Statement fil
 
 ## Audio playback copies
 
-Masters are kept exactly as uploaded. For listening in the browser an MP3 copy is made of each with ffmpeg.
+Masters are kept exactly as uploaded. For listening in the browser an MP3 copy is made of each with ffmpeg. A track on a listening link also gets a WebM copy with Opus, for which ffmpeg needs its `libopus` encoder, as the packages of the usual distributions have; without it listening links play the MP3.
 
 ```ini
 FFMPEG_BINARY=/usr/bin/ffmpeg
