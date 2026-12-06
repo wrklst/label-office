@@ -266,7 +266,7 @@ test('the page to arrange a link page shows its address, what is shared and the 
         ->where('shared.summary', 'On Bandcamp.')
         ->where('shared.image', null)
         ->where('platformLinks.links.0.platform', 'tidal')
-        ->where('counts', ['visits' => 0, 'visits_recent' => 0, 'clicks' => 0, 'clicks_recent' => 0, 'links' => []])
+        ->where('counts', ['visits' => 0, 'visits_recent' => 0, 'clicks' => 0, 'clicks_recent' => 0, 'links' => [], 'plays' => 0, 'plays_recent' => 0, 'downloads' => 0, 'tracks' => []])
         ->where('hasPrivacyPolicy', false)
         ->where('hasImprint', false));
 });
@@ -311,6 +311,7 @@ test('a page counts how often it is opened and each link followed, and sets no c
     expect(LinkPageCounts::of($page))->toBe([
         'visits' => 4, 'visits_recent' => 1, 'clicks' => 1, 'clicks_recent' => 0,
         'links' => [['name' => 'Vinyl', 'clicks' => 1, 'clicks_recent' => 0]],
+        'plays' => 0, 'plays_recent' => 0, 'downloads' => 0, 'tracks' => [],
     ])->and(DB::table('link_page_hits')->count())->toBe(3);
 
     $this->actingAs(labelAdmin($this->label))->get(route('releases.show', $this->release))->assertInertia(fn (Assert $inertia) => $inertia

@@ -280,7 +280,7 @@ A link page is a public page of a release: its cover, its title and artist, and 
 
 None exists until you make one. **Make a link page** in the panel **Link pages** on the tab **Links** of the release page makes one and opens it to arrange. It starts with the links under **Where to find it**, shops such as Bandcamp and Subvert first, in the main colour of the cover. Pages that describe a release rather than offer it (Discogs, MusicBrainz, song.link) are left out, and so are links you removed. A release can have several pages, each with its own links in its own order: one for Instagram, one for the newsletter.
 
-The panel lists the pages of the release with their address, the number of links, visits and clicks, and buttons to copy the address, open the page and arrange it.
+The panel lists the pages of the release with their address, the number of links, visits and clicks, and buttons to copy the address, open the page and arrange it. **Make a listening link** makes a page that also plays the release, see [Listening links](#listening-links).
 
 ### The address
 
@@ -320,6 +320,28 @@ Apart from the count, the application limits how many requests one address may s
 ### Imprint and privacy policy
 
 A link page is public. At its foot it links to the imprint and to the privacy policy of your label, each once you have written it under **Settings → Label**; see [Label settings](41-label-settings.md#imprint). Until then it links to none, and the page to arrange it says so.
+
+### Listening links
+
+A listening link is a link page that also plays the release: for the press, DJs or a shop you send it to before the release is out. **Make a listening link** in the panel **Link pages** makes one. Whoever has its address hears the release, without an account, so:
+
+- Its code has sixteen characters instead of eight, for example `/lnk/QBB3E2PJU63DCB83/example-release`. Nobody finds it by trying; who you give it to can pass it on.
+- It plays the MP3 copies of the tracks, see [Files, audio and delivery](22-files-audio-and-delivery.md), never a master. A track that has no MP3 copy yet is not on the page; the panel **Listening** of the page says which.
+- Each track has the player of the visitor's own browser. Nothing is loaded before someone starts a track.
+- Whether a page is a listening link is decided when it is made. A link page does not become one later, since its short address is made for posting; make a listening link beside it.
+
+The panel **Listening** has two settings, saved with **Save page**:
+
+| Field                                   | Meaning                                                                                                                                                        |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The tracks can be downloaded as MP3** | Adds **Download MP3** under each track. Off, the tracks are only played; a visitor's browser still receives the audio it plays, as with any player.            |
+| **Plays until**                         | The last day the tracks are played and downloaded. After it the page stays, with its cover and links and without the tracks. Empty: until you delete the page. |
+
+**What is counted:** beside **Opened** and **Links followed**, the panel **Visits** shows **Tracks played** and **Tracks downloaded**, and the panel **Listening** the plays and downloads of each track. A play is counted when someone starts a track, once, however far they listen or seek; a download each time. They are numbers per day like the others, with nothing about who it was. One listening link per recipient, named under **What it is for**, tells you who listened: the numbers are the page's.
+
+If your files are kept in a storage bucket and not on the server, the audio a visitor plays is loaded from the bucket's provider. The page to arrange the link says so, and your privacy policy has to name that provider; the example under **Settings → Label** has a sentence for it and for the counting of plays. A privacy policy you saved before listening links existed does not mention them: add both.
+
+Example: `Example Release` is out on 1 February. In December you make a listening link, name it `Press`, set **Plays until** to 31 January and send its address to three magazines. You make a second one named `DJ promo` with downloads allowed. In January `Press` shows 14 plays and `DJ promo` 9 plays and 6 downloads. On 1 February both stop playing and stay as pages with the links to the shops.
 
 ### Deleting a link page
 

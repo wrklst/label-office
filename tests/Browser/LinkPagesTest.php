@@ -5,7 +5,10 @@ use App\Models\Label;
 use App\Models\LinkPage;
 use App\Models\PlatformLink;
 use App\Models\Release;
+use App\Models\ReleaseFile;
+use App\Models\Track;
 use App\Services\Releases\LinkPageCounts;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * "Example Release" by "Example Artist" on "Example Records", with a page on Spotify and one on Bandcamp.
@@ -138,4 +141,43 @@ test('the example privacy policy only gets into the field once its reader has sa
         ->assertNoJavaScriptErrors();
 
     expect($label->refresh()->privacy_policy)->toBeNull();
+});
+
+test('a listening link is made on the release page, allows downloads once that is saved, and plays the tracks to whoever has its address', function () {
+    $release = releaseWithLinks();
+    $track = Track::factory()->create(['label_id' => $release->label_id, 'release_id' => $release->id, 'name' => 'Example Track', 'track_number' => 1]);
+    $file = ReleaseFile::factory()->create([
+        'label_id' => $release->label_id, 'release_id' => $release->id, 'track_id' => $track->id, 'kind' => 'audio',
+        'path' => 'releases/browser/example.mp3', 'original_name' => 'example.mp3', 'mime_type' => 'audio/mpeg',
+    ]);
+    Storage::disk('local')->put($file->path, 'an mp3 upload');
+    $this->actingAs(labelAdmin($release->label));
+
+    $page = visit("/releases/{$release->id}?tab=links")
+        ->press('Make a listening link')
+        ->assertSee('Listening link made.')
+        ->assertSeeIn('[data-listening-tracks]', 'Example Track')
+        ->assertSeeIn('[data-listening-tracks]', '0 plays')
+        ->assertSee('Tracks played')
+        ->withinFrame('iframe[title="The page on a phone"]', fn ($frame) => $frame
+            ->assertSee('Example Track')
+            ->assertDontSee('Download MP3'))
+        ->check('The tracks can be downloaded as MP3')
+        ->press('Save page')
+        ->assertSee('Listening link saved.')
+        ->withinFrame('iframe[title="The page on a phone"]', fn ($frame) => $frame->assertSee('Download MP3'))
+        ->assertNoJavaScriptErrors();
+
+    $linkPage = LinkPage::query()->withoutGlobalScopes()->sole();
+
+    expect($linkPage->listening)->toBeTrue()->and($linkPage->downloads)->toBeTrue();
+
+    auth()->logout();
+
+    visit(route('link-pages.show', $linkPage->code))
+        ->assertSee('Example Release')
+        ->assertSee('Example Track')
+        ->assertPresent("audio[src*='/audio/{$track->id}.mp3']")
+        ->assertSee('Download MP3')
+        ->assertNoJavaScriptErrors();
 });

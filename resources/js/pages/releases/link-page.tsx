@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useClipboard } from '@/hooks/use-clipboard';
-import { count } from '@/lib/format';
+import { count, plural } from '@/lib/format';
 import { edit as editLabelSettings } from '@/routes/label-settings';
 import { index as releasesIndex, show as showRelease } from '@/routes/releases';
 
@@ -35,12 +35,20 @@ type Props = {
         description: string | null;
         color: string;
         entries: { platform: string; url: string; label: string | null }[];
+        /** A listening link: it also plays the release. */
+        listening: boolean;
+        downloads: boolean;
+        listening_until: string | null;
         url: string;
         short_url: string;
         /** Changes whenever the saved page changes. */
         version: string;
     };
     release: { id: number; name: string };
+    /** The tracks of a listening link, and whether each has an MP3 to play. */
+    tracks: { id: number; title: string; playable: boolean }[];
+    /** Whether the audio is loaded from a storage bucket and not from this server. */
+    audioInBucket: boolean;
     /** What a service that shows a preview of the address reads from the saved page. */
     shared: {
         title: string;
@@ -56,6 +64,11 @@ type Props = {
         clicks: number;
         clicks_recent: number;
         links: { name: string; clicks: number; clicks_recent: number }[];
+        plays: number;
+        plays_recent: number;
+        downloads: number;
+        /** By track id. */
+        tracks: Record<number, { plays: number; downloads: number }>;
     };
     hasPrivacyPolicy: boolean;
     hasImprint: boolean;
@@ -64,18 +77,23 @@ type Props = {
 function Editor({
     linkPage,
     release,
+    tracks,
+    audioInBucket,
     shared,
     platformLinks,
     counts,
     hasPrivacyPolicy,
     hasImprint,
 }: Props) {
+    const kind = linkPage.listening ? 'Listening link' : 'Link page';
     const [copied, copy] = useClipboard();
     const [newUrl, setNewUrl] = useState('');
     const form = useForm({
         name: linkPage.name ?? '',
         description: linkPage.description ?? '',
         color: linkPage.color,
+        downloads: linkPage.downloads,
+        listening_until: linkPage.listening_until ?? '',
         entries: linkPage.entries.map((entry) => ({
             ...entry,
             label: entry.label ?? '',
@@ -131,19 +149,23 @@ function Editor({
                 title: release.name,
                 href: showRelease(release.id, { query: { tab: 'links' } }),
             },
-            { title: linkPage.name ?? 'Link page', href: '#' },
+            { title: linkPage.name ?? kind, href: '#' },
         ],
     });
 
     return (
         <Page
-            title={linkPage.name ?? 'Link page'}
-            description={`A public page of ${release.name}: its cover and where it is heard and bought. Whoever has the address can open it, without an account. It counts how often it is opened and its links are followed, and keeps nothing about who it was.`}
+            title={linkPage.name ?? kind}
+            description={
+                linkPage.listening
+                    ? `A page that plays ${release.name}, for the people you send its address to: press, DJs, a shop. Whoever has the address can hear it, without an account, so the address is long and found by nobody who was not given it. It counts how often it is opened and each track is played, and keeps nothing about who it was.`
+                    : `A public page of ${release.name}: its cover and where it is heard and bought. Whoever has the address can open it, without an account. It counts how often it is opened and its links are followed, and keeps nothing about who it was.`
+            }
             actions={
                 <DeleteButton
                     label="Delete"
                     url={LinkPageController.destroy.url(linkPage.id)}
-                    title="Delete this link page?"
+                    title={`Delete this ${kind.toLowerCase()}?`}
                     description="Its address stops working for everyone who has it, and no new page gets the same address."
                 />
             }
@@ -302,6 +324,89 @@ function Editor({
                         </div>
                     </Panel>
 
+                    {linkPage.listening && (
+                        <Panel
+                            title="Listening"
+                            description="The page plays the MP3 copies of the tracks, never a master. A track is counted as played when someone starts it."
+                        >
+                            <div className="grid gap-4">
+                                {audioInBucket && (
+                                    <Notice title="The audio comes from your storage bucket">
+                                        Everything else on the page is sent by
+                                        this server; a track that is played is
+                                        loaded from the bucket your files are
+                                        kept in. Your privacy policy has to name
+                                        that provider.
+                                    </Notice>
+                                )}
+                                <ul
+                                    data-listening-tracks
+                                    className="divide-y rounded-lg border text-sm"
+                                >
+                                    {tracks.map((track) => (
+                                        <li
+                                            key={track.id}
+                                            className="flex items-center justify-between gap-3 px-3 py-1.5"
+                                        >
+                                            <span className="min-w-0 truncate">
+                                                {track.title}
+                                            </span>
+                                            <span className="shrink-0 text-muted-foreground tabular-nums">
+                                                {track.playable
+                                                    ? `${plural(counts.tracks[track.id]?.plays ?? 0, 'play')}${
+                                                          form.data.downloads ||
+                                                          counts.tracks[
+                                                              track.id
+                                                          ]?.downloads
+                                                              ? ` · ${plural(counts.tracks[track.id]?.downloads ?? 0, 'download')}`
+                                                              : ''
+                                                      }`
+                                                    : 'No MP3 copy yet: not on the page'}
+                                            </span>
+                                        </li>
+                                    ))}
+                                    {tracks.length === 0 && (
+                                        <li className="px-3 py-1.5 text-muted-foreground">
+                                            The release has no tracks yet.
+                                        </li>
+                                    )}
+                                </ul>
+                                <label className="flex items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        className="size-4 rounded border-input accent-primary"
+                                        checked={form.data.downloads}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'downloads',
+                                                event.target.checked,
+                                            )
+                                        }
+                                    />
+                                    The tracks can be downloaded as MP3
+                                </label>
+                                <Field
+                                    label="Plays until"
+                                    htmlFor="listening_until"
+                                    error={errors.listening_until}
+                                    hint="The last day the tracks are played and downloaded. After it the page stays, with its cover and links and without the tracks. Empty: until you delete the page."
+                                >
+                                    <Input
+                                        id="listening_until"
+                                        type="date"
+                                        className="w-44"
+                                        value={form.data.listening_until}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'listening_until',
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
+                                </Field>
+                            </div>
+                        </Panel>
+                    )}
                     <Panel
                         title="Links"
                         description="From top to bottom as the page shows them. A name replaces the name of the platform, for example “Vinyl” for a shop."
@@ -584,6 +689,19 @@ function Editor({
                                     value={count(counts.clicks)}
                                     hint={`${count(counts.clicks_recent)} in the last 30 days`}
                                 />
+                                {linkPage.listening && (
+                                    <>
+                                        <Stat
+                                            label="Tracks played"
+                                            value={count(counts.plays)}
+                                            hint={`${count(counts.plays_recent)} in the last 30 days`}
+                                        />
+                                        <Stat
+                                            label="Tracks downloaded"
+                                            value={count(counts.downloads)}
+                                        />
+                                    </>
+                                )}
                             </div>
                             {counts.links.length > 0 && (
                                 <ul

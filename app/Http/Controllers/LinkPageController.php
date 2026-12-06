@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ServesPrivateFiles;
 use App\Models\LinkPage;
 use App\Models\PlatformLink;
 use App\Models\Release;
+use App\Models\Track;
 use App\Services\Catalog\PlatformLinks;
 use App\Services\Releases\ArtistCredits;
 use App\Services\Releases\ImageTooLarge;
 use App\Services\Releases\LinkPageCounts;
 use App\Services\Releases\ReleaseImageSize;
 use App\Services\Releases\ReleaseImageVariants;
+use App\Support\WorkingCopy;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +23,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as FileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -32,6 +36,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class LinkPageController extends Controller
 {
+    use ServesPrivateFiles;
+
     /**
      * What a request that is no visit says about itself: services that
      * fetch a page to show a preview of its address, and programs.
@@ -41,7 +47,7 @@ class LinkPageController extends Controller
     /**
      * What the page of a release needs to list its link pages.
      *
-     * @return list<array{id: int, name: string|null, url: string, links: int, visits: int, clicks: int}>
+     * @return list<array{id: int, name: string|null, url: string, links: int, visits: int, clicks: int, listening: bool, plays: int}>
      */
     public static function props(Release $release): array
     {
@@ -56,6 +62,8 @@ class LinkPageController extends Controller
                 'links' => count($page->entries),
                 'visits' => $counts['visits'],
                 'clicks' => $counts['clicks'],
+                'listening' => $page->listening,
+                'plays' => $counts['plays'],
             ];
         })->all());
     }
@@ -64,15 +72,17 @@ class LinkPageController extends Controller
      * A new page for the release, filled with the pages the release has
      * on platforms, shops first, and tinted in the main colour of its cover.
      * It is public from the moment it is made, at an address only its
-     * maker knows.
+     * maker knows. Made as a listening link it also plays the release.
      */
-    public function store(Release $release, ReleaseImageVariants $variants): RedirectResponse
+    public function store(Request $request, Release $release, ReleaseImageVariants $variants): RedirectResponse
     {
         $order = array_flip(array_unique([...PlatformLinks::SHOPS, ...array_keys(PlatformLinks::PLATFORMS)]));
+        $listening = $request->boolean('listening');
 
         $page = LinkPage::create([
             'release_id' => $release->id,
-            'code' => LinkPage::newCode(),
+            'code' => LinkPage::newCode($listening),
+            'listening' => $listening,
             'color' => ($release->cover === null ? null : $variants->mainColor($release->cover)) ?? LinkPage::DEFAULT_COLOR,
             'entries' => $release->platformLinks()->whereNull('dismissed_at')->whereNotIn('platform', LinkPage::NOT_OFFERED)->get()
                 ->sortBy(fn (PlatformLink $link): array => [$order[$link->platform] ?? 999, $link->id])
@@ -81,7 +91,9 @@ class LinkPageController extends Controller
                 ->values()->all(),
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Link page made. Whoever has its address can open it.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $listening
+            ? __('Listening link made. Whoever has its address can hear the release.')
+            : __('Link page made. Whoever has its address can open it.')]);
 
         return to_route('link-pages.edit', $page->id);
     }
@@ -90,13 +102,22 @@ class LinkPageController extends Controller
     {
         $linkPage->load(['release.artist:id,name', 'release.artists:id,name', 'release.cover', 'release.label:id,privacy_policy,imprint']);
 
+        $tracks = $linkPage->listening ? $linkPage->tracks() : [];
+
         return Inertia::render('releases/link-page', [
             'linkPage' => [
-                ...$linkPage->only(['id', 'name', 'description', 'color', 'entries']),
+                ...$linkPage->only(['id', 'name', 'description', 'color', 'entries', 'listening', 'downloads']),
+                'listening_until' => $linkPage->listening_until?->toDateString(),
                 'url' => $linkPage->url(),
                 'short_url' => route('link-pages.show', $linkPage->code),
-                'version' => substr(md5((string) json_encode($linkPage->only(['name', 'description', 'color', 'entries']))), 0, 8),
+                'version' => substr(md5((string) json_encode($linkPage->only(['name', 'description', 'color', 'entries', 'downloads', 'listening_until']))), 0, 8),
             ],
+            'tracks' => array_map(fn (array $entry): array => [
+                'id' => $entry['track']->id,
+                'title' => self::trackTitle($entry['track']),
+                'playable' => $entry['path'] !== null,
+            ], $tracks),
+            'audioInBucket' => collect($tracks)->contains(fn (array $entry): bool => $entry['file'] !== null && ! WorkingCopy::isLocal($entry['file']->disk)),
             'release' => $linkPage->release->only(['id', 'name']),
             'shared' => [
                 'title' => $linkPage->title(),
@@ -126,6 +147,8 @@ class LinkPageController extends Controller
             'entries.*.url' => ['required', 'string', 'max:1000', 'url:https,http'],
             'entries.*.platform' => ['nullable', 'string', Rule::in([...array_keys(PlatformLinks::PLATFORMS), PlatformLinks::OTHER])],
             'entries.*.label' => ['nullable', 'string', 'max:60'],
+            'downloads' => ['boolean'],
+            'listening_until' => ['nullable', 'date'],
         ], [
             'color.regex' => __('The colour has to be given as #rrggbb.'),
             'entries.max' => __('A link page holds :max links at most.'),
@@ -143,9 +166,11 @@ class LinkPageController extends Controller
                 'url' => trim($entry['url']),
                 'label' => $entry['label'] ?? null,
             ], array_values($validated['entries'])),
+            // Only a page made as a listening link plays anything: its address is the long one.
+            ...($linkPage->listening ? ['downloads' => $validated['downloads'] ?? false, 'listening_until' => $validated['listening_until'] ?? null] : []),
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Link page saved.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $linkPage->listening ? __('Listening link saved.') : __('Link page saved.')]);
 
         return back();
     }
@@ -157,7 +182,7 @@ class LinkPageController extends Controller
     {
         $linkPage->delete();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Link page deleted.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $linkPage->listening ? __('Listening link deleted.') : __('Link page deleted.')]);
 
         return to_route('releases.show', [$linkPage->release_id, 'tab' => 'links']);
     }
@@ -200,6 +225,14 @@ class LinkPageController extends Controller
                 },
             ]),
             'links' => array_map(fn (array $link): array => [...$link, 'mark' => $marks[$link['platform']] ?? null], $page->links()),
+            'tracks' => $page->plays() ? array_values(array_map(fn (array $entry): array => [
+                'title' => self::trackTitle($entry['track']),
+                'artist' => ArtistCredits::display($entry['track']),
+                'url' => route('link-pages.audio', array_filter(['code' => $page->code, 'track' => $entry['track']->id, 'preview' => $preview ? 1 : null]), false),
+                'download' => $page->downloads
+                    ? route('link-pages.audio', array_filter(['code' => $page->code, 'track' => $entry['track']->id, 'download' => 1, 'preview' => $preview ? 1 : null]), false)
+                    : null,
+            ], array_filter($page->tracks(), fn (array $entry): bool => $entry['path'] !== null))) : [],
             'cover' => self::coverUrl($page, ReleaseImageSize::Medium),
             'coverLarge' => self::coverUrl($page, ReleaseImageSize::Share),
         ]);
@@ -220,6 +253,30 @@ class LinkPageController extends Controller
         }
 
         return response()->noContent();
+    }
+
+    /**
+     * A track of a listening link, to play or, where the page allows it,
+     * to keep: the MP3 copy, never the master. A play is counted when the
+     * file is asked for from its start, so going on or seeking in a track
+     * counts nothing, and the page needs no script for it.
+     */
+    public function audio(Request $request, string $code, int $track): FileResponse
+    {
+        $page = LinkPage::findByCode($code) ?? abort(404);
+        $download = $request->boolean('download');
+
+        abort_unless($page->plays() && (! $download || $page->downloads), 404);
+
+        $entry = collect($page->tracks())->first(fn (array $entry): bool => $entry['track']->id === $track && $entry['file'] !== null) ?? abort(404);
+        $range = (string) $request->header('Range');
+
+        // A browser asks for "bytes=0-", or for the first two bytes before anything else; what follows is the same play.
+        if (! $request->has('preview') && $this->isVisit($request) && ($download || in_array($range, ['', 'bytes=0-', 'bytes=0-1'], true))) {
+            LinkPageCounts::count($page, ($download ? LinkPageCounts::DOWNLOAD : LinkPageCounts::PLAY).$track);
+        }
+
+        return $this->privateFile($entry['file']->disk, (string) $entry['path'], 'audio/mpeg', $this->disposition(! $download, self::trackTitle($entry['track']).'.mp3'));
     }
 
     /**
@@ -294,6 +351,11 @@ class LinkPageController extends Controller
     {
         return preg_match(self::NOT_A_VISITOR, (string) $request->userAgent()) !== 1
             && ! str_contains((string) $request->header('Sec-Purpose', $request->header('Purpose', '')), 'prefetch');
+    }
+
+    private static function trackTitle(Track $track): string
+    {
+        return $track->version ? "{$track->name} ({$track->version})" : $track->name;
     }
 
     private static function coverUrl(LinkPage $page, ReleaseImageSize $size): ?string

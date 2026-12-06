@@ -21,10 +21,17 @@ use Throwable;
  * while the place the numbers wait in does not answer.
  *
  * Only numbers are kept, one per page, day and link: nothing about a
- * visitor, so nobody can be told apart or followed.
+ * visitor, so nobody can be told apart or followed. A listening link
+ * counts the same way how often each of its tracks is played and
+ * downloaded.
  */
 class LinkPageCounts
 {
+    /** What a play and a download of a track are counted under, followed by the id of the track. */
+    public const string PLAY = 'play:';
+
+    public const string DOWNLOAD = 'download:';
+
     /** How long a number waits at most; one that is never written goes after that. */
     private const int WAIT_SECONDS = 2 * 86400;
 
@@ -81,7 +88,7 @@ class LinkPageCounts
 
             // A count from just before midnight is still written after it.
             foreach ([today()->toDateString(), today()->subDay()->toDateString()] as $day) {
-                foreach (['', ...array_column($page->links(), 'name')] as $linkName) {
+                foreach (['', ...array_column($page->links(), 'name'), ...self::trackNames($page)] as $linkName) {
                     $hits = (int) $waiting->pull(self::key($page->id, $day, $linkName));
 
                     if ($hits > 0) {
@@ -99,14 +106,27 @@ class LinkPageCounts
      * How often the page was opened and its links followed, in all and
      * in the last 30 days, and the same for each link by its name.
      *
-     * @return array{visits: int, visits_recent: int, clicks: int, clicks_recent: int, links: list<array{name: string, clicks: int, clicks_recent: int}>}
+     * A listening link has the plays and downloads of its tracks beside
+     * them, by track id.
+     *
+     * @return array{visits: int, visits_recent: int, clicks: int, clicks_recent: int, links: list<array{name: string, clicks: int, clicks_recent: int}>, plays: int, plays_recent: int, downloads: int, tracks: array<int, array{plays: int, downloads: int}>}
      */
     public static function of(LinkPage $page): array
     {
         $rows = DB::table('link_page_hits')->where('link_page_id', $page->id)
             ->selectRaw('link_name, SUM(hits) as hits_total, SUM(CASE WHEN counted_on >= ? THEN hits ELSE 0 END) as hits_recent', [today()->subDays(29)->toDateString()])
             ->groupBy('link_name')->orderByDesc('hits_total')->orderBy('link_name')->get();
-        $links = $rows->where('link_name', '<>', '');
+        // ponytail: a link the label itself names "play:12" would be taken for a track; nobody names a link so.
+        [$heard, $links] = $rows->where('link_name', '<>', '')->partition(fn (object $row): bool => preg_match('/^(play|download):\d+$/', (string) $row->link_name) === 1);
+        $plays = $heard->filter(fn (object $row): bool => str_starts_with((string) $row->link_name, self::PLAY));
+        $downloads = $heard->filter(fn (object $row): bool => str_starts_with((string) $row->link_name, self::DOWNLOAD));
+        $tracks = [];
+
+        foreach ($heard as $row) {
+            [$kind, $trackId] = explode(':', (string) $row->link_name);
+            $tracks[(int) $trackId] ??= ['plays' => 0, 'downloads' => 0];
+            $tracks[(int) $trackId][$kind === 'play' ? 'plays' : 'downloads'] = (int) $row->hits_total;
+        }
 
         return [
             'visits' => (int) $rows->where('link_name', '')->sum('hits_total'),
@@ -118,6 +138,10 @@ class LinkPageCounts
                 'clicks' => (int) $row->hits_total,
                 'clicks_recent' => (int) $row->hits_recent,
             ])->all()),
+            'plays' => (int) $plays->sum('hits_total'),
+            'plays_recent' => (int) $plays->sum('hits_recent'),
+            'downloads' => (int) $downloads->sum('hits_total'),
+            'tracks' => $tracks,
         ];
     }
 
@@ -146,6 +170,21 @@ class LinkPageCounts
         // Two statements where one could do: adding to a number that may not be there yet is worded differently by each database.
         DB::table('link_page_hits')->insertOrIgnore([...$number, 'hits' => 0]);
         DB::table('link_page_hits')->where($number)->increment('hits', $hits);
+    }
+
+    /**
+     * What the plays and downloads of a listening link's tracks may wait under.
+     *
+     * @return list<string>
+     */
+    private static function trackNames(LinkPage $page): array
+    {
+        if (! $page->listening) {
+            return [];
+        }
+
+        return array_values(DB::table('release_track')->where('release_id', $page->release_id)->pluck('track_id')
+            ->flatMap(fn (int $trackId): array => [self::PLAY.$trackId, self::DOWNLOAD.$trackId])->all());
     }
 
     private static function key(int $pageId, string $day, string $linkName): string

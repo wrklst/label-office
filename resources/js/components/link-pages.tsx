@@ -1,5 +1,12 @@
 import { Form, Link } from '@inertiajs/react';
-import { Check, Copy, ExternalLink, Pencil, Plus } from 'lucide-react';
+import {
+    Check,
+    Copy,
+    ExternalLink,
+    Headphones,
+    Pencil,
+    Plus,
+} from 'lucide-react';
 import LinkPageController from '@/actions/App/Http/Controllers/LinkPageController';
 import { EmptyState, Panel } from '@/components/page';
 import { recordLinkClass } from '@/components/record-link';
@@ -16,6 +23,9 @@ export type LinkPagesProps = {
     /** How often the page was opened, and how often one of its links was followed. */
     visits: number;
     clicks: number;
+    /** A listening link: it also plays the release, and counts the plays. */
+    listening: boolean;
+    plays: number;
 }[];
 
 /**
@@ -34,23 +44,48 @@ export function LinkPages({
     return (
         <Panel
             title="Link pages"
-            description="Public pages of this release with its cover and the links you choose, in your order: one address to share instead of many. None exists until you make one."
+            description="Public pages of this release with its cover and the links you choose, in your order: one address to share instead of many. A listening link also plays the release, for the press and DJs you send it to before it is out. None exists until you make one."
             actions={
-                <Form
-                    {...LinkPageController.store.form(releaseId)}
-                    options={{ preserveScroll: true }}
-                >
-                    {({ processing }) => (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={processing}
-                        >
-                            <Plus />
-                            Make a link page
-                        </Button>
-                    )}
-                </Form>
+                <div className="flex flex-wrap gap-2">
+                    <Form
+                        {...LinkPageController.store.form(releaseId)}
+                        options={{ preserveScroll: true }}
+                    >
+                        {({ processing }) => (
+                            <>
+                                <input
+                                    type="hidden"
+                                    name="listening"
+                                    value="1"
+                                />
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={processing}
+                                    title="A page that plays the release, for press and DJs, at an address nobody finds who was not given it."
+                                >
+                                    <Headphones />
+                                    Make a listening link
+                                </Button>
+                            </>
+                        )}
+                    </Form>
+                    <Form
+                        {...LinkPageController.store.form(releaseId)}
+                        options={{ preserveScroll: true }}
+                    >
+                        {({ processing }) => (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={processing}
+                            >
+                                <Plus />
+                                Make a link page
+                            </Button>
+                        )}
+                    </Form>
+                </div>
             }
             flush
         >
@@ -71,7 +106,10 @@ export function LinkPages({
                                 href={edit(page.id)}
                                 className={`w-40 shrink-0 truncate font-medium ${recordLinkClass}`}
                             >
-                                {page.name ?? 'Link page'}
+                                {page.name ??
+                                    (page.listening
+                                        ? 'Listening link'
+                                        : 'Link page')}
                             </Link>
                             <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
                                 {page.url}
@@ -80,6 +118,8 @@ export function LinkPages({
                                 {plural(page.links, 'link')} ·{' '}
                                 {plural(page.visits, 'visit')} ·{' '}
                                 {plural(page.clicks, 'click')}
+                                {page.listening &&
+                                    ` · ${plural(page.plays, 'play')}`}
                             </span>
                             <div className="flex shrink-0">
                                 <Button

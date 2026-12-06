@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToLabel;
 use App\Services\Catalog\PlatformLinks;
 use App\Services\Releases\ArtistCredits;
+use App\Services\Releases\AudioPreviews;
+use App\Services\Releases\PlayableAudio;
 use Carbon\CarbonImmutable;
 use Database\Factories\LinkPageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -21,6 +23,11 @@ use Illuminate\Support\Str;
  * the page; it needs no account. How often it is opened and its links
  * are followed is counted by LinkPageCounts, which keeps nothing about who it was.
  *
+ * A listening link is a link page that also plays the release, for the
+ * press and DJs a label sends it to before the release is out. It is made
+ * as one, with an address too long to be found by trying, and plays the
+ * MP3 copies of the tracks, never a master.
+ *
  * @property int $id
  * @property int $label_id
  * @property int $release_id
@@ -29,11 +36,14 @@ use Illuminate\Support\Str;
  * @property string|null $description
  * @property string $color The colour of the page, as "#rrggbb".
  * @property list<array{platform: string, url: string, label: string|null}> $entries The links in their order.
+ * @property bool $listening Whether the page is a listening link. Decided when it is made.
+ * @property bool $downloads Whether the tracks may be downloaded from it.
+ * @property CarbonImmutable|null $listening_until The last day the tracks are played; null is for as long as the page is there.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Release $release
  */
-#[Fillable(['label_id', 'release_id', 'code', 'name', 'description', 'color', 'entries'])]
+#[Fillable(['label_id', 'release_id', 'code', 'name', 'description', 'color', 'entries', 'listening', 'downloads', 'listening_until'])]
 class LinkPage extends Model
 {
     /** @use HasFactory<LinkPageFactory> */
@@ -52,6 +62,9 @@ class LinkPage extends Model
 
     private const int CODE_LENGTH = 8;
 
+    /** A listening link plays what is not out yet: nobody finds its code by trying. */
+    private const int LISTENING_CODE_LENGTH = 16;
+
     /**
      * @return array<string, string>
      */
@@ -59,6 +72,9 @@ class LinkPage extends Model
     {
         return [
             'entries' => 'array',
+            'listening' => 'boolean',
+            'downloads' => 'boolean',
+            'listening_until' => 'date',
         ];
     }
 
@@ -73,10 +89,10 @@ class LinkPage extends Model
     /**
      * A code no page has yet.
      */
-    public static function newCode(): string
+    public static function newCode(bool $listening = false): string
     {
         do {
-            $code = implode('', array_map(fn (): string => self::ALPHABET[random_int(0, strlen(self::ALPHABET) - 1)], range(1, self::CODE_LENGTH)));
+            $code = implode('', array_map(fn (): string => self::ALPHABET[random_int(0, strlen(self::ALPHABET) - 1)], range(1, $listening ? self::LISTENING_CODE_LENGTH : self::CODE_LENGTH)));
         } while (self::query()->withoutGlobalScope('label')->where('code', $code)->exists());
 
         return $code;
@@ -138,6 +154,36 @@ class LinkPage extends Model
                 ? (string) preg_replace('/^www\./', '', (string) parse_url($entry['url'], PHP_URL_HOST))
                 : PlatformLinks::nameOf($entry['platform'])),
         ], $this->entries);
+    }
+
+    /**
+     * Whether the page plays the tracks today.
+     */
+    public function plays(): bool
+    {
+        return $this->listening && ($this->listening_until === null || ! $this->listening_until->endOfDay()->isPast());
+    }
+
+    /**
+     * The tracks of the release in their order, each with the MP3 the
+     * page plays for it: the playback copy, or the upload when that is an
+     * MP3 itself. A track without one has none, and a master in another
+     * format is never sent from a public page.
+     *
+     * @return list<array{track: Track, file: ReleaseFile|null, path: string|null}>
+     */
+    public function tracks(): array
+    {
+        $previews = app(AudioPreviews::class);
+        $tracks = $this->release->tracks()->with(['artist:id,name', 'artists:id,name'])->get();
+        $audio = PlayableAudio::forTracks($tracks);
+
+        return array_values($tracks->map(function (Track $track) use ($audio, $previews): array {
+            $file = $audio->get($track->id);
+            $path = $file === null ? null : ($previews->path($file) ?? ($previews->isOwnPreview($file) ? $file->path : null));
+
+            return ['track' => $track, 'file' => $path === null ? null : $file, 'path' => $path];
+        })->all());
     }
 
     /**

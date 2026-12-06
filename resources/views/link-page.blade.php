@@ -1,5 +1,6 @@
 {{--
-    The public page of a release: its cover and where it is heard and bought.
+    The public page of a release: its cover and where it is heard and bought,
+    and for a listening link its tracks to play.
     It is drawn here and needs no stylesheet of the application and no script
     to work, so it opens at once on a phone, also inside the browser of another
     app, and a service that shows a preview of its address reads everything
@@ -65,6 +66,13 @@
         .letter { display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid currentColor; border-radius: 50%; font-size: .75rem; font-weight: 600; line-height: 1; text-transform: uppercase; }
         .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
         .go { flex: none; width: 1.125rem; height: 1.125rem; opacity: .5; }
+        ol { display: grid; gap: 1.125rem; margin-top: 1.75rem; padding: 0; list-style: none; counter-reset: track; }
+        ol li { counter-increment: track; }
+        .track { display: flex; gap: .5rem; align-items: baseline; font-weight: 550; overflow-wrap: anywhere; }
+        .track::before { content: counter(track); flex: none; min-width: 1.25rem; font-size: .8125rem; font-variant-numeric: tabular-nums; opacity: .6; }
+        .by { font-weight: 400; opacity: .7; }
+        audio { display: block; width: 100%; height: 2.5rem; margin-top: .375rem; }
+        .download { display: inline-block; margin-top: .25rem; color: inherit; font-size: .8125rem; text-underline-offset: .2em; opacity: .8; }
         footer { margin-top: auto; padding-top: 2.5rem; font-size: .8125rem; text-align: center; opacity: .7; }
         footer a { color: inherit; text-underline-offset: .2em; }
     </style>
@@ -83,6 +91,22 @@
         @endif
         @if (filled($page->description))
             <p class="description">{{ $page->description }}</p>
+        @endif
+        @if ($tracks !== [])
+            {{-- A listening link: each track on the player of the browser itself, loaded only when it is played. --}}
+            <ol>
+                @foreach ($tracks as $track)
+                    <li>
+                        <p class="track">
+                            <span>{{ $track['title'] }}@if ($track['artist'] !== null && $track['artist'] !== $artist) <span class="by">· {{ $track['artist'] }}</span>@endif</span>
+                        </p>
+                        <audio controls preload="none" src="{{ $track['url'] }}"></audio>
+                        @if ($track['download'] !== null)
+                            <a class="download" href="{{ $track['download'] }}" download>Download MP3</a>
+                        @endif
+                    </li>
+                @endforeach
+            </ol>
         @endif
         @if ($links !== [])
             <ul>
