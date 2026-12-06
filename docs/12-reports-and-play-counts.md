@@ -191,13 +191,14 @@ With **Shares** shown, the report is the label's own view: it says what every pa
 
 ## The report
 
-**How the income developed.** One column per month, stacked by platform. Three views:
+**How the income developed.** One column per month, stacked by platform. Four views:
 
-| View           | Shows                                                          |
-| -------------- | -------------------------------------------------------------- |
-| **Income**     | What each platform brought in per month.                       |
-| **Streams**    | How many streams the statements report per month.              |
-| **Per stream** | What one stream paid on each platform, as a line per platform. |
+| View           | Shows                                                                                                                                                                                                                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Income**     | What each platform brought in per month.                                                                                                                                                                                                                                                           |
+| **Sold**       | How many downloads and physical items the statements report per month: an album, a single track and a record each count as one, and so does a shirt, since Bandcamp reports everything it ships under one format. A shop such as Bandcamp shows here and in **Income**, and not under **Streams**. |
+| **Streams**    | How many streams the statements report per month.                                                                                                                                                                                                                                                  |
+| **Per stream** | What one stream paid on each platform, as a line per platform.                                                                                                                                                                                                                                     |
 
 Once play counts are imported, **Streams** draws a dashed line over the columns: **Counted by the platforms**, what the platforms counted themselves in each month. Where the line runs above the columns, plays were counted that no statement has paid for, or not yet.
 

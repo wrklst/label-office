@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  *     downloads: float, download_total: float, other_units: float,
  *     plays: int|null, plays_from: string|null, plays_to: string|null, reported_streams: float|null,
  *     per_play: float|null, pending_plays: float|null, pending_total: float|null,
- *     series: array{total: array<int, float>, streams: array<int, float>, stream_total: array<int, float>, plays: array<int, float>},
+ *     series: array{total: array<int, float>, streams: array<int, float>, stream_total: array<int, float>, plays: array<int, float>, sold: array<int, float>},
  * }
  * @phpstan-type Mover array{id: int, label: string, total: float, streams: float, stream_total: float, recent: float, before: float, series: array<int, float>}
  *
@@ -105,6 +105,11 @@ class IncomeReport
                 $entry['download_total'] = self::sum($entry['download_total'], $total);
             } else {
                 $entry['other_units'] = self::sum($entry['other_units'], $units);
+            }
+
+            // What was sold as a copy, a download or a record: a stream is a use, and so is a video the music is in.
+            if ($kind === Platforms::DOWNLOADS || $kind === Platforms::PHYSICAL) {
+                $entry['series']['sold'][$at] = self::sum($entry['series']['sold'][$at], $units);
             }
 
             $platforms[$platform['key']] = $entry;
@@ -626,7 +631,7 @@ class IncomeReport
             'total' => 0.0, 'streams' => 0.0, 'stream_total' => 0.0, 'downloads' => 0.0, 'download_total' => 0.0, 'other_units' => 0.0,
             'plays' => null, 'plays_from' => null, 'plays_to' => null, 'reported_streams' => null,
             'per_play' => null, 'pending_plays' => null, 'pending_total' => null,
-            'series' => ['total' => $empty, 'streams' => $empty, 'stream_total' => $empty, 'plays' => $empty],
+            'series' => ['total' => $empty, 'streams' => $empty, 'stream_total' => $empty, 'plays' => $empty, 'sold' => $empty],
         ];
     }
 

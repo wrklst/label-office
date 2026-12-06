@@ -37,7 +37,9 @@ test('a platform is one whatever statements call it, with what a stream and a do
         ->and($report['platforms'][1])->toMatchArray([
             'name' => 'Apple Music', 'total' => 2.1, 'streams' => 100.0, 'stream_total' => 0.5, 'downloads' => 2.0, 'download_total' => 1.6, 'plays' => null,
         ])
-        ->and($report['platforms'][1]['series'])->toBe(['total' => [0.5, 0.0, 1.6], 'streams' => [100.0, 0.0, 0.0], 'stream_total' => [0.5, 0.0, 0.0], 'plays' => [0.0, 0.0, 0.0]])
+        // What was sold is the downloads and the records, month by month, and never a stream.
+        ->and($report['platforms'][1]['series'])->toBe(['total' => [0.5, 0.0, 1.6], 'streams' => [100.0, 0.0, 0.0], 'stream_total' => [0.5, 0.0, 0.0], 'plays' => [0.0, 0.0, 0.0], 'sold' => [0.0, 0.0, 2.0]])
+        ->and($report['platforms'][0]['series']['sold'])->toBe([1.0, 0.0, 0.0])
         ->and(array_column($report['kinds'], 'total', 'key'))->toBe(['streams' => 0.5, 'downloads' => 1.6, 'physical' => 20.0])
         ->and($report['regions'][0])->toBe(['label' => 'DE', 'total' => 20.0, 'units' => 1.0]);
 });

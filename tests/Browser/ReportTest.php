@@ -44,6 +44,14 @@ test('the dashboard draws how income developed by platform, and a figure opens t
         ->assertSee('Releases by income')
         ->assertPresent('[data-development="total"] [data-month="2026-03"]');
 
+    // Sold counts the downloads and records, which is where a shop such as Bandcamp shows: six albums in three months, three of them in March.
+    $page->click('[aria-label="What the chart shows"] button:has-text("Sold")')
+        ->assertPresent('[data-development="sold"] [data-month="2026-03"]')
+        ->hover('[data-development="sold"] [data-month="2026-03"]')
+        ->assertSeeIn('[data-development="sold"] [role="status"] li', 'Bandcamp')
+        ->assertSeeIn('[data-development="sold"] [role="status"] li', '3')
+        ->assertDontSeeIn('[data-development="sold"] [role="status"]', 'Spotify');
+
     // "Per stream" is a figure above the chart too: the one pressed is the chart's.
     $page->click('[aria-label="What the chart shows"] button:has-text("Per stream")')
         ->assertPresent('[data-development="rate"] svg path')

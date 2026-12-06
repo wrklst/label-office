@@ -70,6 +70,8 @@ export type Report = {
             streams: number[];
             stream_total: number[];
             plays: number[];
+            /** Downloads and records sold, by the count of the statements. */
+            sold: number[];
         };
     }[];
     kinds: { key: string; label: string; total: number; units: number }[];
@@ -228,10 +230,11 @@ export function withShares(
 export type Grouping = 'release' | 'track' | 'artist' | 'month' | 'year';
 
 type Platform = Report['platforms'][number];
-type Metric = 'total' | 'streams' | 'rate';
+type Metric = 'total' | 'sold' | 'streams' | 'rate';
 
 const METRICS: { key: Metric; label: string }[] = [
     { key: 'total', label: 'Income' },
+    { key: 'sold', label: 'Sold' },
     { key: 'streams', label: 'Streams' },
     { key: 'rate', label: 'Per stream' },
 ];
@@ -405,8 +408,9 @@ export function Sparkline({
 }
 
 /**
- * The months of a report as a chart: income or streams stacked by
- * platform, or what a stream paid as one line per platform.
+ * The months of a report as a chart: income, what was sold or the
+ * streams stacked by platform, or what a stream paid as one line per
+ * platform.
  */
 function Development({
     report,
@@ -431,12 +435,18 @@ function Development({
     const others = report.platforms.filter(
         (platform) => !shown.includes(platform),
     );
-    const sum = (list: Platform[], series: 'total' | 'streams', at: number) =>
+    const sum = (
+        list: Platform[],
+        series: 'total' | 'streams' | 'sold',
+        at: number,
+    ) =>
         list.reduce(
             (total, platform) => total + platform.series[series][at],
             0,
         );
-    const series = metric === 'streams' ? 'streams' : 'total';
+    // Streams and what was sold are counts; the other two are money.
+    const counts = metric === 'streams' || metric === 'sold';
+    const series = counts ? metric : 'total';
     const parts = [
         ...shown.map((platform) => ({
             key: platform.key,
@@ -508,7 +518,7 @@ function Development({
     const figure = (value: number | null) =>
         value === null
             ? '–'
-            : metric === 'streams'
+            : counts
               ? quantity(Math.round(value))
               : money(value, undefined, metric === 'rate');
 
@@ -541,7 +551,7 @@ function Development({
                             className="flex items-center gap-2 text-[10px] text-muted-foreground tabular-nums"
                         >
                             <span className="w-12 shrink-0 text-right">
-                                {metric !== 'streams' && moneyHidden()
+                                {!counts && moneyHidden()
                                     ? HIDDEN_MONEY
                                     : metric === 'rate'
                                       ? decimal(peak * line, 4)
@@ -864,7 +874,7 @@ export function IncomeReport({
                     description={
                         brief
                             ? 'Month by month and by platform.'
-                            : `Month by month and by platform. Point at a platform to follow it; switch to streams or to what a stream paid.${counted ? ' Under Streams the dashed line is what the platforms counted themselves.' : ''}`
+                            : `Month by month and by platform. Point at a platform to follow it; switch to what was sold, to streams or to what a stream paid.${counted ? ' Under Streams the dashed line is what the platforms counted themselves.' : ''}`
                     }
                     actions={actions}
                 >
