@@ -49,8 +49,8 @@ class MoveFiles extends Command
                 if ($outcome !== 'moved') {
                     $this->warn("{$outcome}: release file {$file->id} ({$file->path})");
                 } elseif (! $dryRun) {
-                    // Resized images are made again on the new disk when they are next asked for.
-                    $file->update(['disk' => $to]);
+                    // Resized images and the WebM copy of a listening link are made again on the new disk when they are next asked for.
+                    $file->update(['disk' => $to, 'stream_path' => null]);
                 }
             }
         });

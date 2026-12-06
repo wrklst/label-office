@@ -149,13 +149,14 @@ class AudioPreviews
 
     /**
      * The path of the WebM copy a listening link plays, or null when
-     * none has been made of the file as it is now.
+     * none has been made of the file as it is now. The file says so
+     * itself, so a page asks the disk nothing to list its tracks: a copy
+     * is named after the content it was made of, and one recorded for an
+     * upload that was replaced since is none.
      */
     public function streamPath(ReleaseFile $file): ?string
     {
-        $target = $this->target($file, 'webm');
-
-        return Storage::disk($file->disk)->exists($target) ? $target : null;
+        return $file->stream_path === $this->target($file, 'webm') ? $file->stream_path : null;
     }
 
     /**
@@ -213,9 +214,20 @@ class AudioPreviews
         if (! $made) {
             @unlink($temporary);
             Log::warning("No WebM copy of audio file {$file->id} for listening links, its MP3 is played instead: {$reason}");
+
+            return false;
         }
 
-        return $made;
+        // Deleted while ffmpeg ran: nothing is left to own the copy.
+        if (ReleaseFile::query()->withoutGlobalScopes()->whereKey($file->id)->doesntExist()) {
+            $disk->delete($target);
+
+            return false;
+        }
+
+        $file->update(['stream_path' => $target]);
+
+        return true;
     }
 
     /**
@@ -234,7 +246,7 @@ class AudioPreviews
     public function discard(ReleaseFile $file): void
     {
         $this->forget($file);
-        $file->update(['preview_path' => null, 'preview_status' => null, 'preview_error' => null]);
+        $file->update(['preview_path' => null, 'preview_status' => null, 'preview_error' => null, 'stream_path' => null]);
     }
 
     /**

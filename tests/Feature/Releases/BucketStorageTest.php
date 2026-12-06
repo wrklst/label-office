@@ -110,6 +110,7 @@ test('a statement stored in a bucket is imported, and one uploaded before the mo
 test('moving copies release files, playback copies and statements to the bucket and keeps the originals', function () {
     $file = ReleaseFile::factory()->create([
         'disk' => 'local', 'path' => 'releases/1/master.wav', 'preview_path' => 'previews/1/master.mp3', 'preview_status' => AudioPreviewStatus::Ready,
+        'stream_path' => 'previews/1/master.webm',
     ]);
     $gone = ReleaseFile::factory()->create(['disk' => 'local', 'path' => 'releases/1/gone.wav']);
     DataImport::factory()->create(['file_path' => 'imports/1/statement.csv']);
@@ -122,6 +123,8 @@ test('moving copies release files, playback copies and statements to the bucket 
         ->assertSuccessful();
 
     expect($file->refresh()->disk)->toBe('s3')
+        // The WebM copy of a listening link stays behind and is made again where the file is now.
+        ->and($file->stream_path)->toBeNull()
         ->and($gone->refresh()->disk)->toBe('local')
         ->and(Storage::disk('s3')->get('releases/1/master.wav'))->toBe('master')
         ->and(Storage::disk('s3')->get('previews/1/master.mp3'))->toBe('preview')

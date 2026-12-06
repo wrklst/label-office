@@ -35,13 +35,14 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $preview_path
  * @property AudioPreviewStatus|null $preview_status
  * @property string|null $preview_error
+ * @property string|null $stream_path The WebM copy a listening link plays, once made.
  * @property int|null $duration
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Release $release
  * @property-read Track|null $track
  */
-#[Fillable(['label_id', 'release_id', 'track_id', 'user_id', 'kind', 'disk', 'path', 'original_name', 'mime_type', 'size', 'checksum', 'preview_path', 'preview_status', 'preview_error', 'duration'])]
+#[Fillable(['label_id', 'release_id', 'track_id', 'user_id', 'kind', 'disk', 'path', 'original_name', 'mime_type', 'size', 'checksum', 'preview_path', 'preview_status', 'preview_error', 'stream_path', 'duration'])]
 class ReleaseFile extends Model
 {
     /** @use HasFactory<ReleaseFileFactory> */

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
@@ -64,6 +65,9 @@ class LinkPage extends Model
 
     /** A listening link plays what is not out yet: nobody finds its code by trying. */
     private const int LISTENING_CODE_LENGTH = 16;
+
+    /** How many hours an address a track is played from answers: a working day with the page left open. */
+    private const int PLAY_HOURS = 12;
 
     /**
      * @return array<string, string>
@@ -184,6 +188,22 @@ class LinkPage extends Model
 
             return ['track' => $track, 'file' => $path === null ? null : $file, 'path' => $path];
         })->all());
+    }
+
+    /**
+     * The address a track of the page is played from, as MP3 or as the
+     * WebM copy: signed and good for some hours, so one that is passed
+     * on or built into another page stops answering. The page writes
+     * fresh ones each time it is opened.
+     */
+    public function playAddress(int $track, bool $stream = false, bool $preview = false): string
+    {
+        return URL::temporarySignedRoute(
+            $stream ? 'link-pages.stream' : 'link-pages.audio',
+            now()->addHours(self::PLAY_HOURS),
+            array_filter(['code' => $this->code, 'track' => $track, 'preview' => $preview ? 1 : null]),
+            absolute: false,
+        );
     }
 
     /**

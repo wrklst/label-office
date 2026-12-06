@@ -148,28 +148,33 @@ test('a listening link is made on the release page, allows downloads once that i
     // The page asks for the WebM copy of its track: nothing here runs ffmpeg for it.
     Queue::fake();
     $release = releaseWithLinks();
-    $track = Track::factory()->create(['label_id' => $release->label_id, 'release_id' => $release->id, 'name' => 'Example Track', 'track_number' => 1]);
-    $file = ReleaseFile::factory()->create([
-        'label_id' => $release->label_id, 'release_id' => $release->id, 'track_id' => $track->id, 'kind' => 'audio',
-        'path' => 'releases/browser/example.mp3', 'original_name' => 'example.mp3', 'mime_type' => 'audio/mpeg',
-    ]);
-    // Sound a browser can play, whatever the file says it is.
-    Storage::disk('local')->put($file->path, wavFile(5));
+    [$track] = array_map(function (int $number) use ($release): Track {
+        $track = Track::factory()->create(['label_id' => $release->label_id, 'release_id' => $release->id, 'name' => $number === 1 ? 'Example Track' : 'Second Track', 'track_number' => $number]);
+        $file = ReleaseFile::factory()->create([
+            'label_id' => $release->label_id, 'release_id' => $release->id, 'track_id' => $track->id, 'kind' => 'audio',
+            'path' => "releases/browser/example-{$number}.mp3", 'original_name' => "example-{$number}.mp3", 'mime_type' => 'audio/mpeg',
+        ]);
+        // Sound a browser can play, whatever the file says it is.
+        Storage::disk('local')->put($file->path, wavFile(5));
+
+        return $track;
+    }, [1, 2]);
     $this->actingAs(labelAdmin($release->label));
 
     $page = visit("/releases/{$release->id}?tab=links")
         ->press('Make a listening link')
         ->assertSee('Listening link made.')
         ->assertSeeIn('[data-listening-tracks]', 'Example Track')
-        ->assertSeeIn('[data-listening-tracks]', '0 plays')
+        ->assertSeeIn('[data-listening-tracks] li:first-child', '0 plays')
         ->assertSee('Tracks played')
+        // Listening only until the label says otherwise: the page offers no file.
         ->withinFrame('iframe[title="The page on a phone"]', fn ($frame) => $frame
-            ->assertSee('Example Track')
+            ->assertSee('Second Track')
             ->assertDontSee('Download MP3'))
         ->check('The tracks can be downloaded as MP3')
         ->press('Save page')
         ->assertSee('Listening link saved.')
-        ->withinFrame('iframe[title="The page on a phone"]', fn ($frame) => $frame->assertSee('Download MP3'))
+        ->withinFrame('iframe[title="The page on a phone"]', fn ($frame) => $frame->assertCount('a.download', 2))
         ->assertNoJavaScriptErrors();
 
     $linkPage = LinkPage::query()->withoutGlobalScopes()->sole();
@@ -180,15 +185,28 @@ test('a listening link is made on the release page, allows downloads once that i
 
     visit(route('link-pages.show', $linkPage->code))
         ->assertSee('Example Release')
-        ->assertSee('Example Track')
         // The page's own player and none of the browser's, whose menu offers the file to keep.
         ->assertMissing('audio')
         ->assertPresent("[data-track][data-src*='/audio/{$track->id}.mp3']")
+        // One player for the page, set to the first track, and a button for each track.
+        ->assertScript('document.querySelectorAll("input[type=range]").length', 1)
+        ->assertSeeIn('[data-player]', 'Example Track')
+        ->click('button[aria-label="Play Second Track"]')
+        ->assertPresent('button[aria-label="Pause Second Track"]')
+        ->assertPresent('[data-track][aria-current="true"] button[aria-label="Pause Second Track"]')
+        ->assertSeeIn('[data-player]', 'Second Track')
+        ->assertDontSee('This track could not be played.')
+        // The button of the player pauses what is played and goes on with it.
+        ->click('[data-player] button[aria-label="Pause"]')
+        ->assertPresent('button[aria-label="Play Second Track"]')
+        ->click('[data-player] button[aria-label="Play"]')
+        ->assertPresent('button[aria-label="Pause Second Track"]')
+        // Another track takes the player over.
         ->click('button[aria-label="Play Example Track"]')
         ->assertPresent('button[aria-label="Pause Example Track"]')
+        ->assertPresent('button[aria-label="Play Second Track"]')
+        ->assertSeeIn('[data-player]', 'Example Track')
         ->assertDontSee('This track could not be played.')
-        ->click('button[aria-label="Pause Example Track"]')
-        ->assertPresent('button[aria-label="Play Example Track"]')
-        ->assertSee('Download MP3')
+        ->assertCount('a.download', 2)
         ->assertNoJavaScriptErrors();
 });

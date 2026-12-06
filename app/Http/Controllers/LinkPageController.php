@@ -21,6 +21,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -230,8 +231,6 @@ class LinkPageController extends Controller
             'tracks' => $page->plays() ? array_values(array_map(function (array $entry) use ($page, $preview, $previews): array {
                 /** @var ReleaseFile $file A track with a path to play has the file it is the copy of. */
                 $file = $entry['file'];
-                $address = fn (string $route, array $more = []): string => route($route, array_filter(['code' => $page->code, 'track' => $entry['track']->id, ...$more, 'preview' => $preview ? 1 : null]), false);
-                // ponytail: asks the disk once per track and visit whether the copy is there; keep its path on the file if a bucket makes that slow.
                 $stream = $previews->streamPath($file) !== null;
 
                 // A track whose WebM copy is not made yet gets it made now, and plays as MP3 until then.
@@ -243,9 +242,11 @@ class LinkPageController extends Controller
                     'title' => self::trackTitle($entry['track']),
                     'artist' => ArtistCredits::display($entry['track']),
                     'length' => $entry['track']->duration ?: $file->duration,
-                    'url' => $address('link-pages.audio'),
-                    'stream' => $stream ? $address('link-pages.stream') : null,
-                    'download' => $page->downloads ? $address('link-pages.audio', ['download' => 1]) : null,
+                    'url' => $page->playAddress($entry['track']->id, preview: $preview),
+                    'stream' => $stream ? $page->playAddress($entry['track']->id, stream: true, preview: $preview) : null,
+                    'download' => $page->downloads
+                        ? route('link-pages.audio', array_filter(['code' => $page->code, 'track' => $entry['track']->id, 'download' => 1, 'preview' => $preview ? 1 : null]), false)
+                        : null,
                 ];
             }, array_filter($page->tracks(), fn (array $entry): bool => $entry['path'] !== null))) : [],
             'cover' => self::coverUrl($page, ReleaseImageSize::Medium),
@@ -283,8 +284,11 @@ class LinkPageController extends Controller
      * in a tab or saved from a link it is not found. A browser tells
      * what asks in Sec-Fetch-Dest; one too old to say so is let through,
      * and a program that claims to be a player gets the file, as any
-     * player does. This keeps the file from who would just save it, not
-     * from who is set on it.
+     * player does. The address is the signed one the page wrote, see
+     * LinkPage::playAddress(), and answers for some hours only. This
+     * keeps the file from who would just save it, not from who is set
+     * on it. The link to keep a track, where the label allows that, is
+     * neither signed nor held to a player: it is the page's to give.
      */
     public function audio(Request $request, AudioPreviews $previews, string $code, int $track, string $format = 'mp3'): FileResponse
     {
@@ -293,10 +297,12 @@ class LinkPageController extends Controller
         $stream = $format === 'webm';
 
         abort_unless($page->plays() && (! $download || ($page->downloads && ! $stream)), 404);
-        abort_unless($download || in_array($request->header('Sec-Fetch-Dest', 'audio'), ['audio', 'video'], true), 404);
+        abort_unless($download || (URL::hasValidSignature($request, absolute: false) && in_array($request->header('Sec-Fetch-Dest', 'audio'), ['audio', 'video'], true)), 404);
 
         $entry = collect($page->tracks())->first(fn (array $entry): bool => $entry['track']->id === $track && $entry['file'] !== null) ?? abort(404);
         $path = $stream ? ($previews->streamPath($entry['file']) ?? abort(404)) : (string) $entry['path'];
+        // ponytail: a WebM copy gone from the disk is not found, so the page plays the MP3; it is made again once stream_path is emptied.
+        abort_unless(! $stream || Storage::disk($entry['file']->disk)->exists($path), 404);
         $range = (string) $request->header('Range');
 
         // A browser asks for "bytes=0-", or for the first two bytes before anything else; what follows is the same play.

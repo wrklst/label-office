@@ -79,7 +79,7 @@ An uploaded master is kept exactly as it is. Downloads and delivery packages alw
 
 For listening in the browser, the server makes an MP3 copy of every audio file with the program ffmpeg. With default settings this is a 320 kbit/s stereo MP3 at 44.1 kHz. If the file is attached to a track, the copy is tagged with the title, artist and release name. A file that already is an MP3 is played as it is and gets no copy.
 
-A track on a [listening link](20-releases.md#listening-links) gets a second copy the first time the link is opened: WebM with Opus at 160 kbit/s, without tags, which the public page plays instead of the MP3 where the visitor's browser can. It is made in the background and takes about as long as the MP3 did; until it is there, and if ffmpeg on your server cannot write Opus, the page plays the MP3. The file table does not list it.
+A track on a [listening link](20-releases.md#listening-links) gets a second copy the first time the link is opened: WebM with Opus at 160 kbit/s, without tags, which the public page plays instead of the MP3 where the visitor's browser can. It is made in the background and takes about as long as the MP3 did; until it is there, and if ffmpeg on your server cannot write Opus, the page plays the MP3. The file table does not list it. After `royalties:move-files` it is made again where the files are now.
 
 The file table shows the state below each audio file name:
 

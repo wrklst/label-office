@@ -12,7 +12,7 @@ import {
 import { useState } from 'react';
 import LinkPageController from '@/actions/App/Http/Controllers/LinkPageController';
 import { DeleteButton } from '@/components/delete-button';
-import { Field, SelectInput } from '@/components/field';
+import { CheckField, Field, SelectInput } from '@/components/field';
 import InputError from '@/components/input-error';
 import { Notice, Page, Panel, Stat } from '@/components/page';
 import { PlatformIcon } from '@/components/platform-icon';
@@ -327,7 +327,7 @@ function Editor({
                     {linkPage.listening && (
                         <Panel
                             title="Listening"
-                            description="The page plays a copy of each track made for listening, never a master, on its own player and without offering the file. A track is counted as played when someone starts it."
+                            description="The page plays a copy of each track made for listening, never a master, on one player of its own and without offering the file. A track is counted as played when someone starts it."
                         >
                             <div className="grid gap-4">
                                 {audioInBucket && (
@@ -371,20 +371,17 @@ function Editor({
                                         </li>
                                     )}
                                 </ul>
-                                <label className="flex items-center gap-2 text-sm">
-                                    <input
-                                        type="checkbox"
-                                        className="size-4 rounded border-input accent-primary"
-                                        checked={form.data.downloads}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'downloads',
-                                                event.target.checked,
-                                            )
-                                        }
-                                    />
-                                    The tracks can be downloaded as MP3
-                                </label>
+                                <CheckField
+                                    label="The tracks can be downloaded as MP3"
+                                    hint="Your choice for this link, and off unless you tick it: the page then only plays the tracks and offers no file. Ticked, each track gets a link to keep it as MP3."
+                                    checked={form.data.downloads}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'downloads',
+                                            event.target.checked,
+                                        )
+                                    }
+                                />
                                 <Field
                                     label="Plays until"
                                     htmlFor="listening_until"

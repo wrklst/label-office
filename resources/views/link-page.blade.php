@@ -6,7 +6,8 @@
     app, and a service that shows a preview of its address reads everything
     from this one answer. It loads nothing from anywhere else and sets no cookie.
     Only the player of a listening link needs its script, which is written
-    out at the foot of this page.
+    out at the foot of this page: one player for the page, with a button
+    for each track.
 --}}
 <!DOCTYPE html>
 <html lang="en">
@@ -42,6 +43,7 @@
         html {
             background: {{ $page->color }};
             color: {{ $page->isDark() ? '#fff' : '#111' }};
+            color-scheme: {{ $page->isDark() ? 'dark' : 'light' }};
             font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
             -webkit-text-size-adjust: 100%;
             -webkit-font-smoothing: antialiased;
@@ -68,29 +70,41 @@
         .letter { display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid currentColor; border-radius: 50%; font-size: .75rem; font-weight: 600; line-height: 1; text-transform: uppercase; }
         .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
         .go { flex: none; width: 1.125rem; height: 1.125rem; opacity: .5; }
-        ol { display: grid; gap: 1.125rem; margin-top: 1.75rem; padding: 0; list-style: none; counter-reset: track; }
-        ol li { counter-increment: track; }
-        .track { display: flex; gap: .5rem; align-items: baseline; font-weight: 550; overflow-wrap: anywhere; }
-        .track::before { content: counter(track); flex: none; min-width: 1.25rem; font-size: .8125rem; font-variant-numeric: tabular-nums; opacity: .6; }
-        .by { font-weight: 400; opacity: .7; }
-        .player { display: flex; align-items: center; gap: .75rem; }
+        .player {
+            position: sticky; top: .5rem; z-index: 1; display: flex; align-items: center; gap: .75rem; margin-top: 1.75rem; padding: .75rem .875rem;
+            border: 1px solid rgb(127 127 127 / .3); border-radius: .875rem; background: {{ $page->color }};
+            border-color: color-mix(in srgb, currentColor 18%, transparent);
+            background: linear-gradient(color-mix(in srgb, currentColor 9%, transparent), color-mix(in srgb, currentColor 9%, transparent)), {{ $page->color }};
+            box-shadow: 0 .75rem 1.5rem -1rem rgb(0 0 0 / .5);
+        }
         .play {
-            display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0;
+            display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; padding: 0;
             border: 1px solid rgb(127 127 127 / .3); border-radius: 50%; background: rgb(127 127 127 / .14);
             border-color: color-mix(in srgb, currentColor 18%, transparent); background: color-mix(in srgb, currentColor 9%, transparent);
             color: inherit; cursor: pointer; transition: background-color .15s;
         }
         .play:hover, .play:focus-visible { background: color-mix(in srgb, currentColor 18%, transparent); }
         .play:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-        .play svg { width: 1.25rem; height: 1.25rem; }
+        .play svg { width: 1rem; height: 1rem; }
+        .player .play { width: 3rem; height: 3rem; background: {{ $page->isDark() ? '#fff' : '#111' }}; color: {{ $page->color }}; border-color: transparent; }
+        .player .play svg { width: 1.375rem; height: 1.375rem; }
+        .player .play:hover { opacity: .85; }
         .pause, .playing .start { display: none; }
         .playing .pause { display: block; }
         .about { flex: 1; min-width: 0; }
+        .now { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .seek { display: block; width: 100%; height: 1rem; margin: .375rem 0 0; accent-color: currentColor; }
         .seek:disabled { opacity: .35; }
-        .time { flex: none; align-self: flex-end; font-size: .8125rem; font-variant-numeric: tabular-nums; opacity: .7; }
-        .failed, .needs-script { margin-top: .375rem; font-size: .8125rem; opacity: .8; }
-        .download { display: inline-block; margin-top: .25rem; color: inherit; font-size: .8125rem; text-underline-offset: .2em; opacity: .8; }
+        .time { flex: none; font-size: .8125rem; font-variant-numeric: tabular-nums; opacity: .7; }
+        .player .time { align-self: flex-end; }
+        ol { display: grid; margin-top: .625rem; padding: 0; list-style: none; counter-reset: track; }
+        ol li { display: flex; align-items: center; gap: .75rem; padding: .4375rem .875rem .4375rem 1.25rem; counter-increment: track; }
+        .track { display: flex; gap: .5rem; align-items: baseline; font-weight: 500; overflow-wrap: anywhere; }
+        .track::before { content: counter(track); flex: none; min-width: 1.25rem; font-size: .8125rem; font-variant-numeric: tabular-nums; opacity: .6; }
+        [aria-current] .track { font-weight: 700; }
+        .by { font-weight: 400; opacity: .7; }
+        .failed, .needs-script { margin-top: .625rem; font-size: .8125rem; opacity: .8; }
+        .download { display: inline-block; margin: .125rem 0 0 1.75rem; color: inherit; font-size: .8125rem; text-underline-offset: .2em; opacity: .8; }
         footer { margin-top: auto; padding-top: 2.5rem; font-size: .8125rem; text-align: center; opacity: .7; }
         footer a { color: inherit; text-underline-offset: .2em; }
     </style>
@@ -112,31 +126,41 @@
         @endif
         @if ($tracks !== [])
             {{--
-                A listening link: each track with a button and a bar of the page's own player. Nothing is
-                loaded before a track is started, and the page holds no player of the browser, which would
-                offer the file to keep in its menu. A track is kept only where the label allows it, by the link below it.
+                A listening link: one player for the page, and below it the tracks, each with a button
+                that plays it there. The player stays at the top of the screen while the page is
+                scrolled. Nothing is loaded before a track is started, and the page holds no player of
+                the browser, which would offer the file to keep in its menu. A track is kept only
+                where the label allows it, by the link below its title.
             --}}
             <noscript><p class="needs-script">Playing the tracks needs JavaScript.</p></noscript>
+            <div class="player" data-player>
+                <button type="button" class="play" aria-label="Play">
+                    <svg class="start" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+                    <svg class="pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
+                </button>
+                <div class="about">
+                    <p class="now">{{ $tracks[0]['title'] }}</p>
+                    <input class="seek" type="range" min="0" max="1000" value="0" disabled aria-label="Position in the track">
+                </div>
+                <span class="time"></span>
+            </div>
+            <p class="failed" role="status" hidden>This track could not be played. Reload the page and try again.</p>
             <ol>
                 @foreach ($tracks as $track)
-                    <li data-track data-src="{{ $track['url'] }}" @if ($track['stream'] !== null) data-stream="{{ $track['stream'] }}" @endif>
-                        <div class="player">
-                            <button type="button" class="play" data-title="{{ $track['title'] }}" aria-label="Play {{ $track['title'] }}">
-                                <svg class="start" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
-                                <svg class="pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
-                            </button>
-                            <div class="about">
-                                <p class="track">
-                                    <span>{{ $track['title'] }}@if ($track['artist'] !== null && $track['artist'] !== $artist) <span class="by">· {{ $track['artist'] }}</span>@endif</span>
-                                </p>
-                                <input class="seek" type="range" min="0" max="1000" value="0" disabled aria-label="Position in {{ $track['title'] }}">
-                            </div>
-                            <span class="time" data-length="{{ (int) $track['length'] }}">{{ $track['length'] ? sprintf('%d:%02d', intdiv((int) $track['length'], 60), (int) $track['length'] % 60) : '' }}</span>
+                    <li data-track data-src="{{ $track['url'] }}" @if ($track['stream'] !== null) data-stream="{{ $track['stream'] }}" @endif data-length="{{ (int) $track['length'] }}">
+                        <button type="button" class="play" data-title="{{ $track['title'] }}" aria-label="Play {{ $track['title'] }}">
+                            <svg class="start" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+                            <svg class="pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
+                        </button>
+                        <div class="about">
+                            <p class="track">
+                                <span>{{ $track['title'] }}@if ($track['artist'] !== null && $track['artist'] !== $artist) <span class="by">· {{ $track['artist'] }}</span>@endif</span>
+                            </p>
+                            @if ($track['download'] !== null)
+                                <a class="download" href="{{ $track['download'] }}" download aria-label="Download MP3 of {{ $track['title'] }}">Download MP3</a>
+                            @endif
                         </div>
-                        <p class="failed" hidden>This track could not be played.</p>
-                        @if ($track['download'] !== null)
-                            <a class="download" href="{{ $track['download'] }}" download>Download MP3</a>
-                        @endif
+                        <span class="time">{{ $track['length'] ? sprintf('%d:%02d', intdiv((int) $track['length'], 60), (int) $track['length'] % 60) : '' }}</span>
                     </li>
                 @endforeach
             </ol>
@@ -186,22 +210,32 @@
     </main>
     @if ($tracks !== [])
         {{--
-            The player of a listening link. One player for the whole page, made by the script and never
-            part of the page: there is no element to open a menu on or to save from, and its address is
-            written nowhere a visitor clicks. It plays the WebM copy of a track where there is one and
-            the browser plays it, the MP3 otherwise, and goes on with the next track when one ends.
+            The player of a listening link: one for the whole page. What sounds is made by the script
+            and never part of the page, so there is no element to open a menu on or to save from, and
+            its address is written nowhere a visitor clicks. It plays the WebM copy of a track where
+            there is one and the browser plays it, the MP3 otherwise, and goes on with the next track
+            when one ends.
         --}}
         <script>
             (function () {
                 var audio = new Audio();
                 var items = [].slice.call(document.querySelectorAll('[data-track]'));
+                var player = document.querySelector('[data-player]');
+                var toggle = player.querySelector('.play');
+                var now = player.querySelector('.now');
+                var seek = player.querySelector('.seek');
+                var time = player.querySelector('.time');
+                var failed = document.querySelector('.failed');
                 var webm = audio.canPlayType('audio/webm; codecs="opus"') !== '';
-                var current = null;
+                // The track the player is set to, whether it holds its sound yet, and whether that sounds.
+                var current = items[0];
+                var loaded = false;
+                var playing = false;
 
                 audio.preload = 'none';
 
-                function part(item, name) {
-                    return item.querySelector(name);
+                function title(item) {
+                    return item.querySelector('.play').dataset.title;
                 }
 
                 function clock(seconds) {
@@ -210,21 +244,36 @@
                     return Math.floor(seconds / 60) + ':' + ('0' + seconds % 60).slice(-2);
                 }
 
-                function show(item, playing) {
-                    var button = part(item, '.play');
-
-                    item.classList.toggle('playing', playing);
-                    button.setAttribute('aria-label', (playing ? 'Pause ' : 'Play ') + button.dataset.title);
+                // How long the track of the player lasts: what the sound says once it is known, what the page was told until then.
+                function length() {
+                    return loaded && isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(current.dataset.length);
                 }
 
-                // A track as it stands before it is played.
-                function rest(item) {
-                    var length = Number(part(item, '.time').dataset.length);
+                // The player and the buttons of the tracks as things stand.
+                function show() {
+                    var position = loaded ? audio.currentTime : 0;
 
-                    show(item, false);
-                    part(item, '.seek').value = 0;
-                    part(item, '.seek').disabled = true;
-                    part(item, '.time').textContent = length > 0 ? clock(length) : '';
+                    items.forEach(function (item) {
+                        var button = item.querySelector('.play');
+                        var sounds = playing && item === current;
+
+                        item.classList.toggle('playing', sounds);
+
+                        if (loaded && item === current) {
+                            item.setAttribute('aria-current', 'true');
+                        } else {
+                            item.removeAttribute('aria-current');
+                        }
+
+                        button.setAttribute('aria-label', (sounds ? 'Pause ' : 'Play ') + title(item));
+                    });
+
+                    player.classList.toggle('playing', playing);
+                    toggle.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+                    now.textContent = title(current);
+                    seek.disabled = !loaded;
+                    seek.value = length() > 0 ? position / length() * 1000 : 0;
+                    time.textContent = clock(position) + (length() > 0 ? ' / ' + clock(length()) : '');
                 }
 
                 function play() {
@@ -237,70 +286,64 @@
                 }
 
                 function start(item) {
-                    if (current !== item) {
-                        if (current) {
-                            rest(current);
-                        }
-
+                    if (item !== current || !loaded) {
                         current = item;
-                        part(item, '.failed').hidden = true;
+                        loaded = true;
+                        failed.hidden = true;
                         audio.src = (webm && item.dataset.stream) || item.dataset.src;
                     }
 
                     play();
+                    show();
+                }
+
+                // The button of a track plays it, or pauses it while it sounds; the one of the player does so for the track it is set to.
+                function press(item) {
+                    if (playing && item === current) {
+                        audio.pause();
+                    } else {
+                        start(item);
+                    }
                 }
 
                 items.forEach(function (item) {
-                    part(item, '.play').addEventListener('click', function () {
-                        if (current === item && !audio.paused) {
-                            audio.pause();
-                        } else {
-                            start(item);
-                        }
+                    item.querySelector('.play').addEventListener('click', function () {
+                        press(item);
                     });
-                    part(item, '.seek').addEventListener('input', function () {
-                        if (current === item && isFinite(audio.duration)) {
-                            audio.currentTime = this.value / 1000 * audio.duration;
-                        }
-                    });
+                });
+                toggle.addEventListener('click', function () {
+                    press(current);
+                });
+                seek.addEventListener('input', function () {
+                    if (loaded && isFinite(audio.duration)) {
+                        audio.currentTime = seek.value / 1000 * audio.duration;
+                    }
                 });
 
                 audio.addEventListener('play', function () {
-                    if (current) {
-                        show(current, true);
-                        part(current, '.seek').disabled = false;
-                    }
+                    playing = true;
+                    show();
                 });
                 audio.addEventListener('pause', function () {
-                    if (current) {
-                        show(current, false);
-                    }
+                    playing = false;
+                    show();
                 });
-                audio.addEventListener('timeupdate', function () {
-                    if (!current) {
-                        return;
-                    }
-
-                    var length = isFinite(audio.duration) ? audio.duration : Number(part(current, '.time').dataset.length);
-
-                    if (length > 0) {
-                        part(current, '.seek').value = audio.currentTime / length * 1000;
-                    }
-
-                    part(current, '.time').textContent = clock(audio.currentTime) + (length > 0 ? ' / ' + clock(length) : '');
-                });
+                audio.addEventListener('timeupdate', show);
                 audio.addEventListener('ended', function () {
                     var next = items[items.indexOf(current) + 1];
 
-                    rest(current);
-                    current = null;
+                    playing = false;
+                    loaded = false;
 
                     if (next) {
                         start(next);
+                    } else {
+                        current = items[0];
+                        show();
                     }
                 });
                 audio.addEventListener('error', function () {
-                    if (!current) {
+                    if (!loaded) {
                         return;
                     }
 
@@ -313,10 +356,14 @@
                         return;
                     }
 
-                    part(current, '.failed').hidden = false;
-                    rest(current);
-                    current = null;
+                    // The player stays set to the track, so its button tries again.
+                    playing = false;
+                    loaded = false;
+                    failed.hidden = false;
+                    show();
                 });
+
+                show();
             })();
         </script>
     @endif
