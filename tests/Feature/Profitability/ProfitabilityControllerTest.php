@@ -74,6 +74,7 @@ test('the profitability page shows every release of the label over all time', fu
                 'label_result' => '50.000000000000000',
                 'margin' => '0.250000000000000',
                 'advances' => '0.000000000000000',
+                'copies' => null,
             ])
             ->where('totals.label_result', '50.000000000000000')
             ->where('unconverted', 1)
@@ -139,10 +140,10 @@ test('the csv download has the same rows as the page, the filters applied', func
         ->assertHeader('Content-Type', 'text/csv; charset=utf-8');
 
     expect($response->streamedContent())->toBe(<<<'CSV'
-        Release,"Catalog number",Artist,Income,"Recoupable expenses",Net,"Payee share","Label costs","Label result","Margin %","Advances given"
-        "Example Release",EX001,"Example Artist",200.0000,-40.0000,160.0000,80.0000,-30.0000,50.0000,25.00,-500.0000
-        "Not assigned to a release",,,10.0050,0.0000,10.0050,0.0000,0.0000,10.0050,100.00,0.0000
-        Total,,,210.0050,-40.0000,170.0050,80.0000,-30.0000,60.0050,28.57,-500.0000
+        Release,"Catalog number",Artist,Income,"Recoupable expenses",Net,"Payee share","Label costs","Label result","Margin %","Advances given","Copies pressed","Copies sold","Breaks even at copies"
+        "Example Release",EX001,"Example Artist",200.0000,-40.0000,160.0000,80.0000,-30.0000,50.0000,25.00,-500.0000,,,
+        "Not assigned to a release",,,10.0050,0.0000,10.0050,0.0000,0.0000,10.0050,100.00,0.0000,,,
+        Total,,,210.0050,-40.0000,170.0050,80.0000,-30.0000,60.0050,28.57,-500.0000,,,
 
         CSV);
 });

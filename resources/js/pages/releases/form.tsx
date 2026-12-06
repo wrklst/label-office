@@ -52,6 +52,7 @@ type Release = {
     c_line: string | null;
     original_released_on: string | null;
     preorder_on: string | null;
+    pressing_quantity: number | null;
     press_release: string | null;
     key_facts: string | null;
     todo: string | null;
@@ -115,6 +116,7 @@ export default function ReleaseForm({
         c_line: release?.c_line ?? '',
         original_released_on: release?.original_released_on ?? '',
         preorder_on: release?.preorder_on ?? '',
+        pressing_quantity: String(release?.pressing_quantity ?? ''),
         press_release: release?.press_release ?? '',
         key_facts: release?.key_facts ?? '',
         todo: release?.todo ?? '',
@@ -503,6 +505,27 @@ export default function ReleaseForm({
                                 onChange={(event) =>
                                     form.setData(
                                         'preorder_on',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                        </Field>
+                        <Field
+                            label="Copies pressed"
+                            htmlFor="pressing_quantity"
+                            error={errors.pressing_quantity}
+                            hint="Records, CDs or cassettes made. Profitability holds the copies sold against it."
+                        >
+                            <Input
+                                id="pressing_quantity"
+                                type="number"
+                                min="1"
+                                step="1"
+                                className="w-32"
+                                value={form.data.pressing_quantity}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'pressing_quantity',
                                         event.target.value,
                                     )
                                 }

@@ -14,6 +14,37 @@ function formatter(
     return instance;
 }
 
+const HIDE_MONEY = 'hide-money';
+
+/** What stands where an amount would, while amounts are hidden. */
+export const HIDDEN_MONEY = '•••';
+
+let hidden: boolean | null = null;
+
+/**
+ * Whether amounts are hidden in this browser, for showing the application
+ * to someone who is not to read the figures. Read once per page load:
+ * switching it loads the page anew.
+ */
+export function moneyHidden(): boolean {
+    hidden ??=
+        typeof localStorage !== 'undefined' &&
+        localStorage.getItem(HIDE_MONEY) === '1';
+
+    return hidden;
+}
+
+// ponytail: kept in this browser and applied by loading the page anew, and only where an amount is written out: fields of a form and the bars of a chart keep their size. Keep it on the account and blur those too if that is ever not enough.
+export function hideMoney(hide: boolean): void {
+    if (hide) {
+        localStorage.setItem(HIDE_MONEY, '1');
+    } else {
+        localStorage.removeItem(HIDE_MONEY);
+    }
+
+    window.location.reload();
+}
+
 /**
  * Format a decimal string as money. Streaming lines are often fractions of
  * a cent, so `precise` keeps up to six decimals instead of rounding to 0.00.
@@ -25,6 +56,10 @@ export function money(
 ): string {
     if (value === null || value === undefined || value === '') {
         return '–';
+    }
+
+    if (moneyHidden()) {
+        return HIDDEN_MONEY;
     }
 
     const amount = Number(value);

@@ -49,19 +49,20 @@ class ProfitabilityController extends Controller
             $safe = fn (mixed $cell): mixed => is_string($cell) && ! is_numeric($cell) && preg_match('/^[=+\-@\t\r]/', $cell) ? "'".$cell : $cell;
             $put = fn (array $row) => fputcsv($stream, array_map($safe, $row), ',', '"', '');
 
-            $put(['Release', 'Catalog number', 'Artist', 'Income', 'Recoupable expenses', 'Net', 'Payee share', 'Label costs', 'Label result', 'Margin %', 'Advances given']);
+            $put(['Release', 'Catalog number', 'Artist', 'Income', 'Recoupable expenses', 'Net', 'Payee share', 'Label costs', 'Label result', 'Margin %', 'Advances given', 'Copies pressed', 'Copies sold', 'Breaks even at copies']);
 
             foreach ($report['rows'] as $row) {
                 $put([
                     $row['release_name'], $row['catalog_number'], $row['artist_name'], $money($row['income']), $money($row['expense']), $money($row['net']),
                     $money($row['payee_share']), $money($row['label_costs']), $money($row['label_result']), $margin($row['margin']), $money($row['advances']),
+                    $row['copies']['pressed'] ?? '', $row['copies']['sold'] ?? '', $row['copies']['break_even'] ?? '',
                 ]);
             }
 
             $totals = $report['totals'];
             $put([
                 'Total', '', '', $money($totals['income']), $money($totals['expense']), $money($totals['net']),
-                $money($totals['payee_share']), $money($totals['label_costs']), $money($totals['label_result']), $margin($totals['margin']), $money($totals['advances']),
+                $money($totals['payee_share']), $money($totals['label_costs']), $money($totals['label_result']), $margin($totals['margin']), $money($totals['advances']), '', '', '',
             ]);
 
             fclose($stream);

@@ -44,6 +44,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * @property string|null $ai_provider The AI service receipts are read with, a key of AiConnection::SERVICES.
  * @property string|null $ai_key
  * @property string|null $lexware_key The Lexware Office API key, encrypted.
+ * @property string|null $calendar_token The secret part of the address of the release calendar's feed; null is no feed.
  * @property array{company_name: string, small_business: bool}|null $lexware_account The account the key was proven against.
  * @property string|null $ai_endpoint
  * @property string|null $ai_model
@@ -53,7 +54,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * @property-read Pivot&object{role: string, payee_id: int|null} $pivot Membership of the user when loaded through User::labels().
  */
 #[Fillable(['name', 'slug', 'currency', 'contact_email', 'logo_path', 'signet_path', 'legal_name', 'legal_form', 'legal_address', 'legal_register', 'privacy_policy', 'imprint', 'signing_rule', 'terms_accepted', 'accounts_mechanicals', 'accounts_ppd', 'accounts_reserves', 'hold_until_invoice_paid', 'importer_settings', 'royalty_tool_settings', 'airplay_markets', 'airplay_site_ai', 'delivery_settings', 'dataforseo_login', 'dataforseo_password', 'ai_provider', 'ai_key', 'ai_endpoint', 'ai_model', 'ai_trial', 'lexware_key', 'lexware_account'])]
-#[Hidden(['dataforseo_login', 'dataforseo_password', 'ai_key', 'lexware_key'])]
+#[Hidden(['dataforseo_login', 'dataforseo_password', 'ai_key', 'lexware_key', 'calendar_token'])]
 class Label extends Model
 {
     /** @use HasFactory<LabelFactory> */

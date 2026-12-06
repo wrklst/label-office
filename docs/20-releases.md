@@ -78,23 +78,24 @@ A UPC / EAN can belong to only one release of your label. A 12-digit UPC and its
 
 These are the values platforms and distributors ask for. They are shown on the release page and written into the metadata CSV and the delivery package.
 
-| Field                  | What it is for                                                                                                                                           |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status                 | Where the release stands in your own workflow. See [Status](#status).                                                                                    |
-| Format                 | The release type. See [Release types](#release-types).                                                                                                   |
-| Version                | For example `Deluxe Edition` or `The Remixes`. Shown in brackets after the name.                                                                         |
-| Genre, Subgenre        | Free text. While the label works with Zebralution, the genre field suggests Zebralution's genres; see [Connections](42-connections.md#services).         |
-| Language               | A short language code such as `en`, `de`, or `zxx` for instrumental. At most 8 characters.                                                               |
-| ℗ line                 | The owner of the recordings, for example `2026 Example Records`.                                                                                         |
-| © line                 | The owner of artwork and packaging.                                                                                                                      |
-| Explicit               | **Not explicit** (empty), **Explicit** or **Clean version**.                                                                                             |
-| AI in the artwork      | **Not declared** (empty), **None**, **Partly AI-generated** or **Fully AI-generated**. See [AI declarations](#ai-declarations).                          |
-| Original release date  | For reissues.                                                                                                                                            |
-| Pre-order from         | The date pre-orders start.                                                                                                                               |
-| Link to external files | A web address (`http` or `https`) of a shared folder, if files also live somewhere else.                                                                 |
-| Do not deliver to      | Platforms that must not get the release, separated by commas, for example `Spotify, Tidal`.                                                              |
-| Blocked territories    | Two-letter country codes separated by commas, for example `RU, IL`. They are stored in upper case; anything that is not exactly two letters is rejected. |
-| Further artist credits | Additional artists on the whole release, each with a role. See [Tracks, artists and items](21-tracks-artists-and-items.md#artist-credits).               |
+| Field                  | What it is for                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status                 | Where the release stands in your own workflow. See [Status](#status).                                                                                                                                           |
+| Format                 | The release type. See [Release types](#release-types).                                                                                                                                                          |
+| Version                | For example `Deluxe Edition` or `The Remixes`. Shown in brackets after the name.                                                                                                                                |
+| Genre, Subgenre        | Free text. While the label works with Zebralution, the genre field suggests Zebralution's genres; see [Connections](42-connections.md#services).                                                                |
+| Language               | A short language code such as `en`, `de`, or `zxx` for instrumental. At most 8 characters.                                                                                                                      |
+| ℗ line                 | The owner of the recordings, for example `2026 Example Records`.                                                                                                                                                |
+| © line                 | The owner of artwork and packaging.                                                                                                                                                                             |
+| Explicit               | **Not explicit** (empty), **Explicit** or **Clean version**.                                                                                                                                                    |
+| AI in the artwork      | **Not declared** (empty), **None**, **Partly AI-generated** or **Fully AI-generated**. See [AI declarations](#ai-declarations).                                                                                 |
+| Original release date  | For reissues.                                                                                                                                                                                                   |
+| Pre-order from         | The date pre-orders start.                                                                                                                                                                                      |
+| Copies pressed         | How many records, CDs or cassettes were made. **Label → Profitability** holds the copies sold against it; see [Profitability and overheads](33-profitability-and-label-costs.md#copies-pressed-and-break-even). |
+| Link to external files | A web address (`http` or `https`) of a shared folder, if files also live somewhere else.                                                                                                                        |
+| Do not deliver to      | Platforms that must not get the release, separated by commas, for example `Spotify, Tidal`.                                                                                                                     |
+| Blocked territories    | Two-letter country codes separated by commas, for example `RU, IL`. They are stored in upper case; anything that is not exactly two letters is rejected.                                                        |
+| Further artist credits | Additional artists on the whole release, each with a role. See [Tracks, artists and items](21-tracks-artists-and-items.md#artist-credits).                                                                      |
 
 The blocked platforms and territories are recorded and exported. The software does not deliver releases itself, so it does not enforce them.
 
@@ -161,6 +162,21 @@ A release with a **Release date** of today or later is held against a list of wh
 A release without a release date, and one that is out since yesterday or longer, is not held against the list. Nothing is blocked by it: every export and delivery package works as before.
 
 Example: `EXA012 Example Release` has the release date 20 Dec 2026, no UPC and no cover. Its three tracks have a contract but no audio yet, two of them have no ISRC, and nothing is declared about AI. Until 20 Dec 2026 the dashboard says "EXA012 Example Release, out 20 Dec 2026: no UPC, no cover, 2 tracks without an ISRC, 3 tracks without audio, use of AI not declared".
+
+## The calendar
+
+**Catalog → Calendar** shows a month with the day each release comes out and the day its pre-order starts. An entry opens the release.
+
+- A filled entry is a **Release date**, a dashed one, which begins with "Pre-order:", a **Pre-order from** date.
+- An amber dot in front of an entry says the release still lacks something before it can come out. Point at the entry to read what; see [Before a release comes out](#before-a-release-comes-out).
+- The arrows go a month back or on, **This month** returns to today. The days of the weeks the month begins and ends in are shown too, in grey.
+- A release without a release date is not on the calendar.
+
+**Subscribe** gives the calendar to a calendar application, such as the one on your phone. **Make an address** makes the address of a feed. Add it in the application as a calendar by its address, often under "Subscribe" or "From URL". The application then shows every release date and pre-order date of the last twelve months and of everything to come, each as an event that lasts the day, and reads them anew by itself.
+
+Example: `EXA012 Example Release` by Example Artist has the release date 15 Jan 2027 and pre-orders from 18 Dec 2026. The feed has "Pre-order: Example Artist – Example Release (EXA012)" on 18 Dec 2026 and "Example Artist – Example Release (EXA012)" on 15 Jan 2027.
+
+Whoever has the address reads the titles and dates of releases that are not out yet, without signing in. So it is on no page and not in the API: it is shown when you press **Subscribe**. **Make a new address** stops the one before, for when the address got to someone it was not meant for. **Switch off** ends the feed. The feed has nothing but titles, artists, catalog numbers and dates.
 
 ## Release types
 

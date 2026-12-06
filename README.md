@@ -76,7 +76,11 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   contract and unconverted currencies; statements as frozen snapshots with
   revisions; payouts that cannot exceed what is payable.
 - A profitability report: what the label keeps per release after payee
-  shares and its own costs.
+  shares and its own costs. A release with a pressing quantity says how many
+  of its copies were sold and at how many it breaks even.
+- Hide amounts, in the menu under your name: every amount reads ••• in this
+  browser, for showing the application to someone who is not to read the
+  figures.
 - Overheads, the label costs that belong to no release, entered once or as
   recurring costs, with receipts uploaded and matched to costs. You enter a
   receipt by hand, or have an AI service of your choice (Infomaniak, OpenAI,
@@ -158,6 +162,9 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
 - Before a release comes out, the dashboard, the list of releases and the
   release's page say what it still lacks: catalog number, UPC, cover, tracks,
   ISRCs, audio, contracts, the declarations on AI.
+- A calendar of the release dates and pre-order dates, month by month, and a
+  feed of them that a calendar application subscribes to, under an address
+  you make, renew or switch off.
 - A mark per track for the day it was registered for neighbouring rights, set
   for many tracks at once, with a filter for the tracks that are out and not
   registered and a line on the dashboard.
@@ -610,8 +617,9 @@ into it:
   Ltd (no license; only its public demo was read): the list of what a release
   still lacks before it comes out, and the mark for a recording registered
   for neighbouring rights, the warning to ask a payee by phone before paying
-  to an account they changed, the private link to hear a release, and the
-  metadata sheet an artist confirms.
+  to an account they changed, the private link to hear a release, the
+  metadata sheet an artist confirms, the calendar feed of the release dates,
+  the pressing quantity with the copies to break even, and hiding amounts.
 
 The marks of the platforms are from [Simple Icons](https://simpleicons.org)
 (CC0) and Wikimedia Commons; the mark of [Subvert](https://subvert.fm) is

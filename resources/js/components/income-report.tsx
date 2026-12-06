@@ -21,12 +21,14 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import {
+    HIDDEN_MONEY,
     compact,
     count,
     country,
     date,
     decimal,
     money,
+    moneyHidden,
     month,
     percent,
     quantity,
@@ -539,9 +541,11 @@ function Development({
                             className="flex items-center gap-2 text-[10px] text-muted-foreground tabular-nums"
                         >
                             <span className="w-12 shrink-0 text-right">
-                                {metric === 'rate'
-                                    ? decimal(peak * line, 4)
-                                    : compact(peak * line)}
+                                {metric !== 'streams' && moneyHidden()
+                                    ? HIDDEN_MONEY
+                                    : metric === 'rate'
+                                      ? decimal(peak * line, 4)
+                                      : compact(peak * line)}
                             </span>
                             <span className="h-px flex-1 bg-border" />
                         </div>

@@ -128,7 +128,7 @@ test('the agreement tools answer 403 until the label accepted the terms of use',
 });
 
 test('the API offers every action an admin has in the app outside the closed settings and where payees are paid', function () {
-    $closed = ['settings/connections', 'settings/backups', 'settings/updates', 'settings/team', 'settings/terms', 'settings/bandcamp', 'settings/api-tokens', 'handbook'];
+    $closed = ['settings/connections', 'settings/backups', 'settings/updates', 'settings/team', 'settings/terms', 'settings/bandcamp', 'settings/api-tokens', 'settings/calendar-feed', 'handbook'];
     $api = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => str_starts_with($route->uri(), 'api/v1/'))
         ->map(fn ($route) => implode('|', $route->methods()).' '.substr($route->uri(), strlen('api/v1/')));
 

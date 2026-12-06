@@ -5,6 +5,7 @@ import {
     Banknote,
     BookMarked,
     BookOpenText,
+    CalendarDays,
     CalendarRange,
     ChartColumn,
     Coins,
@@ -45,6 +46,7 @@ import {
 import { dashboard, handbook } from '@/routes';
 import { index as airplays } from '@/routes/airplays';
 import { index as artists } from '@/routes/artists';
+import { index as calendar } from '@/routes/calendar';
 import { index as catalog } from '@/routes/catalog';
 import { index as agreementTemplates } from '@/routes/agreement-templates';
 import { index as agreements } from '@/routes/agreements';
@@ -89,6 +91,7 @@ const adminGroups: NavGroup[] = [
         title: 'Catalog',
         items: [
             { title: 'Releases', href: releases(), icon: Disc3 },
+            { title: 'Calendar', href: calendar(), icon: CalendarDays },
             { title: 'Tracks', href: tracks(), icon: ListMusic },
             { title: 'Artists', href: artists(), icon: Mic2 },
             { title: 'Catalog manager', href: catalog(), icon: LibraryBig },

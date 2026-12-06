@@ -83,6 +83,7 @@ type Props = {
         released_on: string | null;
         original_released_on: string | null;
         preorder_on: string | null;
+        pressing_quantity: number | null;
         status: 'todo' | 'in_progress' | 'done';
         release_type: string | null;
         artist: string | null;
@@ -704,6 +705,10 @@ export default function ShowRelease({
                             <Detail label="Pre-order from">
                                 {release.preorder_on &&
                                     date(release.preorder_on)}
+                            </Detail>
+                            <Detail label="Copies pressed">
+                                {release.pressing_quantity &&
+                                    count(release.pressing_quantity)}
                             </Detail>
                             <Detail label="Not delivered to">
                                 {release.blocked_services?.join(', ')}

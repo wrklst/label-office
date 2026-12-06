@@ -46,6 +46,7 @@ test('every page of a label with data renders without browser errors', function 
     $pages = [
         '/dashboard?from=2026-01-01&to=2026-12-31' => 'Example Store',
         '/reports' => 'The catalogue',
+        '/calendar' => 'Subscribe',
         '/data-imports' => 'Example statement',
         '/data-imports/create' => 'Detect automatically',
         '/invoices' => 'To invoice',
@@ -222,5 +223,25 @@ test('every payee of a contract has its own colour and pointing at a name sets t
         ->assertScript('(() => { const colour = (element) => getComputedStyle(element).backgroundColor; const bar = [...document.querySelectorAll("[data-segmented-bar] [data-part]")].map(colour); const dots = [...document.querySelectorAll("[data-split-dot]")].map(colour); const label = colour(document.querySelector("[data-label-dot]")); return dots.length === 11 && new Set(dots).size === 11 && dots.every((dot, index) => dot === bar[index]) && label === bar.at(-1) && ! dots.includes(label); })()')
         ->hover('[data-split-name="2"]')
         ->assertScript('(() => { const parts = [...document.querySelectorAll("[data-segmented-bar] [data-part]")]; return parts.filter((part) => part.classList.contains("opacity-25")).length === parts.length - 1 && ! parts[2].classList.contains("opacity-25"); })()')
+        ->assertNoJavaScriptErrors();
+});
+
+test('amounts are hidden from the user menu and shown again', function () {
+    $this->actingAs(royaltyScenario()['admin']);
+
+    $page = visit('/transactions')
+        ->assertSee('€100.00')
+        ->click('[data-test="sidebar-menu-button"]')
+        ->click('Hide amounts')
+        ->assertSee('•••')
+        ->assertDontSee('€100.00');
+
+    // It holds on the next page of the same browser.
+    $page->navigate('/reports')
+        ->assertSee('•••')
+        ->assertDontSee('€100.00')
+        ->click('[data-test="sidebar-menu-button"]')
+        ->click('Show amounts')
+        ->assertSee('€100.00')
         ->assertNoJavaScriptErrors();
 });

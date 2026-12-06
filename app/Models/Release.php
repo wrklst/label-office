@@ -47,6 +47,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $c_line
  * @property CarbonImmutable|null $original_released_on
  * @property CarbonImmutable|null $preorder_on
+ * @property int|null $pressing_quantity How many copies were pressed.
  * @property string|null $press_release
  * @property string|null $key_facts
  * @property string|null $todo
@@ -57,7 +58,7 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['label_id', 'artist_id', 'name', 'catalog_number', 'upc', 'image_path', 'released_on', 'spotify_id', 'discogs_id', 'accounts_mechanicals', 'mechanicals_rate', 'ppd_rate', 'reserves_rate', 'notes', 'status', 'release_type', 'version', 'genre', 'subgenre', 'language', 'explicit', 'p_line', 'c_line', 'original_released_on', 'preorder_on', 'press_release', 'key_facts', 'todo', 'files_url', 'blocked_services', 'blocked_territories', 'ai_artwork'])]
+#[Fillable(['label_id', 'artist_id', 'name', 'catalog_number', 'upc', 'image_path', 'released_on', 'spotify_id', 'discogs_id', 'accounts_mechanicals', 'mechanicals_rate', 'ppd_rate', 'reserves_rate', 'notes', 'status', 'release_type', 'version', 'genre', 'subgenre', 'language', 'explicit', 'p_line', 'c_line', 'original_released_on', 'preorder_on', 'pressing_quantity', 'press_release', 'key_facts', 'todo', 'files_url', 'blocked_services', 'blocked_territories', 'ai_artwork'])]
 class Release extends Model
 {
     /** @use HasFactory<ReleaseFactory> */
@@ -119,6 +120,7 @@ class Release extends Model
             'accounts_mechanicals' => 'boolean',
             'original_released_on' => 'date:Y-m-d',
             'preorder_on' => 'date:Y-m-d',
+            'pressing_quantity' => 'integer',
             'status' => ReleaseStatus::class,
             'release_type' => ReleaseType::class,
             'blocked_services' => 'array',

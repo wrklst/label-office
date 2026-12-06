@@ -7,6 +7,7 @@ use App\Models\Release;
 use App\Models\Transaction;
 use App\Services\Reports\IncomeReport;
 use App\Support\Decimal;
+use App\Support\Formats;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -26,6 +27,8 @@ use stdClass;
  * - Advances are transfers given to payees. They are prepaid royalties, not
  *   costs, and are listed for information only.
  * - Transactions without a converted amount are left out and counted.
+ * - A release with a pressing quantity says how many of its copies the
+ *   statements paid for and at how many it breaks even; see copies().
  *
  * @phpstan-import-type Split from SplitResolver
  * @phpstan-import-type TransferRow from RoyaltyCalculator
@@ -53,8 +56,10 @@ use stdClass;
  *     label_costs: numeric-string,
  *     label_result: numeric-string,
  *     margin: numeric-string|null,
- *     advances: numeric-string
+ *     advances: numeric-string,
+ *     copies: Copies|null
  * }
+ * @phpstan-type Copies array{pressed: int, sold: float, covered: bool, break_even: int|null}
  * @phpstan-type Sums array{
  *     income: numeric-string,
  *     expense: numeric-string,
@@ -139,6 +144,7 @@ class ProfitabilityReport
             ->with(['artist' => fn ($query) => $query->withoutGlobalScope('label')])
             ->get()
             ->keyBy('id');
+        $sold = $this->copiesSold($scope(), $catalog->filter(fn (Release $release): bool => $release->pressing_quantity !== null)->modelKeys());
 
         $rows = [];
         $unassigned = null;
@@ -151,18 +157,19 @@ class ProfitabilityReport
             }
 
             if ($releaseId === self::OVERHEAD_KEY) {
-                $overheads = ['release_id' => null, 'release_name' => self::OVERHEADS, 'catalog_number' => null, 'artist_name' => null, 'artist_id' => null, ...$this->figures($sums)];
+                $overheads = ['release_id' => null, 'release_name' => self::OVERHEADS, 'catalog_number' => null, 'artist_name' => null, 'artist_id' => null, ...$this->figures($sums), 'copies' => null];
 
                 continue;
             }
 
             if ($releaseId === 0) {
-                $unassigned = ['release_id' => null, 'release_name' => self::UNASSIGNED, 'catalog_number' => null, 'artist_name' => null, 'artist_id' => null, ...$this->figures($sums)];
+                $unassigned = ['release_id' => null, 'release_name' => self::UNASSIGNED, 'catalog_number' => null, 'artist_name' => null, 'artist_id' => null, ...$this->figures($sums), 'copies' => null];
 
                 continue;
             }
 
             $release = $catalog->get($releaseId);
+            $figures = $this->figures($sums);
 
             $rows[] = [
                 'release_id' => $releaseId,
@@ -170,7 +177,8 @@ class ProfitabilityReport
                 'catalog_number' => $release?->catalog_number,
                 'artist_name' => $release?->artist?->name,
                 'artist_id' => $release?->artist?->id,
-                ...$this->figures($sums),
+                ...$figures,
+                'copies' => $release?->pressing_quantity === null ? null : self::copies($release->pressing_quantity, $sold[$releaseId] ?? null, $figures),
             ];
         }
 
@@ -527,6 +535,58 @@ class ProfitabilityReport
                 ];
             }
         }
+    }
+
+    /**
+     * The physical copies of these releases the statements paid for in
+     * the range: how many, and what they brought. Read for the releases
+     * with a pressing quantity only, by their id, so a label that enters
+     * none pays nothing for it.
+     *
+     * @param  array<int, int|string>  $releaseIds
+     * @return array<int, array{units: float, total: float}>
+     */
+    private function copiesSold(Builder $scope, array $releaseIds): array
+    {
+        if ($releaseIds === []) {
+            return [];
+        }
+
+        return $scope->where('t.type', 'income')->whereNotNull('t.converted_total')
+            ->whereIn('t.release_id', $releaseIds)->whereIn('t.format', Formats::of('Physical'))
+            ->groupBy('t.release_id')->selectRaw('t.release_id, SUM(t.quantity) as units, SUM(t.converted_total) as total')->get()
+            ->mapWithKeys(fn (stdClass $row): array => [(int) $row->release_id => ['units' => (float) $row->units, 'total' => (float) $row->total]])->all();
+    }
+
+    /**
+     * How a pressing stands: the copies pressed and sold, whether what
+     * the release brought covers what it cost the label, and if not, at
+     * how many copies sold it would.
+     *
+     * A further copy brings what a copy brought on average so far, and
+     * the label keeps of it the part of the release's net that the
+     * payees did not get so far. Without a copy sold there is nothing
+     * to go by, and no number.
+     *
+     * @param  array{units: float, total: float}|null  $sold
+     * @param  Figures  $figures
+     * @return Copies
+     */
+    private static function copies(int $pressed, ?array $sold, array $figures): array
+    {
+        $units = $sold['units'] ?? 0.0;
+        $covered = Decimal::cmp($figures['label_result'], '0') >= 0;
+        $net = (float) $figures['net'];
+        // ponytail: the label's part of a further copy is taken from what it kept of the release so far, which is the split of its deals in one figure; read the contracts of the release's tracks if deals that differ by track make that wrong.
+        $kept = $net === 0.0 ? 1.0 : min(1.0, max(0.0, 1 - (float) $figures['payee_share'] / $net));
+        $perCopy = $units > 0 ? ($sold['total'] ?? 0.0) / $units * $kept : 0.0;
+
+        return [
+            'pressed' => $pressed,
+            'sold' => $units,
+            'covered' => $covered,
+            'break_even' => $covered || $perCopy <= 0 ? null : (int) ceil($units - (float) $figures['label_result'] / $perCopy),
+        ];
     }
 
     /**

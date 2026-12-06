@@ -54,6 +54,16 @@ class Formats
     }
 
     /**
+     * The formats of a group, such as "Physical".
+     *
+     * @return list<string>
+     */
+    public static function of(string $group): array
+    {
+        return self::groups()[$group] ?? [];
+    }
+
+    /**
      * The configured formats, keyed by the group they belong to.
      *
      * @return array<string, list<string>>

@@ -27,6 +27,7 @@ use App\Http\Controllers\PeriodController;
 use App\Http\Controllers\PlatformLinkController;
 use App\Http\Controllers\PlayCountController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\ReleaseCalendarController;
 use App\Http\Controllers\ReleaseController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\Settings\ApiTokensController;
@@ -95,6 +96,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             Route::get('handbook/{slug}/panel', [HandbookController::class, 'panel'])->where('slug', '[\w-]+')->name('handbook.panel');
             Route::get('handbook/{slug?}', [HandbookController::class, 'show'])->where('slug', '[\w-]+')->name('handbook');
+
+            Route::get('calendar', [ReleaseCalendarController::class, 'index'])->name('calendar.index');
+            // Under settings, so the API does not offer them: the address of the feed lets anyone in who has it.
+            Route::get('settings/calendar-feed', [ReleaseCalendarController::class, 'feedAddress'])->name('calendar.feed.address');
+            Route::post('settings/calendar-feed', [ReleaseCalendarController::class, 'makeFeed'])->name('calendar.feed.make');
+            Route::delete('settings/calendar-feed', [ReleaseCalendarController::class, 'closeFeed'])->name('calendar.feed.close');
 
             Route::get('catalog', [CatalogController::class, 'index'])->name('catalog.index');
             Route::patch('catalog/assign', [CatalogController::class, 'assign'])->name('catalog.assign');

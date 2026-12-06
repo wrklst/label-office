@@ -16,7 +16,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTableSort } from '@/hooks/use-table-sort';
-import { percent, plural } from '@/lib/format';
+import { count, percent, plural } from '@/lib/format';
 import { download, index } from '@/routes/profitability';
 import { show as showRelease } from '@/routes/releases';
 import { index as transactions } from '@/routes/transactions';
@@ -38,7 +38,29 @@ type Row = Figures & {
     catalog_number: string | null;
     artist_name: string | null;
     artist_id: number | null;
+    /** How the pressing of a release with a pressing quantity stands. */
+    copies: {
+        pressed: number;
+        sold: number;
+        covered: boolean;
+        break_even: number | null;
+    } | null;
 };
+
+/** "120 of 300 copies sold · breaks even at 180 copies". */
+function pressing(copies: NonNullable<Row['copies']>): string {
+    const sold = `${count(copies.sold)} of ${count(copies.pressed)} copies sold`;
+
+    if (copies.covered) {
+        return `${sold} · costs covered`;
+    }
+
+    if (copies.break_even === null) {
+        return `${sold} · no copy sold to go by yet`;
+    }
+
+    return `${sold} · breaks even at ${count(copies.break_even)} copies${copies.break_even > copies.pressed ? ', more than were pressed' : ''}`;
+}
 
 type Filters = {
     from: string | null;
@@ -328,6 +350,21 @@ export default function Profitability({
                                                     row.catalog_number &&
                                                     ' · '}
                                                 {row.catalog_number}
+                                            </span>
+                                        )}
+                                        {row.copies && (
+                                            <span
+                                                data-copies
+                                                className={
+                                                    row.copies.break_even !==
+                                                        null &&
+                                                    row.copies.break_even >
+                                                        row.copies.pressed
+                                                        ? 'block truncate text-xs text-amber-700 dark:text-amber-500'
+                                                        : 'block truncate text-xs text-muted-foreground'
+                                                }
+                                            >
+                                                {pressing(row.copies)}
                                             </span>
                                         )}
                                     </TableCell>

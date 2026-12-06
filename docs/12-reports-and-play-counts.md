@@ -30,6 +30,10 @@ The dashboard is the glimpse; everything on it opens **Reports** on the same dat
 
 **By sale date** or **By paid date** decides which date of a transaction counts, and **From** and **To** the range. Until you choose other dates the dashboard shows the last twelve months; the note "Without dates: the last twelve months." next to the dates says so. An empty **From** or **To** goes back to that default. A **To** before **From** matches nothing. The dates are the browser's own date fields, so they are written the way your browser is set to; the rest of the page always writes dates as `19 Nov 2026`. **Reports**, the transaction list and the profitability report have the same control, but without dates they cover all time.
 
+### Hiding amounts
+
+**Hide amounts**, in the menu under your name at the bottom of the sidebar, replaces every amount in the application with •••, for showing it to someone who is not to read the figures, such as an artist at your screen. **Show amounts** in the same menu brings them back. It holds for this browser only, until you switch it back, and for nobody else. Counts such as streams stay, charts keep their shapes without their figures, and the fields of a form keep what is in them. Downloads such as a CSV or a PDF are not changed by it.
+
 ## Reports
 
 **Reports**, under **Dashboard** in the sidebar, is one page for every question of the kind "what did this bring in, and what was played for it". It shows the whole label until you narrow it.

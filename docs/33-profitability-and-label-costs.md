@@ -81,6 +81,20 @@ The report shows:
 
 Step by step for Example Release: net is 2,000 − 400 = 1,600. Payees earn 60% of it, 960. The label's part is 640, minus the 300 artwork it pays alone: 340. That is 17% of the 2,000 income. The advance of 1,000 does not change the result; Example Artist's share of 800 goes towards recouping it.
 
+### Copies pressed and break-even
+
+A release with **Copies pressed**, a field of the release, has a line under its name in the report, such as "100 of 300 copies sold · breaks even at 120 copies".
+
+- **Copies sold** are the copies the statements paid for in the dates of the report: every income line of the release whose format is a physical one, such as LP, CD, Cassette or what Bandcamp books as Physical/Other.
+- **costs covered** stands there once the label result of the release is zero or more. Everything the release brought counts, streams and downloads too.
+- Otherwise **breaks even at** says at how many copies sold the result would be zero. A further copy is taken to bring what a copy brought on average so far, and the label to keep of it the part of the release's net the payees did not get so far.
+- **no copy sold to go by yet** stands there while no copy is on a statement.
+- The line is amber when it breaks even at more copies than were pressed.
+
+Example: 300 copies of Example Release were pressed. 100 are sold at 10 each, 1,000 in all, of which Example Artist gets 50%. The label paid 600 for the pressing alone. The label result is 1,000 − 500 − 600 = −100. A further copy leaves the label 5, so it takes 20 more: "100 of 300 copies sold · breaks even at 120 copies".
+
+The number is an estimate from what was sold so far, and it follows the dates of the report: read it without dates. The CSV has the three numbers in its last columns.
+
 ## Overheads
 
 **Label → Overheads** is for what it costs to run the label: subscriptions, software, hosting, accounting, fees. These are label costs that belong to no release, and they never reduce what payees earn.

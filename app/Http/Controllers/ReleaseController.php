@@ -168,7 +168,7 @@ class ReleaseController extends Controller
             'release' => [
                 ...$release->only([
                     'id', 'name', 'artist_id', 'catalog_number', 'upc', 'spotify_id', 'discogs_id', 'notes', 'version', 'genre', 'subgenre', 'language', 'explicit',
-                    'p_line', 'c_line', 'press_release', 'key_facts', 'todo', 'files_url', 'blocked_services', 'blocked_territories', 'ai_artwork',
+                    'p_line', 'c_line', 'press_release', 'key_facts', 'todo', 'files_url', 'blocked_services', 'blocked_territories', 'ai_artwork', 'pressing_quantity',
                 ]),
                 'released_on' => $release->released_on?->toDateString(),
                 'original_released_on' => $release->original_released_on?->toDateString(),
@@ -234,7 +234,7 @@ class ReleaseController extends Controller
                 ...$release->only([
                     'id', 'name', 'artist_id', 'catalog_number', 'upc', 'spotify_id', 'discogs_id', 'accounts_mechanicals', 'mechanicals_rate',
                     'ppd_rate', 'reserves_rate', 'notes', 'version', 'genre', 'subgenre', 'language', 'explicit', 'p_line', 'c_line', 'press_release',
-                    'key_facts', 'todo', 'files_url', 'ai_artwork',
+                    'key_facts', 'todo', 'files_url', 'ai_artwork', 'pressing_quantity',
                 ]),
                 'released_on' => $release->released_on?->toDateString(),
                 'original_released_on' => $release->original_released_on?->toDateString(),

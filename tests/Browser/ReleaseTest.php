@@ -218,3 +218,25 @@ test('a missing contract is flagged in the release list and added in the track r
         ->assertDontSee('1 track without contract')
         ->assertNoJavaScriptErrors();
 });
+
+test('the calendar shows a release on its days, moves by the month and hands out the address of its feed', function () {
+    $label = Label::factory()->create(['name' => 'Example Records']);
+    Release::factory()->create(['label_id' => $label->id, 'name' => 'Example Release', 'released_on' => '2027-01-15', 'preorder_on' => '2026-12-18']);
+    $this->actingAs(labelAdmin($label));
+
+    visit('/calendar?month=2027-01')
+        ->assertSeeIn('[data-calendar-month]', 'January 2027')
+        ->assertSeeIn('[data-day="2027-01-15"]', 'Example Release')
+        ->click('[aria-label="The month before"]')
+        ->assertSeeIn('[data-calendar-month]', 'December 2026')
+        ->assertSeeIn('[data-day="2026-12-18"]', 'Pre-order: Example Release')
+        ->press('Subscribe')
+        ->press('Make an address')
+        ->assertSee('Make a new address')
+        ->assertScript('document.querySelector("[aria-label=\"Address of the feed\"]").value.includes("/cal/")', true)
+        ->press('Switch off')
+        ->assertSee('Make an address')
+        ->assertNoJavaScriptErrors();
+
+    expect($label->refresh()->calendar_token)->toBeNull();
+});

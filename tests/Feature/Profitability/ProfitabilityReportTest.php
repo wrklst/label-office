@@ -76,6 +76,7 @@ test('a release shows what came in, what payees earn and what the label is left 
         'label_result' => '80.000000000000000',
         'margin' => '0.400000000000000',
         'advances' => '0.000000000000000',
+        'copies' => null,
     ]);
 });
 
@@ -298,4 +299,31 @@ test('a label without transactions has an empty report', function () {
         ->and($report['totals']['label_result'])->toBe('0.000000000000000')
         ->and($report['totals']['margin'])->toBeNull()
         ->and($report['unconverted'])->toBe(0);
+});
+
+test('a release with a pressing quantity says how many copies were sold and at how many it breaks even', function () {
+    $this->release->update(['pressing_quantity' => 300]);
+    // 100 records at 10 each, of which the payee gets half, against 600 the label paid for the pressing alone.
+    booked(['format' => 'LP', 'quantity' => 100, 'total' => '1000']);
+    booked(['format' => 'Streaming/Other', 'quantity' => 5000, 'total' => '0']);
+    Transaction::factory()->labelCost()->create(['label_id' => $this->label->id, 'release_id' => $this->release->id, 'total' => '-600']);
+
+    // The label result is -100, and a further copy leaves the label 5: twenty more copies.
+    expect(profitabilityRow()['copies'])->toBe(['pressed' => 300, 'sold' => 100.0, 'covered' => false, 'break_even' => 120]);
+
+    // Only the copies of the range count, as for every figure of the report.
+    expect(profitabilityRow(filters: ['from' => '2027-01-01'])['copies'] ?? null)->toBeNull();
+
+    booked(['format' => 'Streaming/Other', 'quantity' => 90000, 'total' => '200']);
+
+    expect(profitabilityRow()['copies'])->toBe(['pressed' => 300, 'sold' => 100.0, 'covered' => true, 'break_even' => null]);
+});
+
+test('a pressing nothing was sold of has no break-even, and a release without a pressing quantity no line at all', function () {
+    $pressed = Release::factory()->create(['label_id' => $this->label->id, 'pressing_quantity' => 200]);
+    Transaction::factory()->labelCost()->create(['label_id' => $this->label->id, 'release_id' => $pressed->id, 'total' => '-400']);
+    booked(['format' => 'LP', 'quantity' => 10, 'total' => '100']);
+
+    expect(profitabilityRow($pressed)['copies'])->toBe(['pressed' => 200, 'sold' => 0.0, 'covered' => false, 'break_even' => null])
+        ->and(profitabilityRow()['copies'])->toBeNull();
 });

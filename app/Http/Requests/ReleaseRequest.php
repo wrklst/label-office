@@ -24,7 +24,7 @@ class ReleaseRequest extends LabelFormRequest
             $this->merge(['artists' => []]);
         }
 
-        $this->nullify(['artist_id', 'released_on', 'mechanicals_rate', 'ppd_rate', 'reserves_rate', 'release_type', 'explicit', 'ai_artwork', 'original_released_on', 'preorder_on', 'files_url']);
+        $this->nullify(['artist_id', 'released_on', 'mechanicals_rate', 'ppd_rate', 'reserves_rate', 'release_type', 'explicit', 'ai_artwork', 'original_released_on', 'preorder_on', 'pressing_quantity', 'files_url']);
 
         // Lists may arrive as "Spotify, Tidal" from a text field.
         foreach (['blocked_services' => false, 'blocked_territories' => true] as $key => $uppercase) {
@@ -89,6 +89,7 @@ class ReleaseRequest extends LabelFormRequest
             'c_line' => ['nullable', 'string', 'max:255'],
             'original_released_on' => ['nullable', 'date'],
             'preorder_on' => ['nullable', 'date'],
+            'pressing_quantity' => ['nullable', 'integer', 'min:1', 'max:10000000'],
             'press_release' => ['nullable', 'string', 'max:100000'],
             'key_facts' => ['nullable', 'string', 'max:20000'],
             'todo' => ['nullable', 'string', 'max:20000'],

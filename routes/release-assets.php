@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DownloadLinkController;
 use App\Http\Controllers\LinkPageController;
+use App\Http\Controllers\ReleaseCalendarController;
 use App\Http\Controllers\ReleaseDatabaseController;
 use App\Http\Controllers\ReleaseExportController;
 use App\Http\Controllers\ReleaseFileController;
@@ -64,6 +65,8 @@ Route::middleware('throttle:300,1')->withoutMiddleware([
     Route::get('lnk/{code}/legal/privacy', [LinkPageController::class, 'privacy'])->whereAlphaNumeric('code')->name('link-pages.privacy');
     Route::get('lnk/{code}/legal/imprint', [LinkPageController::class, 'imprint'])->whereAlphaNumeric('code')->name('link-pages.imprint');
     Route::get('lnk/{code}/{slug?}', [LinkPageController::class, 'show'])->whereAlphaNumeric('code')->name('link-pages.show');
+    // The feed of a label's release dates, for a calendar application, which cannot sign in.
+    Route::get('cal/{token}.ics', [ReleaseCalendarController::class, 'feed'])->whereAlphaNumeric('token')->name('calendar.feed');
 });
 
 Route::get('label-office-discogs.user.js', [ReleaseDatabaseController::class, 'userscript'])->name('discogs-userscript');
