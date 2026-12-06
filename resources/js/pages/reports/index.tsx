@@ -22,7 +22,7 @@ import type { Flow } from '@/components/money-flow';
 import { Page } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { useFilters } from '@/hooks/use-filters';
-import { country, today } from '@/lib/format';
+import { country } from '@/lib/format';
 import { csv, index, pdf } from '@/routes/reports';
 import { index as transactions } from '@/routes/transactions';
 
@@ -109,7 +109,6 @@ export default function Reports({
         ]
             .filter(Boolean)
             .join(' · ') || 'The whole label';
-    const year = today().slice(0, 4);
     // The transaction list knows dates, a release, a track and a platform; narrowed further, the lines behind the report are not all it would show.
     const listed = !filters.artist && !filters.kind && !filters.region;
 
@@ -228,35 +227,6 @@ export default function Reports({
                     },
                 ]}
             >
-                <Segments
-                    label="Dates"
-                    pressed={
-                        !filters.from && !filters.to
-                            ? 'all'
-                            : filters.from === `${year}-01-01` &&
-                                filters.to === `${year}-12-31`
-                              ? 'year'
-                              : filters.from === `${Number(year) - 1}-01-01` &&
-                                  filters.to === `${Number(year) - 1}-12-31`
-                                ? 'last'
-                                : []
-                    }
-                    onPress={(key) =>
-                        apply(
-                            key === 'all'
-                                ? { from: null, to: null }
-                                : {
-                                      from: `${Number(year) - (key === 'last' ? 1 : 0)}-01-01`,
-                                      to: `${Number(year) - (key === 'last' ? 1 : 0)}-12-31`,
-                                  },
-                        )
-                    }
-                    options={[
-                        { key: 'all', label: 'All time' },
-                        { key: 'year', label: year },
-                        { key: 'last', label: String(Number(year) - 1) },
-                    ]}
-                />
                 {chosen.region && (
                     <Button
                         variant="secondary"

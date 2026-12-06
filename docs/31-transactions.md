@@ -143,17 +143,17 @@ To change a transaction, use the edit button in its row. Changing the **Type** i
 
 The list shows 100 transactions per page with the columns **Sold**, **Paid date**, **Type**, **Release / track**, **Platform**, **Format / category**, **Country**, **Units** and **Amount**. Most headings sort the list; a page beyond the last shows the last. A transaction on no release shows **Unassigned**, or **Overhead** when it is a label cost. Above the table, **Matching**, **Units** and **Total** summarise everything that matches the filters, not only the current page.
 
-| Filter                                                | What it does                                                                                                                       |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Search memo, platform, track, release, ISRC…**      | Finds text in the memo, platform or category, in the track name, release name or catalog number, an ISRC, or an exact external ID. |
-| **All types**                                         | Income, expense or transfer.                                                                                                       |
-| **All releases**                                      | One release.                                                                                                                       |
-| **All platforms**                                     | One platform; "Apple" and "Apple/iTunes" are one choice.                                                                           |
-| **All tracks**                                        | One track; every track that shares its ISRC is included.                                                                           |
-| **All imports**                                       | The transactions of one data import. Every import is offered.                                                                      |
-| **By sale date** / **By paid date**, **From**, **To** | A date range on the chosen date. Without dates the list covers all time.                                                           |
-| **Unassigned**                                        | Income and recoupable expenses without a release.                                                                                  |
-| **Unconverted**                                       | Transactions without a conversion rate.                                                                                            |
+| Filter                                                           | What it does                                                                                                                                     |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Search memo, platform, track, release, ISRC…**                 | Finds text in the memo, platform or category, in the track name, release name or catalog number, an ISRC, or an exact external ID.               |
+| **All types**                                                    | Income, expense or transfer.                                                                                                                     |
+| **All releases**                                                 | One release.                                                                                                                                     |
+| **All platforms**                                                | One platform; "Apple" and "Apple/iTunes" are one choice.                                                                                         |
+| **All tracks**                                                   | One track; every track that shares its ISRC is included.                                                                                         |
+| **All imports**                                                  | The transactions of one data import. Every import is offered.                                                                                    |
+| **By sale date** / **By paid date**, **Dates**, **From**, **To** | A date range on the chosen date, typed or chosen from the list of usual ranges such as **Last quarter**. Without dates the list covers all time. |
+| **Unassigned**                                                   | Income and recoupable expenses without a release.                                                                                                |
+| **Unconverted**                                                  | Transactions without a conversion rate.                                                                                                          |
 
 **Clear filters** resets them.
 

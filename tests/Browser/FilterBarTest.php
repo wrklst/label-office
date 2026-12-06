@@ -120,3 +120,45 @@ test('a dropdown with more than ten choices is searched, a shorter one stays the
         ->assertQueryStringMissing('platform')
         ->assertNoJavaScriptErrors();
 });
+
+test('a range of dates is chosen from a list, which names the range the two fields show', function () {
+    $label = Label::factory()->create();
+    $lastYear = now()->year - 1;
+    Transaction::factory()->create(['label_id' => $label->id, 'timestamp' => "{$lastYear}-02-10", 'paid_timestamp' => "{$lastYear}-02-10", 'memo' => 'Sold last year']);
+    Transaction::factory()->create(['label_id' => $label->id, 'timestamp' => now()->toDateString(), 'paid_timestamp' => now()->toDateString(), 'memo' => 'Sold today']);
+    $this->actingAs(labelAdmin($label));
+
+    visit('/transactions')
+        ->assertSee('Sold today')
+        ->assertValue('select[aria-label="Dates"]', '')
+        ->select('select[aria-label="Dates"]', 'last-year')
+        ->assertDontSee('Sold today')
+        ->assertSee('Sold last year')
+        ->assertQueryStringHas('from', "{$lastYear}-01-01")
+        ->assertQueryStringHas('to', "{$lastYear}-12-31")
+        ->assertValue('input[aria-label="From"]', "{$lastYear}-01-01")
+        ->assertValue('select[aria-label="Dates"]', 'last-year')
+        // Dates typed by hand that are none of the ranges are named as such.
+        ->fill('input[aria-label="From"]', "{$lastYear}-03-01")
+        ->waitForText('No transaction matches')
+        ->assertValue('select[aria-label="Dates"]', 'other')
+        ->select('select[aria-label="Dates"]', 'this-month')
+        ->assertSee('Sold today')
+        ->assertValue('input[aria-label="From"]', now()->startOfMonth()->toDateString())
+        ->assertValue('input[aria-label="To"]', now()->endOfMonth()->toDateString())
+        ->select('select[aria-label="Dates"]', '')
+        ->assertSee('Sold last year')
+        ->assertQueryStringMissing('from')
+        ->assertQueryStringMissing('to')
+        ->assertNoJavaScriptErrors();
+
+    // The dashboard never shows all time: without dates it is the last twelve months, which the list names.
+    visit('/dashboard')
+        // In December the last twelve months are this year, and the list says the first of the two.
+        ->assertScript('["last-12-months", "this-year"].includes(document.querySelector(\'select[aria-label="Dates"]\').value)', true)
+        ->assertScript('document.querySelector(\'select[aria-label="Dates"] option[value=""]\') === null', true)
+        ->select('select[aria-label="Dates"]', 'last-year')
+        ->assertQueryStringHas('from', "{$lastYear}-01-01")
+        ->assertValue('input[aria-label="To"]', "{$lastYear}-12-31")
+        ->assertNoJavaScriptErrors();
+});

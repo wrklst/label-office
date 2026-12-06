@@ -43,12 +43,12 @@ The last row is the **Total**. The four figures above the table repeat its **Inc
 
 ### Filters
 
-| Filter                              | What it does                                                            |
-| ----------------------------------- | ----------------------------------------------------------------------- |
-| **By sale date** / **By paid date** | Which date the range applies to. Sale date is the default.              |
-| **From**, **To**                    | The date range. Without dates the report covers everything ever booked. |
-| **All artists**                     | Only releases of one artist.                                            |
-| **Clear filters**                   | Appears when a filter is set and resets all of them.                    |
+| Filter                              | What it does                                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **By sale date** / **By paid date** | Which date the range applies to. Sale date is the default.                                                             |
+| **Dates**, **From**, **To**         | The date range, typed or chosen from the list of usual ranges. Without dates the report covers everything ever booked. |
+| **All artists**                     | Only releases of one artist.                                                                                           |
+| **Clear filters**                   | Appears when a filter is set and resets all of them.                                                                   |
 
 **Download CSV** saves the table as shown by the filters, with amounts rounded to four decimals and the margin in percent.
 

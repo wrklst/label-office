@@ -28,7 +28,7 @@ The first page after signing in. Until a first statement is imported it says **N
 
 The dashboard is the glimpse; everything on it opens **Reports** on the same dates. A tile opens it narrowed to what the tile is of: **Downloads** to downloads, **Streams on statements** to streams, **Per stream** to streams listed by track, **Counted by the platforms** to the tracks, **Expenses** and **Net** to the months. **Not on statements yet** opens **Importing → Play counts**.
 
-**By sale date** or **By paid date** decides which date of a transaction counts, and **From** and **To** the range. Until you choose other dates the dashboard shows the last twelve months; the note "Without dates: the last twelve months." next to the dates says so. An empty **From** or **To** goes back to that default. A **To** before **From** matches nothing. The dates are the browser's own date fields, so they are written the way your browser is set to; the rest of the page always writes dates as `19 Nov 2026`. **Reports**, the transaction list and the profitability report have the same control, but without dates they cover all time.
+**By sale date** or **By paid date** decides which date of a transaction counts, and **From** and **To** the range. **Dates**, the list in front of them, sets both to a usual range such as **Last quarter** or **This year**; the dashboard has no **All time** among them. Until you choose other dates the dashboard shows the last twelve months; the note "Without dates: the last twelve months." next to the dates says so. An empty **From** or **To** goes back to that default. A **To** before **From** matches nothing. The dates are the browser's own date fields, so they are written the way your browser is set to; the rest of the page always writes dates as `19 Nov 2026`. **Reports**, the transaction list and the profitability report have the same control, but without dates they cover all time.
 
 ### Hiding amounts
 
@@ -40,16 +40,16 @@ The dashboard is the glimpse; everything on it opens **Reports** on the same dat
 
 ### The selection
 
-| Control                             | Narrows the report to                                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Artist**                          | Everything booked on the artist's releases, and what their tracks earned on releases of others, in any role. |
-| **Release**                         | What is booked on the release.                                                                               |
-| **Track**                           | The track, with its other recordings of the same ISRC.                                                       |
-| **Platform**                        | One platform, however the statements spell it.                                                               |
-| **Kind of use**                     | Streams, downloads, use in videos, records and merchandise, rights and licences, or other.                   |
-| **By sale date** / **By paid date** | Which date of a transaction counts.                                                                          |
-| **From**, **To**                    | The dates. **All time**, this year and last year set them with one click.                                    |
-| A country                           | Click a country under **Where it was**. It then stands beside the dates; the cross takes it away.            |
+| Control                             | Narrows the report to                                                                                                                                                                                                                                                                        |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Artist**                          | Everything booked on the artist's releases, and what their tracks earned on releases of others, in any role.                                                                                                                                                                                 |
+| **Release**                         | What is booked on the release.                                                                                                                                                                                                                                                               |
+| **Track**                           | The track, with its other recordings of the same ISRC.                                                                                                                                                                                                                                       |
+| **Platform**                        | One platform, however the statements spell it.                                                                                                                                                                                                                                               |
+| **Kind of use**                     | Streams, downloads, use in videos, records and merchandise, rights and licences, or other.                                                                                                                                                                                                   |
+| **By sale date** / **By paid date** | Which date of a transaction counts.                                                                                                                                                                                                                                                          |
+| **Dates**, **From**, **To**         | The dates. **Dates** sets both fields to a usual range: **This month**, **Last month**, **This quarter**, **Last quarter**, **This year**, **Last year**, **Last 12 months**, or **All time** for no dates. It reads **Other dates** while the two fields hold dates that are none of these. |
+| A country                           | Click a country under **Where it was**. It then stands beside the dates; the cross takes it away.                                                                                                                                                                                            |
 
 Every choice is in the address of the page, so a report can be bookmarked or sent to another admin of the label as a link, and the browser's back button goes one step back. **Clear filters** brings back the whole label.
 
