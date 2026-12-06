@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { isNegative, money } from '@/lib/format';
+import { money, shownAmount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /**
@@ -19,13 +19,15 @@ export function Amount({
     muted?: boolean;
 }) {
     const { label } = usePage().props;
-    const zero = Number(value) === 0;
+    const amount = shownAmount(value, precise);
+    const zero = amount === 0;
 
     return (
         <span
             className={cn(
-                'tabular-nums',
-                isNegative(value) && 'text-red-600 dark:text-red-400',
+                // An amount stays on one line: a narrow column would put the minus sign above its digits.
+                'whitespace-nowrap tabular-nums',
+                amount < 0 && 'text-red-600 dark:text-red-400',
                 (muted || zero) && 'text-muted-foreground',
                 className,
             )}

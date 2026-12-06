@@ -29,7 +29,7 @@ const NEW_SAMPLE: SheetSample = { what: '', link: '', cleared: false };
 
 /** The columns of a writer, shared by the heads and the lines. */
 const WRITER_COLUMNS =
-    'gap-2 md:grid-cols-[minmax(0,2fr)_10rem_5.5rem_7rem_6.5rem_minmax(0,2fr)_2.25rem]';
+    'gap-2 md:grid-cols-[minmax(0,2fr)_10rem_5.5rem_8.5rem_6.5rem_minmax(0,2fr)_2.25rem]';
 
 export default function MetadataSheet({
     agreement,

@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { AgreementStatus } from '@/components/agreement-document';
 import { Panel } from '@/components/page';
 import { recordLinkClass } from '@/components/record-link';
+import { date } from '@/lib/format';
 import { show } from '@/routes/agreements';
 
 type LinkedAgreement = {
@@ -40,7 +41,11 @@ export function AgreementLinks() {
                         </Link>
                         <AgreementStatus status={agreement.status} />
                         <span className="text-muted-foreground">
-                            {[agreement.payee, agreement.signed_at]
+                            {[
+                                agreement.payee,
+                                agreement.signed_at &&
+                                    date(agreement.signed_at),
+                            ]
                                 .filter(Boolean)
                                 .join(' · ')}
                         </span>

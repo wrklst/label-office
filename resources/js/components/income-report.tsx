@@ -577,7 +577,8 @@ function Development({
                                 month_ === at && 'bg-muted/60',
                             )}
                         >
-                            <div className="flex min-h-0 flex-1 flex-col-reverse gap-0.5 px-[12%] pt-1.5">
+                            {/* The line between two parts is drawn inside the upper one: a gap between them would add to the height, and a column would end above the line its sum belongs on. */}
+                            <div className="flex min-h-0 flex-1 flex-col-reverse px-[12%] pt-1.5">
                                 {metric !== 'rate' &&
                                     parts.map((part) => (
                                         <div
@@ -585,7 +586,7 @@ function Development({
                                             onMouseEnter={() => point(part.key)}
                                             onMouseLeave={() => point(null)}
                                             className={cn(
-                                                'w-full shrink-0 first:rounded-b-none last:rounded-t',
+                                                'w-full shrink-0 shadow-[inset_0_-1px_0_var(--card)] first:rounded-b-none first:shadow-none last:rounded-t',
                                                 MOVING,
                                                 pointed !== null &&
                                                     pointed !== part.key &&
@@ -860,13 +861,14 @@ export function IncomeReport({
         }),
         { streams: 0, stream_total: 0, downloads: 0, download_total: 0 },
     );
-    const each = (income: number, units: number) => {
+    // A stream pays fractions of a cent, a download does not: only the former is shown to six places.
+    const each = (income: number, units: number, precise = true) => {
         const paid = rate(income, units);
 
         return paid === null ? (
             <span className="text-muted-foreground">–</span>
         ) : (
-            <Amount value={paid} precise />
+            <Amount value={paid} precise={precise} />
         );
     };
 
@@ -1041,6 +1043,7 @@ export function IncomeReport({
                                         {each(
                                             platform.download_total,
                                             platform.downloads,
+                                            false,
                                         )}
                                     </TableCell>
                                     {counted && (
@@ -1108,7 +1111,11 @@ export function IncomeReport({
                                     {quantity(sums.downloads)}
                                 </TableCell>
                                 <TableCell className="text-right">
-                                    {each(sums.download_total, sums.downloads)}
+                                    {each(
+                                        sums.download_total,
+                                        sums.downloads,
+                                        false,
+                                    )}
                                 </TableCell>
                                 {counted && <TableCell colSpan={2} />}
                             </TableRow>

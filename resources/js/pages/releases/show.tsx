@@ -296,8 +296,9 @@ export default function ShowRelease({
                         release.release_type,
                         release.catalog_number,
                         release.upc && `UPC ${release.upc}`,
+                        // Both are days in the form 2027-04-16, which sort as text.
                         release.released_on &&
-                            `released ${date(release.released_on)}`,
+                            `${release.released_on.slice(0, 10) > new Date().toISOString().slice(0, 10) ? 'comes out' : 'released'} ${date(release.released_on)}`,
                     ]
                         .filter(Boolean)
                         .map((part, index) =>

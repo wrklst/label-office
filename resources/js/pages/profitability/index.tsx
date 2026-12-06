@@ -156,7 +156,7 @@ function FigureCells({
                 <Amount value={figures.label_result} currency={currency} />
             </TableCell>
             <TableCell className="text-right text-muted-foreground tabular-nums">
-                {percent(figures.margin)}
+                {percent(figures.margin, 1)}
             </TableCell>
             <TableCell className="text-right">
                 <Amount value={figures.advances} currency={currency} muted />
@@ -279,7 +279,7 @@ export default function Profitability({
                     hint={
                         totals.margin === null
                             ? 'No income in this range'
-                            : `${percent(totals.margin)} of income`
+                            : `${percent(totals.margin, 1)} of income`
                     }
                 />
             </div>

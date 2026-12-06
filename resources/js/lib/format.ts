@@ -73,7 +73,21 @@ export function money(
         currency,
         minimumFractionDigits: 2,
         maximumFractionDigits: precise ? 6 : 2,
-    }).format(amount === 0 ? 0 : amount);
+    }).format(shownAmount(amount, precise));
+}
+
+/**
+ * An amount as it is shown: one that rounds to nothing at the places it is
+ * written with is nothing, so a balance of -0.004 reads "€0.00" and neither
+ * "-€0.00" nor red.
+ */
+export function shownAmount(
+    value: string | number | null | undefined,
+    precise = false,
+): number {
+    const amount = Number(value);
+
+    return Number(amount.toFixed(precise ? 6 : 2)) === 0 ? 0 : amount;
 }
 
 export function quantity(value: string | number | null | undefined): string {
@@ -224,10 +238,6 @@ export function country(code: string | null | undefined): string {
     } catch {
         return code;
     }
-}
-
-export function isNegative(value: string | number | null | undefined): boolean {
-    return Number(value) < 0;
 }
 
 export function duration(seconds: number | null | undefined): string {

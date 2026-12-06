@@ -233,6 +233,11 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
                                         <RecordLink to="track" id={track.id}>
                                             {track.name}
                                         </RecordLink>
+                                        {track.version && (
+                                            <span className="ml-1 font-normal text-muted-foreground">
+                                                ({track.version})
+                                            </span>
+                                        )}
                                         {track.platform_titles.map((other) => (
                                             <Badge
                                                 key={other.title}

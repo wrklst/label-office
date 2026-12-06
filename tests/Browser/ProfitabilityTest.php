@@ -104,3 +104,21 @@ test('a booked overhead is edited in the dialog it was booked in, with its amoun
 
     expect($cost->refresh()->total)->toBe('-59.900000000000000');
 });
+
+test('an amount that rounds to nothing reads as nothing, and a margin has one decimal', function () {
+    $scenario = royaltyScenario();
+    $this->actingAs($scenario['admin']);
+
+    // Amounts are kept at full precision, so a cost or a balance can be a fraction of a cent.
+    Transaction::factory()->labelCost()->create([
+        'label_id' => $scenario['label']->id, 'release_id' => $scenario['release']->id, 'total' => '-0.004',
+    ]);
+
+    visit('/profitability')
+        ->assertSeeIn('[data-slot="table-body"]', 'Example Release')
+        ->assertDontSee('-€0.00')
+        // 49.996% of the income is left: one decimal says 50%.
+        ->assertSee('50% of income')
+        ->assertDontSee('49.996%')
+        ->assertNoJavaScriptErrors();
+});
