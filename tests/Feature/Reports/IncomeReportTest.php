@@ -347,16 +347,17 @@ test('what earned most comes with its last twelve months and whether it still mo
     $stream = ['label_id' => $label->id, 'release_id' => $moving->id, 'format' => 'Subscription Audio Stream'];
     Transaction::factory()->create([...$stream, 'quantity' => 1000, 'total' => '4', 'timestamp' => '2026-06-30']);
     Transaction::factory()->create([...$stream, 'quantity' => 500, 'total' => '2', 'timestamp' => '2026-02-28']);
-    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $quiet->id, 'format' => 'LP', 'total' => '30', 'timestamp' => '2025-08-15']);
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $quiet->id, 'format' => 'LP', 'quantity' => 3, 'total' => '30', 'timestamp' => '2025-08-15']);
     Transaction::factory()->create(['label_id' => $label->id, 'total' => '99', 'timestamp' => '2026-06-01']);
 
     $movers = IncomeReport::movers(Transaction::query()->where('label_id', $label->id), 'release_id');
 
     expect($movers['months'])->toHaveCount(12)->and($movers['months'][0])->toBe('2025-07')->and($movers['months'][11])->toBe('2026-06')
         ->and(array_column($movers['rows'], 'label'))->toBe(['Example Back Catalogue', 'Example Release'])
-        ->and($movers['rows'][0])->toMatchArray(['id' => $quiet->id, 'total' => 30.0, 'recent' => 0.0, 'before' => 0.0, 'streams' => 0.0])
+        // Records and downloads are what a release sold; its streams are not.
+        ->and($movers['rows'][0])->toMatchArray(['id' => $quiet->id, 'total' => 30.0, 'recent' => 0.0, 'before' => 0.0, 'streams' => 0.0, 'sold' => 3.0])
         ->and($movers['rows'][0]['series'][1])->toBe(30.0)
-        ->and($movers['rows'][1])->toMatchArray(['total' => 6.0, 'recent' => 4.0, 'before' => 2.0, 'streams' => 1500.0, 'stream_total' => 6.0]);
+        ->and($movers['rows'][1])->toMatchArray(['total' => 6.0, 'recent' => 4.0, 'before' => 2.0, 'streams' => 1500.0, 'stream_total' => 6.0, 'sold' => 0.0]);
 });
 
 test('every page with income carries the same report', function (Closure $page) {

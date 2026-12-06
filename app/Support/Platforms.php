@@ -52,6 +52,13 @@ class Platforms
 
     public const string OTHER = 'other';
 
+    /**
+     * The kinds that are sold as a copy: a stream is a use, and so is a video the music is in.
+     *
+     * @var list<string>
+     */
+    public const array SOLD = [self::DOWNLOADS, self::PHYSICAL];
+
     /** @var array<string, string> */
     public const array KINDS = [
         self::STREAMS => 'Streams',

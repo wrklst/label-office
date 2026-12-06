@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\DB;
  *     per_play: float|null, pending_plays: float|null, pending_total: float|null,
  *     series: array{total: array<int, float>, streams: array<int, float>, stream_total: array<int, float>, plays: array<int, float>, sold: array<int, float>},
  * }
- * @phpstan-type Mover array{id: int, label: string, total: float, streams: float, stream_total: float, recent: float, before: float, series: array<int, float>}
+ * @phpstan-type Mover array{id: int, label: string, total: float, streams: float, stream_total: float, sold: float, recent: float, before: float, series: array<int, float>}
  *
  * @phpstan-import-type Share from ProfitabilityReport
  *
@@ -107,8 +107,7 @@ class IncomeReport
                 $entry['other_units'] = self::sum($entry['other_units'], $units);
             }
 
-            // What was sold as a copy, a download or a record: a stream is a use, and so is a video the music is in.
-            if ($kind === Platforms::DOWNLOADS || $kind === Platforms::PHYSICAL) {
+            if (in_array($kind, Platforms::SOLD, true)) {
                 $entry['series']['sold'][$at] = self::sum($entry['series']['sold'][$at], $units);
             }
 
@@ -498,7 +497,7 @@ class IncomeReport
         foreach ($top as $key => $total) {
             $series = array_replace(array_fill(0, self::TREND, 0.0), $monthly[(int) $key] ?? []);
             $rows[] = [
-                'id' => (int) $key, 'label' => (string) ($names[$key] ?? ''), 'total' => (float) $total, 'streams' => 0.0, 'stream_total' => 0.0,
+                'id' => (int) $key, 'label' => (string) ($names[$key] ?? ''), 'total' => (float) $total, 'streams' => 0.0, 'stream_total' => 0.0, 'sold' => 0.0,
                 // The last three months against the three before them.
                 'recent' => (float) array_sum(array_slice($series, -3)), 'before' => (float) array_sum(array_slice($series, -6, 3)), 'series' => $series,
             ];
@@ -536,7 +535,7 @@ class IncomeReport
         foreach ($top as $id => $total) {
             $found[(int) $id] = [
                 'id' => (int) $id, 'label' => (string) ($names[$id] ?? ''), 'total' => round((float) $total, 4),
-                'streams' => 0.0, 'stream_total' => 0.0, 'recent' => 0.0, 'before' => 0.0, 'series' => array_fill(0, self::TREND, 0.0),
+                'streams' => 0.0, 'stream_total' => 0.0, 'sold' => 0.0, 'recent' => 0.0, 'before' => 0.0, 'series' => array_fill(0, self::TREND, 0.0),
             ];
         }
 
@@ -551,9 +550,13 @@ class IncomeReport
                 continue;
             }
 
-            if (Platforms::kind($row->format) === Platforms::STREAMS) {
+            $kind = Platforms::kind($row->format);
+
+            if ($kind === Platforms::STREAMS) {
                 $entry['streams'] = self::sum($entry['streams'], (float) $row->units);
                 $entry['stream_total'] = self::sum($entry['stream_total'], (float) $row->total);
+            } elseif (in_array($kind, Platforms::SOLD, true)) {
+                $entry['sold'] = self::sum($entry['sold'], (float) $row->units);
             }
 
             $at = $place[$row->month] ?? null;

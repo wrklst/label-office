@@ -223,7 +223,7 @@ Statements name platforms in many ways. `Apple` and `Apple/iTunes` are one row, 
 
 **Where it was.** The twelve countries with the most income.
 
-**Releases by income** (dashboard, the eight with the most, and artist page, the twelve with the most) and **Tracks by income** (release page, up to 30). Each row has a line of its last twelve months, the column **Last three months** held against the three before (with the change in per cent), **Streams**, **Per stream** and **Income**. A row that earned nothing in the last three months is marked **quiet**.
+**Releases by income** (dashboard, the eight with the most, and artist page, the twelve with the most) and **Tracks by income** (release page, up to 30). Each row has a line of its last twelve months, the column **Last three months** held against the three before (with the change in per cent), **Sold**, **Streams**, **Per stream** and **Income**. **Sold** is the downloads and physical items of the row, counted as in the chart's view of that name. A row that earned nothing in the last three months is marked **quiet**.
 
 ### Example
 

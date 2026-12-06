@@ -42,6 +42,9 @@ test('the dashboard draws how income developed by platform, and a figure opens t
         ->assertSee('Counted by the platforms')
         ->assertSee('6,600')
         ->assertSee('Releases by income')
+        // The release sold six albums on Bandcamp, next to its streams.
+        ->assertSeeIn('[data-movers] thead', 'Sold')
+        ->assertSeeIn('[data-movers] [data-sold]', '6')
         ->assertPresent('[data-development="total"] [data-month="2026-03"]');
 
     // Sold counts the downloads and records, which is where a shop such as Bandcamp shows: six albums in three months, three of them in March.
@@ -50,7 +53,9 @@ test('the dashboard draws how income developed by platform, and a figure opens t
         ->hover('[data-development="sold"] [data-month="2026-03"]')
         ->assertSeeIn('[data-development="sold"] [role="status"] li', 'Bandcamp')
         ->assertSeeIn('[data-development="sold"] [role="status"] li', '3')
-        ->assertDontSeeIn('[data-development="sold"] [role="status"]', 'Spotify');
+        ->assertDontSeeIn('[data-development="sold"] [role="status"]', 'Spotify')
+        // Three is the most a month sold: the scale runs to four with two in the middle, never to a half copy.
+        ->assertDontSeeIn('[data-development="sold"]', '1.5');
 
     // "Per stream" is a figure above the chart too: the one pressed is the chart's.
     $page->click('[aria-label="What the chart shows"] button:has-text("Per stream")')

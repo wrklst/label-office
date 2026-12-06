@@ -86,6 +86,8 @@ export type Movers = {
         total: number;
         streams: number;
         stream_total: number;
+        /** Downloads and physical items, by the count of the statements. */
+        sold: number;
         recent: number;
         before: number;
         series: number[];
@@ -509,11 +511,13 @@ function Development({
                     },
                 ]
               : [];
-    const peak = Math.max(
+    const highest = Math.max(
         ...(metric === 'rate' ? [] : totals),
         ...lines.flatMap((line) => line.values.map(Number)),
         0,
     );
+    // A count has no half: its scale ends on an even number, so the line in the middle is a whole number too.
+    const peak = counts ? Math.ceil(highest / 2) * 2 : highest;
     const every = Math.ceil(months.length / 12);
     const figure = (value: number | null) =>
         value === null
@@ -2129,6 +2133,9 @@ export function MoversPanel({
                         {!plays && (
                             <>
                                 <TableHead className="text-right">
+                                    Sold
+                                </TableHead>
+                                <TableHead className="text-right">
                                     Streams
                                 </TableHead>
                                 <TableHead className="text-right">
@@ -2189,6 +2196,14 @@ export function MoversPanel({
                                 </TableCell>
                                 {!plays && (
                                     <>
+                                        <TableCell
+                                            data-sold
+                                            className="text-right tabular-nums"
+                                        >
+                                            {row.sold > 0
+                                                ? quantity(row.sold)
+                                                : '–'}
+                                        </TableCell>
                                         <TableCell className="text-right tabular-nums">
                                             {row.streams > 0
                                                 ? quantity(row.streams)
