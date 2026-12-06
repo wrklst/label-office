@@ -1,9 +1,13 @@
 <?php
 
 use App\Enums\LabelRole;
+use App\Models\Agreement;
+use App\Models\AgreementDeliverable;
 use App\Models\Label;
 use App\Models\Payee;
+use App\Models\Release;
 use App\Models\Statement;
+use App\Models\Track;
 use App\Models\User;
 use App\Notifications\LoginCodeNotification;
 use App\Services\Royalties\PayoutService;
@@ -144,4 +148,56 @@ test('a payee changes where they are paid, and the label sees both accounts befo
 
     expect($payee->refresh()->payment_details)->toBe('Example Bank, account 111')
         ->and($payee->payment_details_changed_at)->toBeNull();
+});
+
+test('a payee fills in and confirms the metadata sheet of an agreement, and the label accepts it for the track', function () {
+    $label = Label::factory()->create(['name' => 'Example Records']);
+    $payee = Payee::factory()->create(['label_id' => $label->id, 'name' => 'Example Payee']);
+    $user = User::factory()->create(['name' => 'Robin Example', 'current_label_id' => $label->id]);
+    $label->users()->attach($user, ['role' => LabelRole::Payee->value, 'payee_id' => $payee->id]);
+    $release = Release::factory()->create(['label_id' => $label->id]);
+    $track = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'name' => 'Example Song', 'credits' => ['composers' => ['Robin Example']]]);
+    $agreement = Agreement::factory()->create(['label_id' => $label->id, 'payee_id' => $payee->id, 'name' => 'Example deal', 'status' => Agreement::SIGNED, 'body' => 'Agreed.', 'body_hash' => hash('sha256', 'Agreed.')]);
+    $agreement->cover([$release->id], []);
+    $agreement->deliverables()->create(['title' => 'Metadata sheet', 'kind' => AgreementDeliverable::METADATA]);
+
+    $this->actingAs($user);
+
+    visit("/my-agreements/{$agreement->id}")
+        ->assertSee('Not filled in')
+        ->click('Fill in the sheet')
+        ->assertSee('Who wrote it')
+        ->assertValue('[aria-label="Writer"]', 'Robin Example')
+        ->assertSee('The shares add up to 0 % of 100 %')
+        ->press('Confirm the sheet')
+        ->assertSee('Tick that the sheet is complete and correct.')
+        ->assertSee('Say how AI was used.')
+        ->fill('[aria-label="Share in percent"]', '100')
+        ->assertSee('The shares add up to 100 % of 100 %')
+        ->select('#ai_recording_0', 'none')
+        ->select('#ai_composition_0', 'none')
+        ->select('#ai_lyrics_0', 'partly')
+        ->check('This sheet is complete and correct')
+        ->assertDontSee('Say how AI was used.')
+        ->click('Add a sample')
+        ->assertPresent('[aria-label="What is sampled"]')
+        ->click('[aria-label="Remove this sample"]')
+        ->assertMissing('[aria-label="What is sampled"]')
+        ->press('Confirm the sheet')
+        ->assertSee('Metadata sheet confirmed.')
+        ->assertSee('Confirmed by Robin Example')
+        ->assertSee('Change the sheet')
+        ->assertNoJavaScriptErrors();
+
+    $this->actingAs(labelAdmin($label));
+
+    visit("/agreements/{$agreement->id}")
+        ->assertSee('Confirmed by Robin Example')
+        ->click('details > summary')
+        ->assertSee('SHA-256 of the sheet')
+        ->press('Accept')
+        ->assertSee('Accepted. The tracks now carry what the sheet says.')
+        ->assertNoJavaScriptErrors();
+
+    expect($track->refresh()->only(['credits', 'ai_lyrics']))->toBe(['credits' => ['composers' => ['Robin Example']], 'ai_lyrics' => 'partly']);
 });

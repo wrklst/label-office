@@ -3,6 +3,7 @@
 use App\Enums\LabelRole;
 use App\Enums\ReleaseFileKind;
 use App\Models\Agreement;
+use App\Models\AgreementDeliverable;
 use App\Models\AgreementTemplate;
 use App\Models\Contract;
 use App\Models\Label;
@@ -862,4 +863,236 @@ test('the page of a three-party agreement names the original artist', function (
     $this->actingAs($admin)->get(route('agreements.show', $agreement->id))
         ->assertInertia(fn (Assert $page) => $page->where('agreement.artist', ['id' => $artist->id, 'name' => 'Example Artist'])
             ->where('agreement.unlinked', ['Example Artist']));
+});
+
+/**
+ * A signed agreement about a release of two tracks that asks for a file
+ * and for the metadata sheet.
+ *
+ * @return array{label: Label, signatory: User, payee: Payee, payeeUser: User, agreement: Agreement, release: Release, tracks: list<Track>, sheet: AgreementDeliverable}
+ */
+function signedAgreementWithSheet(): array
+{
+    $setup = agreementBetweenLabelAndPayee();
+    $release = Release::factory()->create(['label_id' => $setup['label']->id]);
+    $tracks = [
+        Track::factory()->create(['label_id' => $setup['label']->id, 'release_id' => $release->id, 'name' => 'First', 'track_number' => 1, 'credits' => ['composers' => ['Robin Example'], 'producers' => ['Pat Producer']]]),
+        Track::factory()->create(['label_id' => $setup['label']->id, 'release_id' => $release->id, 'name' => 'Second', 'version' => 'Dub', 'track_number' => 2]),
+    ];
+    $setup['agreement']->cover([$release->id], []);
+    $setup['agreement']->update(['terms' => [...$setup['agreement']->terms, 'deliverables' => "Master as WAV\nMetadata sheet for every track"]]);
+    $setup['agreement']->send();
+    signAgreement($setup['agreement'], $setup['payeeUser'], 'payee');
+    signAgreement($setup['agreement'], $setup['signatory'], 'label');
+
+    return [
+        ...$setup, 'agreement' => $setup['agreement']->refresh(), 'release' => $release, 'tracks' => $tracks,
+        'sheet' => $setup['agreement']->deliverables()->where('kind', AgreementDeliverable::METADATA)->sole(),
+    ];
+}
+
+/**
+ * What a payee enters on the sheet for one track.
+ *
+ * @param  array<string, mixed>  $changes
+ * @return array<string, mixed>
+ */
+function sheetEntry(Track $track, array $changes = []): array
+{
+    return [
+        'track_id' => $track->id,
+        'writers' => [['name' => 'Robin Example', 'role' => 'both', 'share' => '100', 'ipi' => '00123456789', 'society' => 'PRS', 'publisher' => null]],
+        'samples' => [],
+        'cover' => false,
+        'ai_recording' => 'none',
+        'ai_composition' => 'none',
+        'ai_lyrics' => 'none',
+        'explicit' => null,
+        'language' => 'en',
+        'lyrics' => null,
+        ...$changes,
+    ];
+}
+
+test('a line of the deliverables that names the metadata becomes a sheet the payee fills in, and takes no file', function () {
+    ['payeeUser' => $payeeUser, 'agreement' => $agreement, 'release' => $release, 'tracks' => $tracks, 'sheet' => $sheet] = signedAgreementWithSheet();
+
+    expect($agreement->deliverables()->pluck('kind', 'title')->all())->toBe(['Master as WAV' => 'file', 'Metadata sheet for every track' => 'metadata']);
+
+    // It opens with what the label has on the tracks, for the payee to correct.
+    $this->actingAs($payeeUser)->get(route('my-agreements.sheet', [$agreement->id, $sheet->id]))
+        ->assertInertia(fn (Assert $page) => $page->component('my-agreements/sheet')
+            ->where('agreement.label', 'Example Records')
+            ->has('tracks', 2)
+            ->where('tracks.0.title', 'First')
+            ->where('tracks.0.writers', [['name' => 'Robin Example', 'role' => 'music', 'share' => '', 'ipi' => '', 'society' => '', 'publisher' => '']])
+            ->where('tracks.1.title', 'Second (Dub)')
+            ->where('tracks.1.writers', [])
+            ->where('tracks.1.ai_recording', ''));
+
+    $this->actingAs($payeeUser)->post(route('my-agreements.deliver', [$agreement->id, $sheet->id]), ['file' => UploadedFile::fake()->create('sheet.pdf', 10, 'application/pdf')])->assertNotFound();
+
+    // An agreement about chosen tracks asks about those only.
+    $agreement->cover([$release->id], [$tracks[1]->id]);
+
+    $this->actingAs($payeeUser)->get(route('my-agreements.sheet', [$agreement->id, $sheet->id]))
+        ->assertInertia(fn (Assert $page) => $page->has('tracks', 1)->where('tracks.0.track_id', $tracks[1]->id));
+});
+
+test('the payee confirms the sheet, which is kept as the text its hash is taken of and opens again as confirmed', function () {
+    ['payeeUser' => $payeeUser, 'agreement' => $agreement, 'tracks' => $tracks, 'sheet' => $sheet] = signedAgreementWithSheet();
+    $second = sheetEntry($tracks[1], [
+        'writers' => [['name' => 'Robin Example', 'role' => 'music', 'share' => '66.67'], ['name' => 'Sam Sample', 'role' => 'words', 'share' => '33.33']],
+        'samples' => [['what' => 'Drum break of an example record', 'link' => 'https://example.com/break', 'cleared' => true]],
+        'cover' => true, 'cover_title' => 'An Example Song', 'cover_writers' => 'Olivia Original',
+    ]);
+
+    $this->actingAs($payeeUser)->post(route('my-agreements.sheet.confirm', [$agreement->id, $sheet->id]), ['confirmed' => true, 'tracks' => [sheetEntry($tracks[0]), $second]])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('my-agreements.show', $agreement->id));
+
+    $sheet->refresh();
+    $kept = json_decode((string) $sheet->sheet, true);
+
+    expect($sheet->status)->toBe('delivered')
+        ->and($sheet->sheet_hash)->toBe(hash('sha256', (string) $sheet->sheet))
+        ->and($kept['confirmed_by'])->toBe('Robin Example')
+        ->and($kept['agreement'])->toBe('Example remix deal')
+        ->and(array_column($kept['tracks'], 'title'))->toBe(['First', 'Second (Dub)'])
+        ->and($kept['tracks'][1]['writers'][1])->toBe(['name' => 'Sam Sample', 'role' => 'words', 'share' => '33.33', 'ipi' => null, 'society' => null, 'publisher' => null])
+        ->and($kept['tracks'][1]['samples'])->toBe([['what' => 'Drum break of an example record', 'link' => 'https://example.com/break', 'cleared' => true]])
+        ->and($kept['tracks'][1]['cover_title'])->toBe('An Example Song')
+        // Nothing is written to a track before the label accepts the sheet.
+        ->and($tracks[0]->refresh()->only(['credits', 'ai_recording', 'language']))->toBe(['credits' => ['composers' => ['Robin Example'], 'producers' => ['Pat Producer']], 'ai_recording' => null, 'language' => null]);
+
+    $this->actingAs($payeeUser)->get(route('my-agreements.show', $agreement->id))
+        ->assertInertia(fn (Assert $page) => $page->where('agreement.deliverables.1.kind', 'metadata')
+            ->where('agreement.deliverables.1.status', 'delivered')
+            ->where('agreement.deliverables.1.sheet.confirmed_by', 'Robin Example')
+            ->where('agreement.deliverables.1.sheet_hash', $sheet->sheet_hash));
+
+    $this->actingAs($payeeUser)->get(route('my-agreements.sheet', [$agreement->id, $sheet->id]))
+        ->assertInertia(fn (Assert $page) => $page->where('tracks.0.writers.0.ipi', '00123456789')
+            ->where('tracks.0.ai_lyrics', 'none')
+            ->where('tracks.1.cover', true)
+            ->where('tracks.1.cover_writers', 'Olivia Original')
+            ->where('tracks.1.samples.0.cleared', true));
+});
+
+test('a sheet is not confirmed while something is missing, the shares are not everything or it names other tracks', function () {
+    ['label' => $label, 'payeeUser' => $payeeUser, 'agreement' => $agreement, 'tracks' => $tracks, 'sheet' => $sheet] = signedAgreementWithSheet();
+    $foreign = Track::factory()->create();
+    $confirm = fn (array $first, array $more = ['confirmed' => true], ?array $second = null) => $this->actingAs($payeeUser)
+        ->post(route('my-agreements.sheet.confirm', [$agreement->id, $sheet->id]), [...$more, 'tracks' => array_values(array_filter([sheetEntry($tracks[0], $first), $second ?? sheetEntry($tracks[1])]))]);
+
+    $confirm([], [])->assertSessionHasErrors('confirmed');
+    $confirm(['writers' => []])->assertSessionHasErrors('tracks.0.writers');
+    $confirm(['writers' => [['name' => 'Robin Example', 'role' => 'music', 'share' => '60'], ['name' => 'Sam Sample', 'role' => 'words', 'share' => '30']]])
+        ->assertSessionHasErrors(['tracks.0.writers' => 'The shares of the writers have to add up to 100 %; they add up to 90 %.']);
+    $confirm(['writers' => [['name' => '', 'role' => 'singer', 'share' => '100']]])->assertSessionHasErrors(['tracks.0.writers.0.name', 'tracks.0.writers.0.role']);
+    $confirm(['ai_lyrics' => null])->assertSessionHasErrors(['tracks.0.ai_lyrics' => 'Say how AI was used.']);
+    $confirm(['cover' => true])->assertSessionHasErrors(['tracks.0.cover_title' => 'Name the original song.', 'tracks.0.cover_writers']);
+    $confirm(['samples' => [['what' => '', 'link' => 'not a link', 'cleared' => false]]])->assertSessionHasErrors(['tracks.0.samples.0.what', 'tracks.0.samples.0.link']);
+    // Every track of the agreement, and no track of anyone else.
+    $confirm([], ['confirmed' => true], [])->assertSessionHasErrors('tracks');
+    $confirm([], ['confirmed' => true], sheetEntry($foreign))->assertSessionHasErrors('tracks');
+    $confirm([], ['confirmed' => true], sheetEntry($tracks[0]))->assertSessionHasErrors('tracks.0.track_id');
+
+    expect($sheet->refresh()->only(['status', 'sheet', 'sheet_hash']))->toBe(['status' => 'open', 'sheet' => null, 'sheet_hash' => null])
+        ->and($label->id)->not->toBe($foreign->label_id);
+});
+
+test('nobody but the payee of a signed agreement fills in its sheet', function () {
+    ['signatory' => $admin, 'payeeUser' => $payeeUser, 'agreement' => $agreement, 'tracks' => $tracks, 'sheet' => $sheet] = signedAgreementWithSheet();
+    ['payeeUser' => $stranger] = agreementBetweenLabelAndPayee();
+    ['agreement' => $other, 'sheet' => $otherSheet] = signedAgreementWithSheet();
+    $input = ['confirmed' => true, 'tracks' => [sheetEntry($tracks[0]), sheetEntry($tracks[1])]];
+
+    $this->actingAs($admin)->get(route('my-agreements.sheet', [$agreement->id, $sheet->id]))->assertForbidden();
+    $this->actingAs($admin)->post(route('my-agreements.sheet.confirm', [$agreement->id, $sheet->id]), $input)->assertForbidden();
+    $this->actingAs($stranger)->get(route('my-agreements.sheet', [$agreement->id, $sheet->id]))->assertNotFound();
+    $this->actingAs($stranger)->post(route('my-agreements.sheet.confirm', [$agreement->id, $sheet->id]), $input)->assertNotFound();
+    // Neither the sheet of another agreement nor an item that is a file is reached through this one.
+    $this->actingAs($payeeUser)->post(route('my-agreements.sheet.confirm', [$agreement->id, $otherSheet->id]), $input)->assertNotFound();
+    $this->actingAs($payeeUser)->get(route('my-agreements.sheet', [$agreement->id, $agreement->deliverables()->where('kind', 'file')->sole()->id]))->assertNotFound();
+
+    // Not before everyone has signed.
+    ['label' => $label, 'payeeUser' => $early, 'agreement' => $unsigned] = agreementBetweenLabelAndPayee();
+    $unsigned->cover([Release::factory()->create(['label_id' => $label->id])->id], []);
+    $unsigned->update(['terms' => [...$unsigned->terms, 'deliverables' => 'Metadata']]);
+    $unsigned->send();
+    $this->actingAs($early)->get(route('my-agreements.sheet', [$unsigned->id, $unsigned->deliverables()->sole()->id]))->assertForbidden();
+
+    expect($sheet->refresh()->sheet)->toBeNull()
+        ->and($otherSheet->refresh()->sheet)->toBeNull()
+        ->and($other->id)->not->toBe($agreement->id);
+});
+
+test('accepting a confirmed sheet writes what the tracks have fields for, and a sheet handed back is confirmed again', function () {
+    Notification::fake();
+    ['signatory' => $admin, 'payeeUser' => $payeeUser, 'agreement' => $agreement, 'tracks' => $tracks, 'sheet' => $sheet] = signedAgreementWithSheet();
+    $accept = fn () => $this->actingAs($admin)->post(route('agreements.deliverables.accept', [$agreement->id, $sheet->id]));
+    $confirm = fn (array $second = []) => $this->actingAs($payeeUser)->post(route('my-agreements.sheet.confirm', [$agreement->id, $sheet->id]), ['confirmed' => true, 'tracks' => [
+        sheetEntry($tracks[0], [
+            'writers' => [['name' => 'Robin Example', 'role' => 'music', 'share' => '50', 'publisher' => 'Example Songs'], ['name' => 'Sam Sample', 'role' => 'words', 'share' => '50', 'publisher' => 'Example Songs']],
+            'ai_recording' => 'partly', 'explicit' => 'explicit', 'language' => 'de', 'lyrics' => "La la\nla",
+        ]),
+        sheetEntry($tracks[1], $second),
+    ]]);
+
+    // There is nothing to accept before the payee confirmed, and a sheet does not come another way.
+    $accept()->assertStatus(409);
+
+    $confirm()->assertSessionHasNoErrors();
+    $accept()->assertSessionHasNoErrors();
+
+    expect($sheet->refresh()->status)->toBe('accepted')
+        ->and($tracks[0]->refresh()->credits)->toBe(['composers' => ['Robin Example'], 'producers' => ['Pat Producer'], 'lyricists' => ['Sam Sample'], 'publishers' => ['Example Songs']])
+        ->and($tracks[0]->only(['ai_recording', 'ai_composition', 'ai_lyrics', 'explicit', 'language', 'lyrics']))->toBe(['ai_recording' => 'partly', 'ai_composition' => 'none', 'ai_lyrics' => 'none', 'explicit' => 'explicit', 'language' => 'de', 'lyrics' => "La la\nla"])
+        ->and($tracks[1]->refresh()->credits)->toBe(['composers' => ['Robin Example'], 'lyricists' => ['Robin Example']]);
+
+    $confirm()->assertStatus(409);
+    $this->actingAs($payeeUser)->get(route('my-agreements.sheet', [$agreement->id, $sheet->id]))->assertStatus(409);
+
+    $this->actingAs($admin)->post(route('agreements.deliverables.return', [$agreement->id, $sheet->id]), ['returned_note' => 'The second track has a co-writer.'])->assertSessionHasNoErrors();
+    Notification::assertSentTo($payeeUser, DeliverableReturned::class);
+
+    // It opens with what was confirmed, and the note of the label.
+    $this->actingAs($payeeUser)->get(route('my-agreements.sheet', [$agreement->id, $sheet->id]))
+        ->assertInertia(fn (Assert $page) => $page->where('deliverable.returned_note', 'The second track has a co-writer.')
+            ->where('tracks.0.writers.1.name', 'Sam Sample'));
+
+    $confirm(['writers' => [['name' => 'Robin Example', 'role' => 'both', 'share' => '50'], ['name' => 'Chris Cowriter', 'role' => 'music', 'share' => '50']]])->assertSessionHasNoErrors();
+
+    expect($sheet->refresh()->only(['status', 'returned_note']))->toBe(['status' => 'delivered', 'returned_note' => null])
+        ->and($sheet->sheet_hash)->toBe(hash('sha256', (string) $sheet->sheet));
+
+    $accept()->assertSessionHasNoErrors();
+
+    expect($tracks[1]->refresh()->credits)->toBe(['composers' => ['Robin Example', 'Chris Cowriter'], 'lyricists' => ['Robin Example']]);
+});
+
+test('the label asks for the sheet of an agreement that was sent without one, once', function () {
+    ['signatory' => $admin, 'agreement' => $agreement] = signedAgreementWithDeliverables();
+    ['signatory' => $otherAdmin, 'agreement' => $draft] = agreementBetweenLabelAndPayee();
+    $ask = fn (Agreement $of, ?User $as = null) => $this->actingAs($as ?? $admin)->post(route('agreements.deliverables.sheet', $of->id));
+
+    $this->actingAs($admin)->get(route('agreements.show', $agreement->id))
+        ->assertInertia(fn (Assert $page) => $page->where('agreement.can_ask_for_sheet', true));
+
+    $ask($agreement, $otherAdmin)->assertNotFound();
+    $ask($agreement)->assertSessionHasNoErrors();
+
+    expect($agreement->deliverables()->where('kind', 'metadata')->sole()->only(['title', 'status']))->toBe(['title' => 'Metadata sheet', 'status' => 'open']);
+
+    $ask($agreement)->assertStatus(409);
+    $this->actingAs($admin)->get(route('agreements.show', $agreement->id))
+        ->assertInertia(fn (Assert $page) => $page->where('agreement.can_ask_for_sheet', false)->where('agreement.deliverables.2.kind', 'metadata'));
+
+    // Not of a draft, and not without a release whose tracks it would list.
+    $ask($draft, $otherAdmin)->assertStatus(409);
+    $draft->send();
+    $ask($draft, $otherAdmin)->assertStatus(409);
+
+    expect($draft->deliverables()->count())->toBe(0);
 });

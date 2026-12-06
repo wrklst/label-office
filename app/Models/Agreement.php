@@ -389,6 +389,21 @@ class Agreement extends Model
     }
 
     /**
+     * Why the payee cannot be asked for a metadata sheet now, or null:
+     * the agreement is out or signed, is about a release whose tracks
+     * the sheet lists, and has no sheet yet.
+     */
+    public function sheetBlock(): ?string
+    {
+        return match (true) {
+            ! in_array($this->status, [self::SENT, self::SIGNED]) => 'A metadata sheet is asked for once the agreement is sent.',
+            $this->releases()->doesntExist() => 'Choose the release this agreement belongs to first.',
+            $this->deliverables()->where('kind', AgreementDeliverable::METADATA)->exists() => 'This agreement has a metadata sheet already.',
+            default => null,
+        };
+    }
+
+    /**
      * Freeze the text and the parties and ask for signatures.
      */
     public function send(): void
@@ -406,7 +421,7 @@ class Agreement extends Model
 
         // What the text says is to be delivered becomes the list the payee hands files in against.
         foreach ($this->deliverableLines() as $title) {
-            $this->deliverables()->create(['title' => $title]);
+            $this->deliverables()->create(['title' => $title, 'kind' => AgreementDeliverable::kindOf($title)]);
         }
     }
 

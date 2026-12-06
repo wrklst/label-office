@@ -49,6 +49,7 @@ type Agreement = {
     signing_rule: string;
     disclaimer: string;
     deliverables: Deliverable[];
+    can_ask_for_sheet: boolean;
     coverage: CoveredRelease[];
     planned_deliverables: string[];
     signed_copy: string | null;
@@ -334,7 +335,7 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
             {draft && agreement.planned_deliverables.length > 0 && (
                 <Panel
                     title="To be delivered"
-                    description="Each line of the deliverables becomes an item the payee hands a file in for, once everyone has signed. The files are filed with the release."
+                    description="Each line of the deliverables becomes an item the payee hands a file in for, once everyone has signed. The files are filed with the release. A line that names the metadata becomes the metadata sheet, a form the payee fills in."
                 >
                     <ul className="list-disc pl-5 text-sm">
                         {agreement.planned_deliverables.map((title) => (
@@ -344,15 +345,44 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
                 </Panel>
             )}
 
-            {agreement.deliverables.length > 0 && (
+            {(agreement.deliverables.length > 0 ||
+                agreement.can_ask_for_sheet) && (
                 <Panel
                     title="Deliverables"
                     description={
                         agreement.status === 'signed'
-                            ? 'What the payee hands in under My agreements. A file is filed with the release as soon as it arrives; accepting it says it is what was agreed. An item that came another way, such as a master by email, is marked as received.'
+                            ? 'What the payee hands in under My agreements. A file is filed with the release as soon as it arrives; accepting it says it is what was agreed. An item that came another way, such as a master by email, is marked as received. A metadata sheet is accepted once the payee has confirmed it, which writes its writers, publishers and AI declarations to the tracks.'
                             : 'The payee can deliver once everyone has signed. An item that came another way can be marked as received now.'
                     }
+                    actions={
+                        agreement.can_ask_for_sheet && (
+                            <Form
+                                {...AgreementController.askForSheet.form(
+                                    agreement.id,
+                                )}
+                                options={{ preserveScroll: true }}
+                            >
+                                {({ processing }) => (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={processing}
+                                    >
+                                        Add a metadata sheet
+                                    </Button>
+                                )}
+                            </Form>
+                        )
+                    }
                 >
+                    {agreement.can_ask_for_sheet && (
+                        <p className="mb-3 text-sm text-muted-foreground">
+                            A metadata sheet asks the payee who wrote each track
+                            and with which share, what it samples, whether it is
+                            a cover and how AI was used. They fill it in and
+                            confirm it under My agreements.
+                        </p>
+                    )}
                     <DeliverableList
                         deliverables={agreement.deliverables}
                         file={(deliverable) => (
@@ -366,27 +396,28 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
                     >
                         {(deliverable) => (
                             <div className="flex gap-2">
-                                {deliverable.status !== 'accepted' && (
-                                    <Form
-                                        {...AgreementController.accept.form([
-                                            agreement.id,
-                                            deliverable.id,
-                                        ])}
-                                        options={{ preserveScroll: true }}
-                                    >
-                                        {({ processing }) => (
-                                            <Button
-                                                size="sm"
-                                                disabled={processing}
-                                            >
-                                                {deliverable.status ===
-                                                'delivered'
-                                                    ? 'Accept'
-                                                    : 'Mark as received'}
-                                            </Button>
-                                        )}
-                                    </Form>
-                                )}
+                                {deliverable.status !== 'accepted' &&
+                                    (deliverable.kind !== 'metadata' ||
+                                        deliverable.status === 'delivered') && (
+                                        <Form
+                                            {...AgreementController.accept.form(
+                                                [agreement.id, deliverable.id],
+                                            )}
+                                            options={{ preserveScroll: true }}
+                                        >
+                                            {({ processing }) => (
+                                                <Button
+                                                    size="sm"
+                                                    disabled={processing}
+                                                >
+                                                    {deliverable.status ===
+                                                    'delivered'
+                                                        ? 'Accept'
+                                                        : 'Mark as received'}
+                                                </Button>
+                                            )}
+                                        </Form>
+                                    )}
                                 {(deliverable.status === 'delivered' ||
                                     deliverable.status === 'accepted') && (
                                     <FormDialog

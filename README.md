@@ -111,6 +111,11 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
 - Deliverables per agreement: the payee hands in a file for each item (master,
   artwork, texts) under My agreements, it is filed with the release, and the
   label accepts it or hands it back with a note.
+- A metadata sheet per agreement, as a deliverable that is a form: the payee
+  says for every track who wrote it and with which share, what it samples,
+  whether it is a cover and how AI was used, and confirms. The sheet is kept
+  as confirmed with a SHA-256 hash; accepting it writes composers, lyricists,
+  publishers, AI declarations, language and lyrics to the tracks.
 - The royalty contract is made from the signed shares with one click: the
   payee's and, on a remix, the original artist's.
 - An agreement is listed on the pages of its payee, contract, releases and
@@ -605,7 +610,8 @@ into it:
   Ltd (no license; only its public demo was read): the list of what a release
   still lacks before it comes out, and the mark for a recording registered
   for neighbouring rights, the warning to ask a payee by phone before paying
-  to an account they changed, and the private link to hear a release.
+  to an account they changed, the private link to hear a release, and the
+  metadata sheet an artist confirms.
 
 The marks of the platforms are from [Simple Icons](https://simpleicons.org)
 (CC0) and Wikimedia Commons; the mark of [Subvert](https://subvert.fm) is

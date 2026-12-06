@@ -13,6 +13,7 @@ use App\Models\Track;
 use App\Models\User;
 use App\Notifications\AgreementToSign;
 use App\Notifications\DeliverableReturned;
+use App\Services\Catalog\MetadataSheet;
 use App\Support\AgreementExamples;
 use App\Support\CurrentLabel;
 use App\Support\Filters;
@@ -112,6 +113,7 @@ class AgreementController extends Controller
                 'lines' => $this->lines($agreement),
                 'coverage' => $agreement->coverage(),
                 'deliverables' => $agreement->deliverables->map->toRow()->all(),
+                'can_ask_for_sheet' => $agreement->sheetBlock() === null,
                 'planned_deliverables' => $agreement->status === Agreement::DRAFT ? $agreement->deliverableLines() : [],
                 'signed_copy' => $agreement->signed_copy_name,
                 'delete_block' => $agreement->deleteBlock(),
@@ -298,6 +300,22 @@ class AgreementController extends Controller
     }
 
     /**
+     * Ask the payee for the metadata sheet of an agreement that was sent
+     * without one. An agreement that names the metadata among what is to
+     * be delivered has it from the start.
+     */
+    public function askForSheet(Agreement $agreement): RedirectResponse
+    {
+        abort_if(($reason = $agreement->sheetBlock()) !== null, 409, (string) $reason);
+
+        $agreement->deliverables()->create(['title' => 'Metadata sheet', 'kind' => AgreementDeliverable::METADATA]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Metadata sheet added. The payee fills it in under My agreements.')]);
+
+        return back();
+    }
+
+    /**
      * Take what was delivered, or mark an item as received that came
      * another way, such as a master sent by email.
      */
@@ -305,9 +323,20 @@ class AgreementController extends Controller
     {
         abort_unless($deliverable->agreement_id === $agreement->id && in_array($deliverable->status, [AgreementDeliverable::OPEN, AgreementDeliverable::DELIVERED, AgreementDeliverable::RETURNED]), 409, 'Only something not accepted yet can be accepted.');
 
-        $deliverable->update(['status' => AgreementDeliverable::ACCEPTED, 'accepted_at' => now(), 'returned_note' => null]);
+        $sheet = $deliverable->kind === AgreementDeliverable::METADATA;
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Accepted.')]);
+        // A sheet says what the payee confirmed: there is nothing to accept before they did, and none comes another way.
+        abort_if($sheet && $deliverable->status !== AgreementDeliverable::DELIVERED, 409, 'A metadata sheet is accepted once the payee has confirmed it.');
+
+        DB::transaction(function () use ($deliverable, $sheet): void {
+            $deliverable->update(['status' => AgreementDeliverable::ACCEPTED, 'accepted_at' => now(), 'returned_note' => null]);
+
+            if ($sheet) {
+                MetadataSheet::apply($deliverable);
+            }
+        });
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $sheet ? __('Accepted. The tracks now carry what the sheet says.') : __('Accepted.')]);
 
         return back();
     }

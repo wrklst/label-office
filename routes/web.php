@@ -74,6 +74,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('my-agreements/{agreement}/signed-copy', [MyAgreementController::class, 'signedCopy'])->name('my-agreements.signed-copy')->whereNumber('agreement');
         Route::post('my-agreements/{agreement}/uploads/sign', [MyAgreementController::class, 'signUpload'])->name('my-agreements.uploads.sign')->whereNumber('agreement');
         Route::post('my-agreements/{agreement}/deliverables/{deliverable}', [MyAgreementController::class, 'deliver'])->name('my-agreements.deliver')->whereNumber(['agreement', 'deliverable']);
+        Route::get('my-agreements/{agreement}/deliverables/{deliverable}/sheet', [MyAgreementController::class, 'sheet'])->name('my-agreements.sheet')->whereNumber(['agreement', 'deliverable']);
+        Route::post('my-agreements/{agreement}/deliverables/{deliverable}/sheet', [MyAgreementController::class, 'confirmSheet'])->name('my-agreements.sheet.confirm')->whereNumber(['agreement', 'deliverable']);
         Route::post('my-agreements/{agreement}/code', [MyAgreementController::class, 'code'])->middleware('throttle:5,1')->name('my-agreements.code')->whereNumber('agreement');
         Route::post('my-agreements/{agreement}/sign', [MyAgreementController::class, 'sign'])->middleware('throttle:10,1')->name('my-agreements.sign')->whereNumber('agreement');
 
@@ -138,6 +140,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::put('agreements/{agreement}/match', [AgreementController::class, 'match'])->name('agreements.match');
                 Route::post('agreements/{agreement}/signed-copy', [AgreementController::class, 'signedCopy'])->name('agreements.signed-copy.store');
                 Route::get('agreements/{agreement}/signed-copy', [AgreementController::class, 'downloadSignedCopy'])->name('agreements.signed-copy');
+                Route::post('agreements/{agreement}/deliverables/sheet', [AgreementController::class, 'askForSheet'])->name('agreements.deliverables.sheet');
                 Route::post('agreements/{agreement}/deliverables/{deliverable}/accept', [AgreementController::class, 'accept'])->name('agreements.deliverables.accept');
                 Route::post('agreements/{agreement}/deliverables/{deliverable}/return', [AgreementController::class, 'return'])->name('agreements.deliverables.return');
                 Route::get('agreements/{agreement}/pdf', [AgreementController::class, 'pdf'])->name('agreements.pdf');

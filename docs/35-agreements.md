@@ -98,6 +98,31 @@ Sending makes one item of every line. Once everyone has signed:
 
 A file that was handed back stays with the release; delete it there if you do not want it. An accepted item can no longer be replaced by the payee. To reopen it, hand it back.
 
+### The metadata sheet
+
+A line of the deliverables that names the metadata, such as `Metadata sheet for every track`, asks for no file. It becomes the **metadata sheet**: a form the payee fills in for every track the agreement is about. Those are the tracks ticked under **What it is about**, or every track of its releases where it covers them as a whole. For an agreement that was sent without such a line, **Add a metadata sheet** under **Deliverables** asks for one afterwards, once per agreement.
+
+Once everyone has signed, the payee opens it with **Fill in the sheet** under **What you deliver** and says for each track:
+
+| Part                                   | What is asked                                                                                                                                                                                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Who wrote it**                       | Every writer by the name they are registered under, whether they wrote the music, the words or both, and their share in percent. The shares of a track have to add up to 100. IPI number, society and publisher are for writers who have them. |
+| **Samples**                            | What is sampled and from which recording, a link if there is one, and whether its use is cleared. Nothing is added for a track that samples nothing.                                                                                           |
+| **This is a cover**                    | With the title of the original and who wrote it.                                                                                                                                                                                               |
+| **AI**                                 | How AI was used in the recording, in the composition and in the lyrics. Each of the three has to be answered.                                                                                                                                  |
+| **Explicit**, **Language**, **Lyrics** | As on the track.                                                                                                                                                                                                                               |
+
+The form opens with what you have on the tracks, for the payee to correct. **Same writers as the track above** copies the writers of the track before, for a release one person wrote.
+
+Example: Robin Example wrote the music of "Example Song" and Sam Sample the words. The payee enters Robin Example, Music, 50 and Sam Sample, Words, 50, answers the three questions on AI, ticks **This sheet is complete and correct** and presses **Confirm the sheet**.
+
+The sheet is kept exactly as it was confirmed, with the name of the person, the time and a SHA-256 hash, like the text of the agreement. You read it on the agreement, under the item, which reads **Confirmed**.
+
+- **Accept** writes to each track what a track has a field for: who wrote the music as its composers, who wrote the words as its lyricists, their publishers, the three declarations on AI, explicit, language and lyrics. Other credits of the track, such as its producers, stay as they are. The store ZIP, the DDEX message and the tags of the audio files take them from there.
+- Shares, IPI numbers, societies, samples and covers are written nowhere else: you read them on the sheet.
+- **Hand back** asks for the sheet again with a note. The payee opens it as they confirmed it, corrects it and confirms again. Each confirmation replaces the one before and has its own hash.
+- A sheet is accepted only after the payee confirmed it: there is no **Mark as received** for it. What an accepted sheet wrote to the tracks stays when you hand it back afterwards.
+
 ## Agreements signed outside the application
 
 On **Deals → Agreements**, drop agreements that were signed elsewhere, such as older ones on paper, on **Already signed?**: PDF, JPEG or PNG, up to 20 MB each, several at once. Each file is filed at once as an agreement of its own, named after its file. The copy is the agreement: there is no text, no hash and nothing is sent to anyone.

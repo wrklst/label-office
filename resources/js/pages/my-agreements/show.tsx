@@ -1,4 +1,4 @@
-import { Form, router, usePage } from '@inertiajs/react';
+import { Form, Link, router, usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
 import MyAgreementController from '@/actions/App/Http/Controllers/MyAgreementController';
 import {
@@ -107,7 +107,12 @@ export default function MyAgreement({ agreement }: { agreement: Agreement }) {
                         title="What you deliver"
                         description={
                             agreement.can_deliver
-                                ? 'Hand in one file for each item. The label looks at it and accepts it or hands it back with a note.'
+                                ? agreement.deliverables.some(
+                                      (deliverable) =>
+                                          deliverable.kind === 'metadata',
+                                  )
+                                    ? 'Hand in one file for each item, and fill in the metadata sheet. The label looks at each and accepts it or hands it back with a note.'
+                                    : 'Hand in one file for each item. The label looks at it and accepts it or hands it back with a note.'
                                 : agreement.status === 'signed'
                                   ? 'What this agreement asks to be delivered.'
                                   : 'You can deliver once every party has signed.'
@@ -116,7 +121,33 @@ export default function MyAgreement({ agreement }: { agreement: Agreement }) {
                         <DeliverableList deliverables={agreement.deliverables}>
                             {(deliverable) =>
                                 agreement.can_deliver &&
-                                deliverable.status !== 'accepted' && (
+                                deliverable.status !== 'accepted' &&
+                                (deliverable.kind === 'metadata' ? (
+                                    <div>
+                                        <Button
+                                            size="sm"
+                                            variant={
+                                                deliverable.sheet
+                                                    ? 'outline'
+                                                    : 'default'
+                                            }
+                                            asChild
+                                        >
+                                            <Link
+                                                href={MyAgreementController.sheet.url(
+                                                    [
+                                                        agreement.id,
+                                                        deliverable.id,
+                                                    ],
+                                                )}
+                                            >
+                                                {deliverable.sheet
+                                                    ? 'Change the sheet'
+                                                    : 'Fill in the sheet'}
+                                            </Link>
+                                        </Button>
+                                    </div>
+                                ) : (
                                     <FileDrop
                                         url={MyAgreementController.deliver.url([
                                             agreement.id,
@@ -133,7 +164,7 @@ export default function MyAgreement({ agreement }: { agreement: Agreement }) {
                                                 : 'Drop the file'
                                         }
                                     />
-                                )
+                                ))
                             }
                         </DeliverableList>
                     </Panel>

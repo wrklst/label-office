@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ReleaseFileKind;
+use App\Http\Requests\MetadataSheetRequest;
 use App\Models\Agreement;
 use App\Models\AgreementDeliverable;
 use App\Models\Label;
 use App\Models\LoginCode;
 use App\Notifications\AgreementSigned;
 use App\Notifications\AgreementSigningCode;
+use App\Services\Catalog\MetadataSheet;
 use App\Services\Releases\ReleaseFileStore;
 use App\Support\DirectUploads;
 use App\Support\IncomingFile;
@@ -126,7 +128,8 @@ class MyAgreementController extends Controller
 
         abort_unless($this->canDeliver($agreement, $request), 403);
 
-        $deliverable = $agreement->deliverables()->findOrFail($deliverable);
+        // A metadata sheet is filled in, not sent as a file.
+        $deliverable = $agreement->deliverables()->where('kind', AgreementDeliverable::FILE)->findOrFail($deliverable);
 
         abort_if($deliverable->status === AgreementDeliverable::ACCEPTED, 409, 'This was accepted and cannot be replaced.');
 
@@ -239,6 +242,57 @@ class MyAgreementController extends Controller
         abort_if($agreement->capacitiesOf($request->user()) === [], 404);
 
         return $agreement;
+    }
+
+    /**
+     * The metadata sheet of an agreement, to fill in: what the payee
+     * confirmed last, or for a first time what the label has on the tracks.
+     */
+    public function sheet(Request $request, int $agreement, int $deliverable): Response
+    {
+        [$agreement, $deliverable] = $this->openSheet($request, $agreement, $deliverable);
+
+        return Inertia::render('my-agreements/sheet', [
+            'agreement' => [...$agreement->only(['id', 'name']), 'label' => Label::query()->whereKey($agreement->label_id)->value('name')],
+            'deliverable' => $deliverable->only(['id', 'title', 'status', 'returned_note']),
+            'tracks' => MetadataSheet::draft($agreement, $deliverable),
+        ]);
+    }
+
+    /**
+     * The payee confirms the sheet: it is kept as it was confirmed, with
+     * its hash, for the label to accept or hand back.
+     */
+    public function confirmSheet(MetadataSheetRequest $request, int $agreement, int $deliverable): RedirectResponse
+    {
+        [$agreement, $deliverable] = $this->openSheet($request, $agreement, $deliverable);
+
+        if (! MetadataSheet::confirm($deliverable, $agreement, (array) $request->validated('tracks'), $request->user())) {
+            throw ValidationException::withMessages(['tracks' => 'The sheet has to name every track of the agreement and no other. Open it again.']);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Metadata sheet confirmed.')]);
+
+        return to_route('my-agreements.show', $agreement->id);
+    }
+
+    /**
+     * A metadata sheet the user may fill in right now: of an agreement
+     * they deliver for, and not accepted yet.
+     *
+     * @return array{Agreement, AgreementDeliverable}
+     */
+    private function openSheet(Request $request, int $agreement, int $deliverable): array
+    {
+        $agreement = $this->find($request, $agreement);
+
+        abort_unless($this->canDeliver($agreement, $request), 403);
+
+        $deliverable = $agreement->deliverables()->where('kind', AgreementDeliverable::METADATA)->findOrFail($deliverable);
+
+        abort_if($deliverable->status === AgreementDeliverable::ACCEPTED, 409, 'This was accepted and cannot be replaced.');
+
+        return [$agreement, $deliverable];
     }
 
     /**
