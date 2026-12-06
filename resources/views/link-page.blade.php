@@ -273,7 +273,8 @@
                     now.textContent = title(current);
                     seek.disabled = !loaded;
                     seek.value = length() > 0 ? position / length() * 1000 : 0;
-                    time.textContent = clock(position) + (length() > 0 ? ' / ' + clock(length()) : '');
+                    // The whole length to the nearest second, as the list of tracks has it.
+                    time.textContent = clock(position) + (length() > 0 ? ' / ' + clock(Math.round(length())) : '');
                 }
 
                 function play() {
