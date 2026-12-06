@@ -114,14 +114,18 @@ test('what the payees get comes in after the page, and again for what the report
     $track->update(['contract_id' => $contract->id]);
     // Of the 18 the payee earned, 6 were advanced.
     Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '-6', 'timestamp' => '2026-01-10', 'paid_timestamp' => '2026-01-10']);
+    // And 7 are owed beyond the earnings, on no release: a row only the shares know of.
+    Transaction::factory()->create(['label_id' => $label->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '7', 'timestamp' => '2026-06-01', 'paid_timestamp' => '2026-06-01']);
     $this->actingAs(labelAdmin($label));
 
     visit('/reports')
-        ->waitForText('of that still owed')
+        ->waitForText('still owed to them')
         ->assertSeeIn('[data-shares]', '€18.00')
-        ->assertSeeIn('[data-shares]', '€12.00')
+        ->assertSeeIn('[data-shares]', '€19.00')
         ->assertSeeIn('[data-shares]', '€54.00')
         ->assertSeeIn("[data-catalogue=\"release\"] [data-row=\"{$release->id}\"]", '€12.00')
+        ->assertSeeIn('[data-catalogue="release"] [data-row="null"]', 'No release')
+        ->assertSeeIn('[data-catalogue="release"] [data-row="null"]', '€7.00')
         // Spotify paid 18 of the 72: a quarter of the share, and of what is still owed.
         ->click('[data-platform="spotify"] button')
         ->waitForText('€4.50 of it')

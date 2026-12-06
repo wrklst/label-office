@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Artist;
+use App\Models\Contract;
 use App\Models\ContractSplit;
 use App\Models\DataImport;
 use App\Models\Label;
@@ -15,6 +16,7 @@ use App\Services\Royalties\PayoutService;
 use App\Services\Royalties\ProfitabilityReport;
 use App\Services\Royalties\RoyaltyCalculator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('a platform is one whatever statements call it, with what a stream and a download paid', function () {
@@ -243,6 +245,97 @@ test('what the label has not been paid yet is earned but not owed, and recoups n
 
     expect($figures())->toMatchArray(['payee_share' => 70.0, 'still_owed' => 0.0])
         ->and((float) app(RoyaltyCalculator::class)->forPeriod($period)['totals']['outstanding'])->toBe(0.0);
+});
+
+test('within a month what reached the label first is covered first, day by day', function () {
+    ['label' => $label, 'payee' => $payee, 'release' => $release, 'track' => $track] = royaltyScenario();
+    $later = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'contract_id' => $track->contract_id, 'name' => 'Example Later Track']);
+    // Paid ten days after the 100 of the scenario, in the same month: a share of 30 after one of 50.
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'track_id' => $later->id, 'total' => '60', 'timestamp' => '2026-01-31', 'paid_timestamp' => '2026-02-25']);
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '-60', 'paid_timestamp' => '2026-03-01']);
+    $transactions = fn () => Transaction::query()->where('label_id', $label->id);
+    $shares = app(ProfitabilityReport::class)->shares($label, $transactions(), 'paid_timestamp');
+    $owed = fn (string $by) => collect(IncomeReport::catalogue($transactions(), null, $by, 'paid_timestamp', $shares))->pluck('still_owed', 'id')->all();
+
+    // The advance of 60 takes the 50 of the 15th and 10 of the 30 of the 25th; by the month each would have lost three quarters.
+    expect($owed('track'))->toBe([$track->id => 0.0, $later->id => 20.0])
+        ->and($owed('month'))->toBe(['2026-02' => 20.0]);
+});
+
+test('what a payee is owed beyond their earnings is on the release and the month of its transfer, and is paid first when it came first', function () {
+    ['label' => $label, 'payee' => $payee, 'release' => $release, 'period' => $period] = royaltyScenario();
+    // An opening balance from another system, on no release, and money the payee paid back on the release.
+    Transaction::factory()->create(['label_id' => $label->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'category' => 'Previous Balance', 'total' => '40', 'timestamp' => '2026-01-10', 'paid_timestamp' => '2026-01-10']);
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '5', 'timestamp' => '2026-03-05', 'paid_timestamp' => '2026-03-05']);
+    $transactions = fn () => Transaction::query()->where('label_id', $label->id);
+    $shares = fn (?Closure $narrowed = null) => app(ProfitabilityReport::class)->shares($label, ($narrowed ?? fn (Builder $all): Builder => $all)($transactions()));
+    $owed = fn (string $by) => collect(IncomeReport::catalogue($transactions(), null, $by, 'timestamp', $shares()))->pluck('still_owed', 'id')->all();
+    $outstanding = fn (): float => (float) app(RoyaltyCalculator::class)->forPeriod($period)['totals']['outstanding'];
+
+    // The release earned the payee 50; beside it stand the 5 paid back on it and, on no release, the 40 brought along.
+    expect($owed('release'))->toBe([$release->id => 55.0, '' => 40.0])
+        ->and($owed('month'))->toBe(['2026-03' => 5.0, '2026-01' => 90.0])
+        ->and(IncomeReport::figures($transactions(), null, $shares()))->toMatchArray(['payee_share' => 50.0, 'still_owed' => 95.0, 'label_result' => 50.0])
+        ->and($outstanding())->toBe(95.0)
+        // Nothing but a share has the report of a selection the transfers are not in.
+        ->and(IncomeReport::shared($shares(fn (Builder $all): Builder => $all->where('type', 'income'))))->toBe(['payee_share' => 50.0, 'still_owed' => 50.0]);
+
+    // A payout of 60 takes the opening balance, which came first, and 20 of the earnings.
+    app(PayoutService::class)->record($period, $payee, '60', '2026-04-10');
+
+    expect($owed('release'))->toBe([$release->id => 35.0, '' => 0.0])
+        ->and($outstanding())->toBe(35.0);
+});
+
+test('the paid lines the ledgers are read from are kept until a line, or what a line takes its contract from, changes', function () {
+    // As on a real store: what is kept is written out and read back, and no object comes back from it.
+    config(['cache.stores.array.serialize' => true]);
+    ['label' => $label, 'payee' => $payee, 'contract' => $contract, 'release' => $release, 'track' => $track] = royaltyScenario();
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '-30']);
+    $scans = 0;
+    // The ledgers are read from the lines of the whole label; a selection is read as a table of its own.
+    DB::listen(function ($query) use (&$scans): void {
+        $scans += preg_match('/as paid_on from .transactions. as .t./', $query->sql);
+    });
+    $owed = fn (): float => IncomeReport::shared(app(ProfitabilityReport::class)->shares($label, Transaction::query()->where('label_id', $label->id)))['still_owed'];
+
+    expect([$owed(), $owed(), $scans])->toBe([20.0, 20.0, 1]);
+
+    // A new line, a changed one, and a track under another contract are each read at once.
+    $line = Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'track_id' => $track->id, 'total' => '20']);
+
+    expect([$owed(), $scans])->toBe([30.0, 2]);
+
+    $this->travel(5)->seconds();
+    $line->update(['total' => '40', 'converted_total' => '40']);
+
+    expect([$owed(), $scans])->toBe([40.0, 3]);
+
+    $this->travel(5)->seconds();
+    $quarter = Contract::factory()->create(['label_id' => $label->id]);
+    ContractSplit::factory()->create(['contract_id' => $quarter->id, 'payee_id' => $payee->id, 'split_amount' => '0.25']);
+    $track->update(['contract_id' => $quarter->id]);
+
+    expect([$owed(), $scans])->toBe([5.0, 4])
+        // What is read fresh every time needs no new reading of the lines: a split.
+        ->and($contract->id)->not->toBe($quarter->id);
+
+    ContractSplit::query()->where('contract_id', $quarter->id)->update(['split_amount' => '0.5']);
+
+    expect([$owed(), $scans])->toBe([40.0, 4]);
+});
+
+test('entries of one recording are one row under the first the label has of it, whatever the selection holds, and the shares alone name the same row', function () {
+    ['label' => $label, 'release' => $release, 'track' => $track] = royaltyScenario();
+    $again = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'contract_id' => $track->contract_id, 'name' => 'Example Track (again)', 'isrc' => $track->isrc]);
+    Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'track_id' => $again->id, 'total' => '20', 'timestamp' => '2026-03-10']);
+    $march = fn () => Transaction::query()->where('label_id', $label->id)->where('timestamp', '>=', '2026-03-01');
+    $shares = app(ProfitabilityReport::class)->shares($label, $march());
+
+    // Only the later entry has lines in March: the row is still the first entry's.
+    expect(array_column(IncomeReport::catalogue($march(), null, 'track', 'timestamp'), 'income', 'id'))->toBe([$track->id => 20.0])
+        ->and(IncomeReport::catalogue(null, null, 'track', 'timestamp', $shares))->toHaveCount(1)
+        ->and(IncomeReport::catalogue(null, null, 'track', 'timestamp', $shares)[0])->toMatchArray(['id' => $track->id, 'label' => 'Example Track', 'payee_share' => 10.0, 'still_owed' => 10.0, 'income' => 0.0]);
 });
 
 test('what earned most comes with its last twelve months and whether it still moves', function () {

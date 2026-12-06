@@ -119,7 +119,7 @@ class RoyaltyCalculator
             $lineFractions = [];
             $detailFractions = [];
 
-            foreach ($splits[$row['contract_id']] ?? [] as $split) {
+            foreach ($splits[$row['contract_id'] ?? 0] ?? [] as $split) {
                 if ($split['countries'] !== null && ! in_array($row['region'], $split['countries'], true)) {
                     continue;
                 }

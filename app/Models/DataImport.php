@@ -247,7 +247,8 @@ class DataImport extends Model
             $transactions->where(fn ($lines) => $paidOn === null
                 ? $lines->whereNotNull('paid_timestamp')
                 : $lines->whereNull('paid_timestamp')->orWhereDate('paid_timestamp', '!=', $paidOn))
-                ->update(['paid_timestamp' => $paidOn]);
+                // The lines changed: what is kept of them elsewhere goes by when they last did.
+                ->update(['paid_timestamp' => $paidOn, 'updated_at' => now()]);
         }
     }
 

@@ -238,9 +238,12 @@ test('a statement counts from the day its invoice is paid and in no period befor
     expect($paidOn($q1))->toBeNull()->and($paidOn($paidOut))->toBe('2026-01-15');
     $this->get(route('data-imports.show', $q1))->assertInertia(fn (Assert $page) => $page->where('invoicing.counts_from', null));
 
+    $this->travel(5)->seconds();
     $this->put(route('invoices.update', Invoice::query()->sole()), ['paid_on' => '2026-12-03'])->assertSessionHasNoErrors();
 
-    expect($paidOn($q1))->toBe('2026-12-03');
+    expect($paidOn($q1))->toBe('2026-12-03')
+        // The line says that it changed: what is kept of the lines for the reports goes by that.
+        ->and(Transaction::query()->withoutGlobalScopes()->where('data_import_id', $q1->id)->sole()->updated_at->toDateTimeString())->toBe(now()->toDateTimeString());
 
     $this->put(route('label-settings.update'), ['name' => $this->label->name, 'currency' => 'EUR', 'hold_until_invoice_paid' => false])->assertSessionHasNoErrors();
 

@@ -263,12 +263,25 @@ class IncomeReport
         $figures['plays'] = $plays === null ? null : (int) $plays->clone()->sum('plays');
 
         if ($shares !== null) {
-            $figures['payee_share'] = self::sum(0.0, array_sum(array_map(fn (array $share): float => (float) $share['payee_share'], $shares)));
-            $figures['still_owed'] = self::sum(0.0, array_sum(array_map(fn (array $share): float => (float) $share['still_owed'], $shares)));
+            $figures = [...$figures, ...self::shared($shares)];
             $figures['label_result'] = self::sum($figures['net'], -$figures['payee_share']);
         }
 
         return $figures;
+    }
+
+    /**
+     * What the payees get of a whole selection and what of it is still owed.
+     *
+     * @param  list<Share>  $shares
+     * @return array{payee_share: float, still_owed: float}
+     */
+    public static function shared(array $shares): array
+    {
+        return [
+            'payee_share' => self::sum(0.0, array_sum(array_map(fn (array $share): float => (float) $share['payee_share'], $shares))),
+            'still_owed' => self::sum(0.0, array_sum(array_map(fn (array $share): float => (float) $share['still_owed'], $shares))),
+        ];
     }
 
     /**
@@ -281,28 +294,36 @@ class IncomeReport
      * of a track on several releases for each of those, so such rows add
      * up to more than the selection: its own total is figures().
      *
-     * @param  Builder<Transaction>  $transactions
+     * @param  Builder<Transaction>|null  $transactions  Without them the rows are those the shares have, with nothing but the shares in them: what the page asks for once it is shown.
      * @param  Builder<PlayCount>|null  $plays
      * @param  'release'|'track'|'artist'|'month'|'year'  $by
      * @param  'timestamp'|'paid_timestamp'  $dateColumn
      * @param  list<Share>|null  $shares  What the payees get of the selection, read by the same date column; a row then says what the label keeps of its net.
      * @return list<Row>
      */
-    public static function catalogue(Builder $transactions, ?Builder $plays, string $by, string $dateColumn = 'timestamp', ?array $shares = null): array
+    public static function catalogue(?Builder $transactions, ?Builder $plays, string $by, string $dateColumn = 'timestamp', ?array $shares = null): array
     {
         $dated = in_array($by, ['month', 'year'], true);
         $month = self::month($dateColumn);
         $counted = self::month('play_counts.period_end');
         // ponytail: every group of the selection is read and folded here; group and page in the database once a label has tens of thousands of tracks.
-        $booked = $transactions->clone()->whereIn('type', ['income', 'expense'])->whereNotNull('converted_total')->toBase()
+        $booked = $transactions === null ? collect() : $transactions->clone()->whereIn('type', ['income', 'expense'])->whereNotNull('converted_total')->toBase()
             ->selectRaw(($dated ? "{$month} as month" : 'release_id, track_id').', type, format, SUM(converted_total) as total, SUM(quantity) as units')
             ->groupByRaw(($dated ? $month : 'release_id, track_id').', type, format')->get();
         $played = $plays === null ? collect() : $plays->clone()->toBase()
             ->selectRaw(($dated ? "{$counted} as month" : 'track_id').', SUM(plays) as plays')->groupByRaw($dated ? $counted : 'track_id')->get();
 
         // Looked up by id; 0 stands for "none", which no record has.
-        $tracks = $dated ? [] : DB::table('tracks')->whereIn('id', $booked->pluck('track_id')->concat($played->pluck('track_id'))->filter()->unique())
-            ->orderBy('id')->get(['id', 'name', 'isrc', 'artist_id'])->keyBy('id')->all();
+        $tracks = $dated ? [] : DB::table('tracks')->whereIn('id', $booked->pluck('track_id')->concat($played->pluck('track_id'))->concat(array_column($shares ?? [], 'track_id'))->filter()->unique())
+            ->get(['id', 'name', 'isrc', 'artist_id', 'label_id'])->keyBy('id')->all();
+
+        if ($by === 'track') {
+            // The first entry of a recording is the first the label has of it, not the first in this selection: a row keeps its place whatever the report is narrowed to, and whichever request reads it.
+            $tracks += DB::table('tracks')->whereIn('label_id', array_unique(array_column($tracks, 'label_id')))->whereIn('isrc', array_filter(array_column($tracks, 'isrc')))
+                ->get(['id', 'name', 'isrc', 'artist_id', 'label_id'])->keyBy('id')->all();
+        }
+
+        ksort($tracks);
         // Entries of one recording that were not merged are one row, under the first of them.
         $recording = [];
 
@@ -312,7 +333,7 @@ class IncomeReport
 
         $of = fn (?int $track): ?int => isset($tracks[$track ?? 0]) ? $recording[$tracks[$track]->isrc ?? "track {$track}"] : null;
         $onReleases = $by === 'release' ? self::linked('release_track', 'track_id', 'release_id', array_keys($tracks)) : [];
-        $releases = DB::table('releases')->whereIn('id', $dated ? [] : $booked->pluck('release_id')->concat(array_merge(...array_values($onReleases)))->filter()->unique())
+        $releases = DB::table('releases')->whereIn('id', $dated ? [] : $booked->pluck('release_id')->concat(array_merge(...array_values($onReleases)))->concat(array_column($shares ?? [], 'release_id'))->filter()->unique())
             ->get(['id', 'name', 'catalog_number', 'artist_id'])->keyBy('id')->all();
         $onTrack = $by === 'artist' ? self::linked('artist_track', 'track_id', 'artist_id', array_keys($tracks)) : [];
         $onRelease = $by === 'artist' ? self::linked('artist_release', 'release_id', 'artist_id', array_keys($releases)) : [];

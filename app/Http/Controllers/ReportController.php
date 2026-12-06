@@ -44,9 +44,6 @@ class ReportController extends Controller
     /** The groups of columns the catalogue can show; the page switches them and an export names those it wants as `columns`. */
     public const array COLUMNS = ['streams', 'downloads', 'other', 'costs', 'shares'];
 
-    /** What the shares add to the main figures and to a row of the catalogue. */
-    private const array SHARED = ['payee_share', 'still_owed', 'label_result'];
-
     /** How many rows of the catalogue a PDF lists. */
     private const int PRINTED = 200;
 
@@ -64,21 +61,30 @@ class ReportController extends Controller
     }
 
     /**
-     * What the payees get of the selection, what of that is still owed to
-     * them and what the label keeps: for the selection as a whole under
-     * `figures`, and for every row of its catalogue under `rows`, by the
-     * `id` of the row. The report itself leaves these empty and its page
-     * asks for them here once it is shown; the selection and `by` are
-     * given as for the report.
+     * What the payees get of the selection and what of that is still owed
+     * to them: for the selection as a whole under `figures`, and for the
+     * rows of its catalogue under `rows`, by the `id` of the row. The
+     * report itself leaves these empty and its page asks for them here
+     * once it is shown; the selection and `by` are given as for the report.
+     *
+     * A row the report has and this has not is one with no share. A row
+     * only this has, with its `label` and `hint`, holds nothing else:
+     * what a payee is owed beyond their earnings, where nothing was
+     * earned. What the label keeps of a row or of the selection is its
+     * net less the `payee_share`.
      */
-    public function shares(Request $request): JsonResponse
+    public function shares(Request $request, CurrentLabel $currentLabel): JsonResponse
     {
+        $label = $currentLabel->get() ?? abort(404);
         $selection = Selection::fromRequest($request);
-        ['figures' => $figures, 'rows' => $rows] = self::catalogue($selection, self::grouping($request, $selection), true);
+        $column = $selection->range->column();
+        $shares = app(ProfitabilityReport::class)->shares($label, $selection->transactions(), $column);
+        // Only the shares are read: the figures and the rows they belong to are on the page that asks.
+        $rows = IncomeReport::catalogue(null, null, self::grouping($request, $selection), $column, $shares);
 
         return response()->json([
-            'figures' => Arr::only($figures, self::SHARED),
-            'rows' => array_map(fn (array $row): array => Arr::only($row, ['id', ...self::SHARED]), $rows),
+            'figures' => IncomeReport::shared($shares),
+            'rows' => array_map(fn (array $row): array => Arr::only($row, ['id', 'label', 'hint', 'payee_share', 'still_owed']), $rows),
         ]);
     }
 
@@ -215,7 +221,7 @@ class ReportController extends Controller
         $column = $selection->range->column();
         $label = app(CurrentLabel::class)->get();
         // Worked out once, by the rules of the profitability report and the statements, for the figures and the rows alike.
-        // It reads every line of the selection and, for what is still owed, every line of the label: the slowest part of a report, which is why the page asks for it apart.
+        // It reads every line of the selection again, apart by track, month and paid day: the slowest part of a report, which is why the page asks for it apart.
         $shares = $withShares && $label !== null ? app(ProfitabilityReport::class)->shares($label, $selection->transactions(), $column) : null;
 
         return [

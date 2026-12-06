@@ -168,13 +168,20 @@ test('the page is shown without the shares, which it asks for apart: what the pa
         ->where('figures.net', 100)->where('figures.payee_share', null)->where('figures.still_owed', null)->where('figures.label_result', null)
         ->where('rows.0.id', $release->id)->where('rows.0.payee_share', null)->where('rows.0.label_result', null));
 
-    $shared = ['payee_share' => 50.0, 'still_owed' => 30.0, 'label_result' => 50.0];
+    $shared = ['payee_share' => 50.0, 'still_owed' => 30.0];
 
-    $this->getJson(route('reports.shares'))->assertOk()->assertExactJson(['figures' => $shared, 'rows' => [['id' => $release->id, ...$shared]]]);
+    $this->getJson(route('reports.shares'))->assertOk()->assertExactJson(['figures' => $shared, 'rows' => [['id' => $release->id, 'label' => 'Example Release', 'hint' => 'Example Artist', ...$shared]]]);
     // The rows are those of the report asked for the same way.
-    $this->getJson(route('reports.shares', ['release' => $release->id]))->assertExactJson(['figures' => $shared, 'rows' => [['id' => $track->id, ...$shared]]]);
-    $this->getJson(route('reports.shares', ['by' => 'month', 'from' => '2026-02-01']))
-        ->assertExactJson(['figures' => ['payee_share' => 0.0, 'still_owed' => 0.0, 'label_result' => 0.0], 'rows' => []]);
+    $this->getJson(route('reports.shares', ['release' => $release->id]))->assertExactJson(['figures' => $shared, 'rows' => [['id' => $track->id, 'label' => 'Example Track', 'hint' => 'Example Artist', ...$shared]]]);
+    $this->getJson(route('reports.shares', ['by' => 'month', 'from' => '2026-02-01']))->assertExactJson(['figures' => ['payee_share' => 0.0, 'still_owed' => 0.0], 'rows' => []]);
+
+    // What the payee is owed beyond their earnings is a row of its own where nothing was earned, named for the page to show.
+    Transaction::factory()->create(['label_id' => $label->id, 'payee_id' => $payee->id, 'type' => 'transfer', 'total' => '15', 'paid_timestamp' => '2026-03-01']);
+
+    $this->getJson(route('reports.shares'))->assertExactJson(['figures' => ['payee_share' => 50.0, 'still_owed' => 45.0], 'rows' => [
+        ['id' => $release->id, 'label' => 'Example Release', 'hint' => 'Example Artist', 'payee_share' => 50.0, 'still_owed' => 30.0],
+        ['id' => null, 'label' => 'No release', 'hint' => null, 'payee_share' => 0.0, 'still_owed' => 15.0],
+    ]]);
 });
 
 test('the groups of columns a person switched off are remembered with their account', function () {

@@ -117,7 +117,7 @@
         @if ($shared)
             <tr>
                 <td><small>Payee share</small><br><span class="value">{{ $money($figures['payee_share']) }}</span><br><small>of the net, under the contracts</small></td>
-                <td><small>Still owed</small><br><span class="value">{{ $money($figures['still_owed']) }}</span><br><small>of the share, after advances and payouts</small></td>
+                <td><small>Still owed</small><br><span class="value">{{ $money($figures['still_owed']) }}</span><br><small>to the payees, after advances and payouts</small></td>
                 <td><small>Label keeps</small><br><span class="value">{{ $money($figures['label_result']) }}</span><br><small>the net less the payee share</small></td>
                 <td></td>
             </tr>
@@ -218,7 +218,7 @@
             <p class="note">{{ $filters['by'] === 'artist' ? 'Music with several artists counts for each of them' : 'The plays of a track on several releases count for each of them' }}, so the rows can add up to more than the selection.</p>
         @endif
         @if ($shared)
-            <p class="note">Payee share is what the payees get of the net under their contracts. Still owed is what of it was not paid on the day of this report: advances, the payees' part of expenses and payouts are set against the earliest earnings of each payee first, and income the label has not been paid yet is not owed. Label keeps is the net less the payee share.</p>
+            <p class="note">Payee share is what the payees get of the net under their contracts. Still owed is what the payees still have to get on the day of this report: advances, the payees' part of expenses and payouts are set against what each payee took in first, by the day it was paid, and income the label has not been paid yet is not owed. An opening balance or money a payee paid back is owed on the release it is booked on. Label keeps is the net less the payee share.</p>
         @endif
     @endif
 </body>

@@ -99,7 +99,7 @@ export type Figures = {
     downloads: number;
     download_total: number;
     plays: number | null;
-    /** What the payees get of the net under their contracts, what of that is not paid yet, and what the label keeps of the net. Null where shares are not worked out. */
+    /** What the payees get of the net under their contracts, what they are still owed, and what the label keeps of the net. Null where shares are not worked out. */
     payee_share: number | null;
     still_owed: number | null;
     label_result: number | null;
@@ -124,12 +124,16 @@ export type CatalogueRow = {
     label_result: number | null;
 };
 
-type Shared = 'payee_share' | 'still_owed' | 'label_result';
+type Shared = { payee_share: number; still_owed: number };
 
-/** What the shares add to the figures of a selection and to the rows of its catalogue. */
+/**
+ * What the shares add to the figures of a selection and to the rows of
+ * its catalogue. A row the page has and this has not is one with no
+ * share; a row only this has holds nothing but what is still owed.
+ */
 export type Shares = {
-    figures: Pick<Figures, Shared>;
-    rows: Pick<CatalogueRow, 'id' | Shared>[];
+    figures: Shared;
+    rows: (Pick<CatalogueRow, 'id' | 'label' | 'hint'> & Shared)[];
 };
 
 /**
@@ -181,10 +185,41 @@ export function withShares(
     }
 
     const of = new Map(shares.rows.map((row) => [String(row.id), row]));
+    const known = new Set(rows.map((row) => String(row.id)));
+    const counted = rows.some((row) => row.plays !== null);
+    // What the label keeps is the net less the share, rounded as the report adds money up.
+    const shared = (net: number, share?: Shared) => ({
+        payee_share: share?.payee_share ?? 0,
+        still_owed: share?.still_owed ?? 0,
+        label_result: Math.round((net - (share?.payee_share ?? 0)) * 1e4) / 1e4,
+    });
 
     return {
-        figures: { ...figures, ...shares.figures },
-        rows: rows.map((row) => ({ ...row, ...of.get(String(row.id)) })),
+        figures: { ...figures, ...shared(figures.net, shares.figures) },
+        rows: [
+            ...rows.map((row) => ({
+                ...row,
+                ...shared(row.net, of.get(String(row.id))),
+            })),
+            // What a payee is owed beyond their earnings can be where nothing was earned.
+            ...shares.rows
+                .filter((row) => !known.has(String(row.id)))
+                .map((row) => ({
+                    id: row.id,
+                    label: row.label,
+                    hint: row.hint,
+                    plays: counted ? 0 : null,
+                    streams: 0,
+                    stream_total: 0,
+                    downloads: 0,
+                    download_total: 0,
+                    other_total: 0,
+                    income: 0,
+                    expense: 0,
+                    net: 0,
+                    ...shared(0, row),
+                })),
+        ],
     };
 }
 
@@ -1464,10 +1499,9 @@ export function KeyFigures({
                             <span data-shares>
                                 <Amount value={figures.payee_share} /> of it the
                                 payees' share,{' '}
-                                <Amount value={figures.still_owed} /> of that
-                                still owed;{' '}
-                                <Amount value={figures.label_result} /> the
-                                label keeps
+                                <Amount value={figures.still_owed} /> still owed
+                                to them; <Amount value={figures.label_result} />{' '}
+                                the label keeps
                             </span>
                         )
                     )
@@ -1805,7 +1839,7 @@ export function Catalogue({
                                     {head(
                                         'still_owed',
                                         'Still owed',
-                                        'What the payees still have to get of their share, after advances, expenses and payouts. Income the label has not been paid yet is not owed',
+                                        'What the payees still have to get, after advances, expenses and payouts. Income the label has not been paid yet is not owed',
                                     )}
                                     {head('label_result', 'Label keeps')}
                                 </>
