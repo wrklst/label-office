@@ -30,7 +30,7 @@ class RecordingMerge
     ];
 
     /** Details the track that stays takes over when it has none of its own. */
-    private const array FILLED = ['artist_id', 'iswc', 'duration', 'version', 'genre', 'language', 'explicit', 'bpm', 'musical_key', 'preview_start', 'p_line', 'credits', 'lyrics', 'researched_at', 'ai_recording', 'ai_composition', 'ai_lyrics'];
+    private const array FILLED = ['artist_id', 'iswc', 'duration', 'version', 'genre', 'language', 'explicit', 'bpm', 'musical_key', 'preview_start', 'p_line', 'credits', 'lyrics', 'researched_at', 'ai_recording', 'ai_composition', 'ai_lyrics', 'registered_on'];
 
     /**
      * @return list<string> One line per merged recording.

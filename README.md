@@ -145,6 +145,12 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   language, ℗/© lines, pre-order and original release dates, platforms not to
   deliver to and territories, declarations on the use of AI in artwork,
   recording, composition and lyrics, press release, key facts and to-dos.
+- Before a release comes out, the dashboard, the list of releases and the
+  release's page say what it still lacks: catalog number, UPC, cover, tracks,
+  ISRCs, audio, contracts, the declarations on AI.
+- A mark per track for the day it was registered for neighbouring rights, set
+  for many tracks at once, with a filter for the tracks that are out and not
+  registered and a line on the dashboard.
 - Files per release (cover, audio masters, artwork, documents), on the server
   or in an S3-compatible bucket, served only to signed-in admins of the label.
 - A profile per artist for a website of the label: whether they are on the
@@ -585,6 +591,10 @@ into it:
   opened filled in, and how it returns to the page that opened it.
 - [MagicISRC](https://github.com/kepstin/magicisrc) by Calvin Walton: how ISRCs
   are handed over for a release on MusicBrainz.
+- [Leviathan](https://leviathan.refractionslabel.com) by Refractions Label
+  Ltd (no license; only its public demo was read): the list of what a release
+  still lacks before it comes out, and the mark for a recording registered
+  for neighbouring rights.
 
 The marks of the platforms are from [Simple Icons](https://simpleicons.org)
 (CC0) and Wikimedia Commons; the mark of [Subvert](https://subvert.fm) is

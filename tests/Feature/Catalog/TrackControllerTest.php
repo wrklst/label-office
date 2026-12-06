@@ -231,3 +231,63 @@ test('the track list of one release carries the numbers the tracks have on that 
     $this->actingAs($admin)->get(route('tracks.index', ['release' => $single->id]))
         ->assertInertia(fn (Assert $page) => $page->where('tracks.data.0.track_number', 1));
 });
+
+test('several tracks are marked as registered for neighbouring rights at once, and unmarked with an empty date', function () {
+    $label = currentLabel();
+    [$first, $second, $untouched] = Track::factory()->count(3)->create(['label_id' => $label->id]);
+
+    $this->actingAs(labelAdmin($label))
+        ->put(route('tracks.registered'), ['ids' => [$first->id, $second->id], 'registered_on' => '2026-11-30'])
+        ->assertSessionHasNoErrors();
+
+    expect($first->refresh()->registered_on?->toDateString())->toBe('2026-11-30')
+        ->and($second->refresh()->registered_on?->toDateString())->toBe('2026-11-30')
+        ->and($untouched->refresh()->registered_on)->toBeNull();
+
+    $this->put(route('tracks.registered'), ['ids' => [$first->id], 'registered_on' => ''])->assertSessionHasNoErrors();
+
+    expect($first->refresh()->registered_on)->toBeNull();
+});
+
+test('a track of another label cannot be marked as registered', function () {
+    $foreign = Track::factory()->create();
+
+    $this->actingAs(labelAdmin(currentLabel()))
+        ->put(route('tracks.registered'), ['ids' => [$foreign->id], 'registered_on' => '2026-11-30'])
+        ->assertSessionHasErrors('ids.0');
+
+    expect($foreign->refresh()->registered_on)->toBeNull();
+});
+
+test('the track dialog saves the day a track was registered', function () {
+    $label = currentLabel();
+    $track = Track::factory()->create(['label_id' => $label->id]);
+
+    $this->actingAs(labelAdmin($label))
+        ->put(route('tracks.update', $track), ['name' => $track->name, 'registered_on' => '2026-11-30'])
+        ->assertSessionHasNoErrors();
+
+    expect($track->refresh()->registered_on?->toDateString())->toBe('2026-11-30');
+});
+
+test('the track list can be narrowed to the tracks that are out and not registered, and the dashboard counts them once a label marks registrations', function () {
+    $this->travelTo('2026-12-06 09:00:00');
+    $label = currentLabel();
+    $out = Release::factory()->create(['label_id' => $label->id, 'released_on' => '2026-11-01']);
+    $coming = Release::factory()->create(['label_id' => $label->id, 'released_on' => '2027-01-15']);
+    $open = Track::factory()->create(['label_id' => $label->id, 'release_id' => $out->id, 'name' => 'Open Track']);
+    $registered = Track::factory()->create(['label_id' => $label->id, 'release_id' => $out->id]);
+    Track::factory()->create(['label_id' => $label->id, 'release_id' => $coming->id]);
+    $admin = labelAdmin($label);
+
+    $this->actingAs($admin)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('attention.not_registered', 0));
+
+    $registered->update(['registered_on' => '2026-11-30']);
+
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('attention.not_registered', 1));
+    $this->get(route('tracks.index', ['not_registered' => 1]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('tracks.data', 1)
+            ->where('tracks.data.0.id', $open->id)
+            ->where('filters.not_registered', true));
+});

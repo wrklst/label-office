@@ -25,6 +25,7 @@ Open **Catalog → Tracks**. The list shows 50 tracks per page, ordered by title
 - **All releases** narrows the list to one release; the track and disc number shown and edited are then those on that release.
 - **All artists** narrows the list to the tracks an artist is on, as main artist or in a further credit.
 - **Without contract** lists the tracks that have no contract, including a recording that has none on one of its releases.
+- **Out, not registered** lists the tracks whose first release is out and that are not marked as registered; see [Registered for neighbouring rights](#registered-for-neighbouring-rights).
 - **Clear filters** appears when a search or filter is set and resets it.
 
 A track that is on several releases is one row in this list, naming all its releases. Narrow the list to a release to see the tracks on it.
@@ -37,24 +38,25 @@ The pencil at the end of a row opens the track dialog **Edit {track title}**. Th
 
 One dialog edits a track wherever you open it: the pencil in the track list, the pencil at the end of a track row on the release page, and **Edit** in the header of the track page. It always has the same fields and is saved with **Save track**. The lyrics and credits of a track are loaded when the dialog opens, so they appear a moment after the other fields. The release form's quick track rows use the same labels and are checked by the same rules:
 
-| Field                                                        | Notes                                                                                                                                                                          |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Title                                                        | Required.                                                                                                                                                                      |
-| Version                                                      | For example `Radio Edit` or the remix name. Shown in brackets after the title.                                                                                                 |
-| Main artist                                                  | Empty means **Same as release**.                                                                                                                                               |
-| Contract                                                     | Empty means **No contract**.                                                                                                                                                   |
-| Further artist credits                                       | Additional artists with a role; see [Artist credits](#artist-credits).                                                                                                         |
-| ISRC, ISWC                                                   | See below.                                                                                                                                                                     |
-| Length (seconds)                                             | The length in whole seconds. Shown as minutes and seconds elsewhere.                                                                                                           |
-| Disc, Track number                                           | Disc 1 to 99, track number 1 to 999.                                                                                                                                           |
-| Preview starts at (s)                                        | The second at which a platform preview should start.                                                                                                                           |
-| BPM                                                          | 20 to 400, with up to two decimals.                                                                                                                                            |
-| Key                                                          | Free text, for example `F minor`.                                                                                                                                              |
-| Explicit                                                     | **Same as release** (empty), **Explicit** or **Clean version**.                                                                                                                |
-| AI in the recording, AI in the composition, AI in the lyrics | **Not declared** (empty), **None**, **Partly AI-generated** or **Fully AI-generated**. See [AI declarations](#ai-declarations).                                                |
-| Genre, Language, ℗ line                                      | Leave empty to use the value of the release in exports. While the label works with Zebralution, the genre field suggests Zebralution's genres; otherwise any text is accepted. |
-| Composers, Lyricists, Producers, Publishers                  | Names separated by commas.                                                                                                                                                     |
-| Lyrics                                                       | Free text.                                                                                                                                                                     |
+| Field                                                        | Notes                                                                                                                                                                                                    |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Title                                                        | Required.                                                                                                                                                                                                |
+| Version                                                      | For example `Radio Edit` or the remix name. Shown in brackets after the title.                                                                                                                           |
+| Main artist                                                  | Empty means **Same as release**.                                                                                                                                                                         |
+| Contract                                                     | Empty means **No contract**.                                                                                                                                                                             |
+| Further artist credits                                       | Additional artists with a role; see [Artist credits](#artist-credits).                                                                                                                                   |
+| ISRC, ISWC                                                   | See below.                                                                                                                                                                                               |
+| Length (seconds)                                             | The length in whole seconds. Shown as minutes and seconds elsewhere.                                                                                                                                     |
+| Disc, Track number                                           | Disc 1 to 99, track number 1 to 999.                                                                                                                                                                     |
+| Preview starts at (s)                                        | The second at which a platform preview should start.                                                                                                                                                     |
+| BPM                                                          | 20 to 400, with up to two decimals.                                                                                                                                                                      |
+| Key                                                          | Free text, for example `F minor`.                                                                                                                                                                        |
+| Explicit                                                     | **Same as release** (empty), **Explicit** or **Clean version**.                                                                                                                                          |
+| AI in the recording, AI in the composition, AI in the lyrics | **Not declared** (empty), **None**, **Partly AI-generated** or **Fully AI-generated**. See [AI declarations](#ai-declarations).                                                                          |
+| Genre, Language, ℗ line                                      | Leave empty to use the value of the release in exports. While the label works with Zebralution, the genre field suggests Zebralution's genres; otherwise any text is accepted.                           |
+| Composers, Lyricists, Producers, Publishers                  | Names separated by commas.                                                                                                                                                                               |
+| Registered on                                                | The day the recording was registered with the society that collects your neighbouring rights. Empty means not registered. See [Registered for neighbouring rights](#registered-for-neighbouring-rights). |
+| Lyrics                                                       | Free text.                                                                                                                                                                                               |
 
 ### AI declarations
 
@@ -69,6 +71,20 @@ Distributors ask whether AI was used in a track. Each track has three declaratio
 - **A title a platform writes differently** is marked. When the newest play counts of a platform name a track with another title than the catalog, the track list shows that title beside the track with the number of platforms, the track's page says which platforms write it that way and up to which day, and the dashboard counts these tracks under **Needs attention**. The filter **Title differs on a platform** lists them. This is how a typo that went out with a delivery shows: if the title in the catalog is the right one, have your distributor correct it on the platforms; if theirs is right, correct it here. A title counts as the same whatever its case and punctuation and with the version left out or added. The mark goes away with the first play counts in which the platform writes the title as the catalog does, and a platform you have no play counts from is not looked at.
 - Tracks that shared an ISRC before this rule existed were merged into one when the application was updated. The track with a contract was kept, the others' titles became other spellings, and every transaction kept the contract it was paid by: where a merged track was paid by another contract than the one kept, that contract was written on its items.
 - An **ISWC** identifies the composition. It is stored as you type it (at most 16 characters) and is not checked for its format. It is shown on the track page and exported in the metadata CSV.
+
+### Registered for neighbouring rights
+
+A society that collects neighbouring rights (GVL, PPL, SENA and the like) pays a play only for a recording that is registered with it. Label Office does not register anything and reads no registration from a society; it keeps the day you registered a recording, so you can see which ones are still open.
+
+- **One track:** **Registered on** in the track dialog.
+- **Several tracks:** tick them in the track list and choose **Mark selected as registered…**. The dialog asks for the date and starts with today. An empty date marks them as not registered.
+- **Which are open:** the filter **Out, not registered** lists the tracks whose first release has a release date of today or earlier and that have no date. The dashboard counts them under **Needs attention before the next statements**, once a first track of the label is marked.
+
+The column **Registered** appears in the track list when a listed track has a date or the filter is on. The track page shows the date under **Details**.
+
+Example: you registered the three tracks of `Example Release` with your society on 30 Nov 2026. Narrow the track list to the release, tick the box in the heading, choose **Mark selected as registered…**, enter 30 Nov 2026 and **Save**. The toast reads "3 tracks marked as registered."
+
+Plays of a recording that was not registered in time may still be on a society's list of unpaid plays; see [Airplay](23-airplay.md).
 
 ### A track's own contract
 

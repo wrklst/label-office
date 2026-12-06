@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\TransactionType;
+use App\Http\Requests\TrackRegisteredRequest;
 use App\Http\Requests\TrackRequest;
 use App\Models\Agreement;
 use App\Models\Airplay;
@@ -51,6 +52,7 @@ class TrackController extends Controller
                 ...($withText ? ['lyrics', 'credits'] : []),
             ]),
             'bpm' => $track->bpm === null ? null : rtrim(rtrim((string) $track->bpm, '0'), '.'),
+            'registered_on' => $track->registered_on?->toDateString(),
             'artists' => $track->artists->map(fn (Artist $artist): array => ['artist_id' => $artist->id, 'role' => $artist->pivot->role])->values(),
         ];
     }
@@ -79,6 +81,7 @@ class TrackController extends Controller
                 ->orWhereExists(fn ($query) => $query->from('artist_track')->whereColumn('artist_track.track_id', 'tracks.id')->where('artist_track.artist_id', $artist))))
             // A track of a recording that is without a contract on one of its releases counts, as the list marks it.
             ->when($request->boolean('title_differs'), fn ($query) => $query->whereIn('tracks.id', PlatformTitles::differing()->keys()))
+            ->when($request->boolean('not_registered'), fn ($query) => $query->outAndNotRegistered())
             ->when($request->boolean('without_contract'), fn ($query) => $query->where(fn ($query) => $query
                 ->whereNull('tracks.contract_id')
                 ->orWhereExists(fn ($query) => $query->from('tracks as entries')->whereColumn('entries.label_id', 'tracks.label_id')->whereColumn('entries.isrc', 'tracks.isrc')->whereNull('entries.contract_id'))))
@@ -123,6 +126,7 @@ class TrackController extends Controller
                 'artist' => $request->integer('artist') ?: null,
                 'without_contract' => $request->boolean('without_contract'),
                 'title_differs' => $request->boolean('title_differs'),
+                'not_registered' => $request->boolean('not_registered'),
                 ...$sorting->toArray()],
             'genreOptions' => Options::genres(),
         ]);
@@ -237,6 +241,21 @@ class TrackController extends Controller
         $track->update($attributes);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Track saved.')]);
+
+        return back();
+    }
+
+    /**
+     * Mark several tracks as registered for neighbouring rights on one day, or as not registered.
+     */
+    public function registered(TrackRegisteredRequest $request): RedirectResponse
+    {
+        $registeredOn = $request->validated('registered_on');
+        $marked = Track::query()->whereKey($request->validated('ids'))->update(['registered_on' => $registeredOn]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $registeredOn === null
+            ? trans_choice('{1} 1 track marked as not registered.|[2,*] :count tracks marked as not registered.', $marked)
+            : trans_choice('{1} 1 track marked as registered.|[2,*] :count tracks marked as registered.', $marked)]);
 
         return back();
     }

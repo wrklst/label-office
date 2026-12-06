@@ -18,6 +18,7 @@ use App\Models\ReleaseFile;
 use App\Models\Track;
 use App\Models\Transaction;
 use App\Services\Catalog\DatabaseComparison;
+use App\Services\Catalog\ReleaseReadiness;
 use App\Services\Imports\Identifiers;
 use App\Services\Releases\ArtistCredits;
 use App\Services\Releases\PlayableAudio;
@@ -57,6 +58,9 @@ class ReleaseController extends Controller
             'income' => Sorting::sum('income'),
         ], fn (Builder $query) => $query->orderByRaw('catalog_number IS NULL')->orderBy('catalog_number')->orderBy('name'));
 
+        $upcoming = ReleaseReadiness::upcoming();
+        $missing = array_column($upcoming, 'missing', 'id');
+
         $releases = Release::query()
             ->with(['artist:id,name', 'artists:id,name', 'tracks.contract:id,name', 'cover:id,release_id'])
             ->withCount('tracks')
@@ -73,6 +77,7 @@ class ReleaseController extends Controller
                     ->where('tracks.artist_id', $artist)
                     ->orWhereExists(fn ($query) => $query->from('artist_track')->whereColumn('artist_track.track_id', 'tracks.id')->where('artist_track.artist_id', $artist))))))
             ->when($request->boolean('without_contract'), fn ($query) => $query->withoutContract())
+            ->when($request->boolean('not_ready'), fn ($query) => $query->whereKey(array_column($upcoming, 'id')))
             ->when(ReleaseStatus::tryFrom(Filters::text($request, 'status')), fn ($query, ReleaseStatus $status) => $query->where('status', $status))
             ->tap($sorting)
             ->paginate(PageSize::MAIN)
@@ -89,6 +94,7 @@ class ReleaseController extends Controller
                 'cover_file_id' => $release->cover?->id,
                 ...$release->contractSummary(),
                 'income' => (string) ($release->income ?? '0'),
+                'missing' => $missing[$release->id] ?? [],
             ]);
 
         return Inertia::render('releases/index', [
@@ -97,6 +103,7 @@ class ReleaseController extends Controller
                 'search' => Filters::text($request, 'search'),
                 'artist' => $request->integer('artist') ?: null,
                 'without_contract' => $request->boolean('without_contract'),
+                'not_ready' => $request->boolean('not_ready'),
                 'status' => ReleaseStatus::tryFrom(Filters::text($request, 'status'))?->value,
                 ...$sorting->toArray(),
             ],
@@ -170,6 +177,8 @@ class ReleaseController extends Controller
                 'release_type' => $release->release_type?->label(),
                 'artist' => ArtistCredits::display($release),
                 'cover_file_id' => $release->files->where('kind', ReleaseFileKind::Cover)->sortByDesc('id')->first()?->id,
+                // What it lacks is said while it is still to come out.
+                'missing' => $release->released_on?->isBefore(today()) === false ? ReleaseReadiness::missing($release->newCollection([$release]))[$release->id] ?? [] : [],
                 ...$release->contractSummary(),
                 'files' => $release->files->sortBy([['kind', 'asc'], ['id', 'asc']])->values()->map(fn (ReleaseFile $file): array => [
                     ...$file->only(['id', 'original_name', 'mime_type', 'size', 'track_id']),

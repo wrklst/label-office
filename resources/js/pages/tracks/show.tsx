@@ -334,6 +334,11 @@ export default function ShowTrack({
                             .join(' · ') || '–'}
                     </Fact>
                     <Fact label="ISWC">{track.iswc ?? '–'}</Fact>
+                    {track.registered_on && (
+                        <Fact label="Registered for neighbouring rights">
+                            {date(track.registered_on)}
+                        </Fact>
+                    )}
                     {CREDITS.map(([key, label]) =>
                         track.credits?.[key]?.length ? (
                             <Fact key={key} label={label}>

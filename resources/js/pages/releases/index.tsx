@@ -47,12 +47,15 @@ type Release = {
     release_type: string | null;
     cover_file_id: number | null;
     player_tracks: PlayerTrack[];
+    /** What a release that is still to come out lacks. */
+    missing: string[];
 };
 
 type Filters = {
     search: string;
     artist: number | null;
     without_contract: boolean;
+    not_ready: boolean;
     status: string | null;
     sort: string | null;
     direction: SortDirection | null;
@@ -72,6 +75,7 @@ export default function Releases({
         filters.search !== '' ||
         filters.artist !== null ||
         filters.without_contract ||
+        filters.not_ready ||
         filters.status !== null;
 
     return (
@@ -128,6 +132,7 @@ export default function Releases({
                 ]}
                 checks={[
                     { name: 'without_contract', label: 'Without contract' },
+                    { name: 'not_ready', label: 'Coming out, not ready' },
                 ]}
             />
 
@@ -252,6 +257,14 @@ export default function Releases({
                                             {release.release_type && (
                                                 <Badge variant="outline">
                                                     {release.release_type}
+                                                </Badge>
+                                            )}
+                                            {release.missing.length > 0 && (
+                                                <Badge
+                                                    variant="warning"
+                                                    title={`Still missing: ${release.missing.join(', ')}`}
+                                                >
+                                                    Not ready
                                                 </Badge>
                                             )}
                                         </span>

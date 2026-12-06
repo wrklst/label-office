@@ -8,6 +8,7 @@ import {
 } from '@/components/income-report';
 import type { Figures, Movers, Report } from '@/components/income-report';
 import { EmptyState, Notice, Page } from '@/components/page';
+import { RecordLink } from '@/components/record-link';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { index as catalog } from '@/routes/catalog';
@@ -21,7 +22,7 @@ import { index as periods } from '@/routes/periods';
 import { index as reports } from '@/routes/reports';
 import { index as tracks } from '@/routes/tracks';
 import { index as transactions } from '@/routes/transactions';
-import { plural } from '@/lib/format';
+import { date, plural } from '@/lib/format';
 
 type Props = {
     filters: { from: string; to: string; date: 'paid' | null };
@@ -38,7 +39,16 @@ type Props = {
         imports: number;
         periods_due: number;
         uninvoiced: number;
+        not_registered: number;
     };
+    /** The releases still to come out that lack something, soonest first. */
+    upcoming: {
+        id: number;
+        name: string;
+        catalog_number: string | null;
+        released_on: string;
+        missing: string[];
+    }[];
     hasData: boolean;
 };
 
@@ -49,6 +59,7 @@ export default function Dashboard({
     report,
     movers,
     attention,
+    upcoming,
     hasData,
 }: Props) {
     // Every figure opens the report on the same dates, narrowed to what the figure is of.
@@ -88,11 +99,33 @@ export default function Dashboard({
             text: `${plural(attention.uninvoiced, 'statement')} not invoiced yet`,
             href: invoices(),
         },
+        attention.not_registered > 0 && {
+            text: `${plural(attention.not_registered, 'track')} out and not registered for neighbouring rights`,
+            href: tracks({ query: { not_registered: 1 } }),
+        },
     ].filter((entry) => entry !== false);
+    const notReady = upcoming.length > 0 && (
+        <Notice title="Coming out and not ready">
+            <ul className="grid gap-0.5">
+                {upcoming.map((release) => (
+                    <li key={release.id}>
+                        <RecordLink to="release" id={release.id}>
+                            {[release.catalog_number, release.name]
+                                .filter(Boolean)
+                                .join(' ')}
+                        </RecordLink>
+                        , out {date(release.released_on)}:{' '}
+                        {release.missing.join(', ')}
+                    </li>
+                ))}
+            </ul>
+        </Notice>
+    );
 
     if (!hasData) {
         return (
             <Page title="Dashboard">
+                {notReady}
                 <EmptyState
                     title="Nothing imported yet"
                     description="Upload a statement from your distributor, Bandcamp or your neighbouring rights society. Releases, tracks and artists are created from the file."
@@ -136,6 +169,7 @@ export default function Dashboard({
                     </ul>
                 </Notice>
             )}
+            {notReady}
 
             <KeyFigures
                 figures={figures}

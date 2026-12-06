@@ -16,7 +16,7 @@ import {
 import type { Movers, Report } from '@/components/income-report';
 import { DatabaseRecords } from '@/components/database-records';
 import { DeliveryMenu } from '@/components/delivery-menu';
-import { EmptyState, Page, Panel, Stat } from '@/components/page';
+import { EmptyState, Notice, Page, Panel, Stat } from '@/components/page';
 import type { PlayerTrack } from '@/components/player/player-store';
 import {
     ReleaseActions,
@@ -101,6 +101,8 @@ type Props = {
         blocked_territories: string[] | null;
         notes: string | null;
         cover_file_id: number | null;
+        /** What it lacks, said while it is still to come out. */
+        missing: string[];
         contract: Option | null;
         contracts: number;
         tracks_without_contract: number;
@@ -340,6 +342,13 @@ export default function ShowRelease({
                 </>
             }
         >
+            {release.missing.length > 0 && (
+                <Notice
+                    title={`Not ready to come out on ${date(release.released_on)}`}
+                >
+                    <p>Still missing: {release.missing.join(', ')}.</p>
+                </Notice>
+            )}
             <Tabs
                 label="Parts of the release page"
                 value={tab}

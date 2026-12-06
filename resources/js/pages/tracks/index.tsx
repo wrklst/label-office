@@ -1,7 +1,11 @@
 import { Link } from '@inertiajs/react';
+import { BadgeCheck } from 'lucide-react';
+import { useState } from 'react';
 import TrackController from '@/actions/App/Http/Controllers/TrackController';
 import { FilterBar } from '@/components/filter-bar';
 import { DeleteButton } from '@/components/delete-button';
+import { Field } from '@/components/field';
+import { FormDialog } from '@/components/form-dialog';
 import { EmptyState, Page, Panel } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { TrackActions } from '@/components/player/track-actions';
@@ -10,6 +14,8 @@ import { SortableHead } from '@/components/sortable-head';
 import { TrackDialog, trackDeleteDescription } from '@/components/track-dialog';
 import type { EditableTrack } from '@/components/track-fields';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
     Table,
     TableBody,
@@ -20,7 +26,7 @@ import {
 } from '@/components/ui/table';
 import { useFilters } from '@/hooks/use-filters';
 import { serverSorter } from '@/hooks/use-table-sort';
-import { plural } from '@/lib/format';
+import { date, plural, today } from '@/lib/format';
 import type { SortDirection } from '@/hooks/use-table-sort';
 import { show as showRelease } from '@/routes/releases';
 import { index } from '@/routes/tracks';
@@ -46,6 +52,7 @@ type Props = {
         artist: number | null;
         without_contract: boolean;
         title_differs: boolean;
+        not_registered: boolean;
         sort: string | null;
         direction: SortDirection | null;
     };
@@ -60,7 +67,21 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
         filters.release !== null ||
         filters.artist !== null ||
         filters.without_contract ||
-        filters.title_differs;
+        filters.title_differs ||
+        filters.not_registered;
+    const [selection, setSelection] = useState<number[]>([]);
+    const selected = tracks.data
+        .filter((track) => selection.includes(track.id))
+        .map((track) => track.id);
+    const toggle = (ids: number[], on: boolean) =>
+        setSelection((current) => [
+            ...current.filter((id) => !ids.includes(id)),
+            ...(on ? ids : []),
+        ]);
+    // The column is for labels that mark registrations: it shows once a listed track is marked, or the list is narrowed by it.
+    const marks =
+        filters.not_registered ||
+        tracks.data.some((track) => track.registered_on !== null);
 
     return (
         <Page
@@ -93,8 +114,48 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
                         name: 'title_differs',
                         label: 'Title differs on a platform',
                     },
+                    { name: 'not_registered', label: 'Out, not registered' },
                 ]}
             />
+
+            {selected.length > 0 && (
+                <FormDialog
+                    title="Registered for neighbouring rights"
+                    description={`The day ${plural(selected.length, 'track')} ${selected.length === 1 ? 'was' : 'were'} registered with the society that collects your neighbouring rights. Leave the date empty to mark ${selected.length === 1 ? 'it' : 'them'} as not registered.`}
+                    form={TrackController.registered.form()}
+                    trigger={
+                        <Button variant="outline" className="self-start">
+                            <BadgeCheck />
+                            Mark selected as registered…
+                        </Button>
+                    }
+                >
+                    {(errors) => (
+                        <>
+                            {selected.map((id) => (
+                                <input
+                                    key={id}
+                                    type="hidden"
+                                    name="ids[]"
+                                    value={id}
+                                />
+                            ))}
+                            <Field
+                                label="Registered on"
+                                htmlFor="registered_on"
+                                error={errors.registered_on ?? errors.ids}
+                            >
+                                <Input
+                                    id="registered_on"
+                                    name="registered_on"
+                                    type="date"
+                                    defaultValue={today()}
+                                />
+                            </Field>
+                        </>
+                    )}
+                </FormDialog>
+            )}
 
             {tracks.total === 0 ? (
                 <EmptyState
@@ -110,6 +171,25 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead className="w-10">
+                                    <input
+                                        type="checkbox"
+                                        aria-label="Select all tracks on this page"
+                                        className="size-4 rounded border-input accent-primary"
+                                        checked={
+                                            selected.length ===
+                                            tracks.data.length
+                                        }
+                                        onChange={(event) =>
+                                            toggle(
+                                                tracks.data.map(
+                                                    (track) => track.id,
+                                                ),
+                                                event.target.checked,
+                                            )
+                                        }
+                                    />
+                                </TableHead>
                                 <SortableHead column="name" sorter={sorter}>
                                     Title
                                 </SortableHead>
@@ -122,6 +202,7 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
                                 <SortableHead column="isrc" sorter={sorter}>
                                     ISRC
                                 </SortableHead>
+                                {marks && <TableHead>Registered</TableHead>}
                                 <SortableHead column="contract" sorter={sorter}>
                                     Contract
                                 </SortableHead>
@@ -132,6 +213,22 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
                         <TableBody>
                             {tracks.data.map((track) => (
                                 <TableRow key={track.id}>
+                                    <TableCell>
+                                        <input
+                                            type="checkbox"
+                                            aria-label={`Select ${track.name}`}
+                                            className="size-4 rounded border-input accent-primary"
+                                            checked={selected.includes(
+                                                track.id,
+                                            )}
+                                            onChange={(event) =>
+                                                toggle(
+                                                    [track.id],
+                                                    event.target.checked,
+                                                )
+                                            }
+                                        />
+                                    </TableCell>
                                     <TableCell className="font-medium">
                                         <RecordLink to="track" id={track.id}>
                                             {track.name}
@@ -183,6 +280,11 @@ export default function Tracks({ tracks, filters, genreOptions }: Props) {
                                     <TableCell className="font-mono text-xs">
                                         {track.isrc ?? '–'}
                                     </TableCell>
+                                    {marks && (
+                                        <TableCell className="text-muted-foreground">
+                                            {date(track.registered_on)}
+                                        </TableCell>
+                                    )}
                                     <TableCell>
                                         {track.contract ? (
                                             track.contract.name

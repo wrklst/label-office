@@ -17,7 +17,7 @@ Open **Catalog → Releases**. The list shows 50 releases per page.
 | (cover)        | A small thumbnail of the cover, if one is uploaded.                                                                                                                                                                                                                                                                                                                                                                                 |
 | (play)         | **Play release** and **Queue release** buttons, only when at least one track has audio.                                                                                                                                                                                                                                                                                                                                             |
 | Cat. no.       | The catalog number.                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Release        | The name, linked to the release page. A status badge appears unless the status is Done, and a badge with the release type if one is set.                                                                                                                                                                                                                                                                                            |
+| Release        | The name, linked to the release page. A status badge appears unless the status is Done, a badge with the release type if one is set, and **Not ready** on a release that is still to come out and lacks something; hover it to read what.                                                                                                                                                                                           |
 | Artist         | The credited artists, for example `Example Artist feat. Guest Artist`.                                                                                                                                                                                                                                                                                                                                                              |
 | UPC / EAN      | The barcode number.                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Released       | The release date.                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -32,6 +32,7 @@ Open **Catalog → Releases**. The list shows 50 releases per page.
 - **All artists** narrows the list to one artist. It matches a release when the artist is its main artist, a further artist credit of the release, or on one of its tracks, in any role. This is also how the release count in the artist list is made, and that count links here.
 - **Any status** narrows the list to **To do**, **In progress** or **Done**.
 - **Without contract** shows only releases with at least one track that has no contract. A release without tracks is not listed: it has nothing a contract could be set on.
+- **Coming out, not ready** shows only the releases with a date from today on that lack something; see [Before a release comes out](#before-a-release-comes-out).
 - **Clear filters** appears when any search or filter is set and resets all of them.
 
 **Sorting.** Without a sort the list is ordered by catalog number, with releases that have no catalog number last, then by name. Click a column heading to sort by it, click again to reverse, and a third time to go back to the default order. Every column with a heading text can be sorted, and the sort applies to all pages, not only the one you see.
@@ -141,6 +142,25 @@ The status is a marker for your own workflow. It does not change any calculation
 | To do       | The default for every new release, also for releases created by an import. |
 | In progress | You are working on it.                                                     |
 | Done        | Nothing left to do. The badge is hidden in the release list for these.     |
+
+## Before a release comes out
+
+A release with a **Release date** of today or later is held against a list of what a distributor or a shop asks for and what statements are matched by afterwards. What it lacks is said in three places: in the notice **Coming out and not ready** on the dashboard, on the badge **Not ready** in the release list, and in a notice at the top of the release page, **Not ready to come out on {date}**.
+
+| Line                        | It is said when                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| no catalog number           | The release has no catalog number.                                                                                                                     |
+| no UPC                      | The release has no UPC / EAN. When your distributor gives it out, the line stays until you have entered it: statements are matched by it.              |
+| no cover                    | No file of the kind **Cover** is uploaded.                                                                                                             |
+| no tracks                   | The release has no tracks.                                                                                                                             |
+| N tracks without an ISRC    | A track has no ISRC. As with the UPC, enter it once your distributor has given it out.                                                                 |
+| N tracks without audio      | A track has no audio file. A master uploaded on another release of the same recording counts.                                                          |
+| N tracks without a contract | A track has no contract, so its income would stay with the label.                                                                                      |
+| use of AI not declared      | **AI in the artwork** of the release, or one of the three declarations of a track, is still **Not declared**; see [AI declarations](#ai-declarations). |
+
+A release without a release date, and one that is out since yesterday or longer, is not held against the list. Nothing is blocked by it: every export and delivery package works as before.
+
+Example: `EXA012 Example Release` has the release date 20 Dec 2026, no UPC and no cover. Its three tracks have a contract but no audio yet, two of them have no ISRC, and nothing is declared about AI. Until 20 Dec 2026 the dashboard says "EXA012 Example Release, out 20 Dec 2026: no UPC, no cover, 2 tracks without an ISRC, 3 tracks without audio, use of AI not declared".
 
 ## Release types
 

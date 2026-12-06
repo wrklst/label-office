@@ -43,6 +43,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $ai_recording How much of the recording AI made: "none", "partly", "all"; null is not declared.
  * @property string|null $ai_composition
  * @property string|null $ai_lyrics
+ * @property CarbonImmutable|null $registered_on The day it was registered for neighbouring rights; null is not registered, or not marked.
  * @property CarbonImmutable|null $researched_at
  * @property string|null $research_state
  * @property string|null $research_step
@@ -50,7 +51,7 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['label_id', 'release_id', 'artist_id', 'contract_id', 'name', 'aliases', 'isrc', 'iswc', 'track_number', 'duration', 'accounts_mechanicals', 'mechanicals_rate', 'ppd_rate', 'disc_number', 'version', 'genre', 'language', 'explicit', 'bpm', 'musical_key', 'preview_start', 'p_line', 'credits', 'lyrics', 'researched_at', 'ai_recording', 'ai_composition', 'ai_lyrics'])]
+#[Fillable(['label_id', 'release_id', 'artist_id', 'contract_id', 'name', 'aliases', 'isrc', 'iswc', 'track_number', 'duration', 'accounts_mechanicals', 'mechanicals_rate', 'ppd_rate', 'disc_number', 'version', 'genre', 'language', 'explicit', 'bpm', 'musical_key', 'preview_start', 'p_line', 'credits', 'lyrics', 'researched_at', 'ai_recording', 'ai_composition', 'ai_lyrics', 'registered_on'])]
 class Track extends Model
 {
     /** @use HasFactory<TrackFactory> */
@@ -86,6 +87,7 @@ class Track extends Model
             'accounts_mechanicals' => 'boolean',
             'aliases' => 'array',
             'credits' => 'array',
+            'registered_on' => 'date:Y-m-d',
             'researched_at' => 'immutable_datetime',
             'research_state_at' => 'immutable_datetime',
         ];
@@ -146,6 +148,18 @@ class Track extends Model
     public function scopeOnRelease(Builder $query, int|array $releaseIds): void
     {
         $query->whereIn('tracks.id', DB::table('release_track')->whereIn('release_id', (array) $releaseIds)->select('track_id'));
+    }
+
+    /**
+     * Only the tracks that are out and not marked as registered for
+     * neighbouring rights: what a society cannot pay for yet.
+     *
+     * @param  Builder<Track>  $query
+     */
+    public function scopeOutAndNotRegistered(Builder $query): void
+    {
+        $query->whereNull('tracks.registered_on')
+            ->whereExists(fn ($releases) => $releases->from('releases')->whereColumn('releases.id', 'tracks.release_id')->whereDate('releases.released_on', '<=', today()));
     }
 
     /**

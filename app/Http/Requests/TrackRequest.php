@@ -24,7 +24,7 @@ class TrackRequest extends LabelFormRequest
             $this->merge(['artists' => []]);
         }
 
-        $this->nullify(['artist_id', 'contract_id', 'track_number', 'duration', 'accounts_mechanicals', 'mechanicals_rate', 'ppd_rate', 'disc_number', 'explicit', 'bpm', 'preview_start', 'ai_recording', 'ai_composition', 'ai_lyrics']);
+        $this->nullify(['artist_id', 'contract_id', 'track_number', 'duration', 'accounts_mechanicals', 'mechanicals_rate', 'ppd_rate', 'disc_number', 'explicit', 'bpm', 'preview_start', 'ai_recording', 'ai_composition', 'ai_lyrics', 'registered_on']);
 
         // Other spellings arrive one per line from a text field.
         if (is_string($this->input('aliases')) || $this->input('aliases') === null && $this->has('aliases')) {
@@ -107,6 +107,7 @@ class TrackRequest extends LabelFormRequest
             'ai_recording' => ['nullable', Rule::in(['none', 'partly', 'all'])],
             'ai_composition' => ['nullable', Rule::in(['none', 'partly', 'all'])],
             'ai_lyrics' => ['nullable', Rule::in(['none', 'partly', 'all'])],
+            'registered_on' => ['nullable', 'date'],
             'bpm' => ['nullable', 'numeric', 'decimal:0,2', 'min:20', 'max:400'],
             'musical_key' => ['nullable', 'string', 'max:20'],
             'preview_start' => ['nullable', 'integer', 'min:0', 'max:36000'],

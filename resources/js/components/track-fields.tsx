@@ -38,6 +38,7 @@ export type EditableTrack = {
     ai_recording: string | null;
     ai_composition: string | null;
     ai_lyrics: string | null;
+    registered_on: string | null;
     artists: ArtistCredit[];
 };
 
@@ -311,6 +312,19 @@ export function TrackFields({
                         name="p_line"
                         defaultValue={track.p_line ?? ''}
                         placeholder="Same as release"
+                    />
+                </Field>
+                <Field
+                    label="Registered on"
+                    htmlFor="registered_on"
+                    error={errors.registered_on}
+                    hint="With the society that collects your neighbouring rights."
+                >
+                    <Input
+                        id="registered_on"
+                        name="registered_on"
+                        type="date"
+                        defaultValue={track.registered_on ?? ''}
                     />
                 </Field>
             </div>

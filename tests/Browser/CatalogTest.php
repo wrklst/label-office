@@ -157,6 +157,29 @@ test('the track dialog on the list loads the lyrics when it opens and saves them
     expect($track->refresh()->lyrics)->toBe('Example lyrics line');
 });
 
+test('ticked tracks are marked as registered for neighbouring rights in one go and leave the list of those not registered', function () {
+    $this->travelTo('2026-12-06 09:00:00');
+    $label = Label::factory()->create();
+    $release = Release::factory()->create(['label_id' => $label->id, 'released_on' => '2026-06-01']);
+    $first = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'name' => 'Example Track One']);
+    $second = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'name' => 'Example Track Two']);
+    $this->actingAs(labelAdmin($label));
+
+    visit('/tracks?not_registered=1')
+        ->assertDontSee('Mark selected as registered')
+        ->check('[aria-label="Select Example Track One"]')
+        ->press('Mark selected as registered…')
+        ->assertValue('#registered_on', '2026-12-06')
+        ->press('Save')
+        ->assertSee('1 track marked as registered.')
+        ->assertDontSee('Example Track One')
+        ->assertSee('Example Track Two')
+        ->assertNoJavaScriptErrors();
+
+    expect($first->refresh()->registered_on?->toDateString())->toBe('2026-12-06')
+        ->and($second->refresh()->registered_on)->toBeNull();
+});
+
 test('an artist page has Edit and Delete in its header, and deleting returns to the list', function () {
     $label = Label::factory()->create();
     $artist = Artist::factory()->create(['label_id' => $label->id, 'name' => 'Example Artist']);
