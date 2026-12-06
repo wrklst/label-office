@@ -51,7 +51,7 @@ The **label switcher** is the button at the top of the sidebar. It shows the cur
 
 One account can belong to several labels with a different role in each, for example admin of your own label and payee of a label that releases your music. The switcher lists only the labels you run. The labels you are a payee of are never "worked in": you read them in **My statements**, whichever label you are working in.
 
-Someone who is only a payee has no label switcher. The top of the sidebar shows their own name with **Payee** below it, and **My statements** is the only entry. Someone who runs a label and is a payee elsewhere keeps the switcher and finds **My statements** in a sidebar group of its own, titled **As a payee**.
+Someone who is only a payee has no label switcher. The top of the sidebar shows their own name with **Payee** below it, and **My statements**, **My agreements** and **My details** are the only entries. Someone who runs a label and is a payee elsewhere keeps the switcher and finds **My statements** in a sidebar group of its own, titled **As a payee**.
 
 ## Roles
 
@@ -74,7 +74,7 @@ A role belongs to the combination of a person and a label. There are two.
 
 **Admin** means full access to everything in that label. There are no finer permissions: every admin can see all contracts and balances, change settings and manage the team.
 
-**Payee** means access to **My statements** and **My agreements** and nothing else. A payee who opens any other page of the label is sent back to **My statements**. In every label a payee user is linked to exactly one payee record, and that link decides whose statements they see in that label. A payee role without a linked payee gives access to nothing. Someone who runs one label and is a payee of another is a full admin of the first and sees nothing of the second beyond their own published statements. An admin can also be a payee of the label they run, see [Inviting team members and payees](#inviting-team-members-and-payees).
+**Payee** means access to **My statements**, **My agreements** and **My details** and nothing else. A payee who opens any other page of the label is sent back to **My statements**. In every label a payee user is linked to exactly one payee record, and that link decides whose statements they see in that label. A payee role without a linked payee gives access to nothing. Someone who runs one label and is a payee of another is a full admin of the first and sees nothing of the second beyond their own published statements. An admin can also be a payee of the label they run, see [Inviting team members and payees](#inviting-team-members-and-payees).
 
 A label always keeps at least one admin: the last admin cannot be removed or turned into a payee.
 
@@ -119,7 +119,7 @@ To let several people see the same payee's statements, for example an artist and
 
 ## My statements, the payee's area
 
-A payee who signs in sees one menu entry, **My statements**, and their own name at the top of the sidebar. The page covers every label they are a payee of, so they never switch labels: each label is a section with its name and logo as the heading, in the label's currency. Amounts of different labels are never added up. Labels are listed by name; a label that has not published anything for them yet is listed with "Nothing published yet". Everything on the page comes from statements the labels have published. Live figures, drafts and archived revisions never reach **My statements**.
+A payee who signs in sees **My statements**, **My agreements** and **My details** in the menu, and their own name at the top of the sidebar. **My statements** covers every label they are a payee of, so they never switch labels: each label is a section with its name and logo as the heading, in the label's currency. Amounts of different labels are never added up. Labels are listed by name; a label that has not published anything for them yet is listed with "Nothing published yet". Everything on the page comes from statements the labels have published. Live figures, drafts and archived revisions never reach **My statements**.
 
 Each section of a label has the parts below. Payouts and statements are listed 25 to a page, newest first, and each list has its own page and can be sorted.
 
@@ -135,6 +135,17 @@ Each section of a label has the parts below. Payouts and statements are listed 2
 Opening a statement, also one of a label you are not currently working in, shows the full breakdown: a summary, one tab per ledger, and the income, expenses, transfers and payouts behind the figures. **Download CSV** saves it as a file. The content of a statement is described in [Periods, statements and payouts](32-periods-statements-and-payouts.md).
 
 Before the first statement of a label is published, its section says "Nothing published yet". When someone is removed from a label under **Settings → Team**, that label's section and its statements are gone from **My statements** at once. If none of the labels a person is a payee of has a linked payee for them, for example because the payee record was deleted, the page says "Your access is not linked to a payee yet"; link them again on the team page.
+
+### My details
+
+**My details** shows a payee what each label has on file about them, one panel per label: **Legal name**, **Address**, **Country**, **VAT ID** and **Payment details**, the account the label pays them on. The payee corrects what is out of date and chooses **Confirm these details**. The panel then says **You confirmed these details on …**, and so does the payee's page for the label.
+
+- Until a payee has confirmed, their section of **My statements** says **Your details are not confirmed yet**, with a link to the page.
+- The payment details are stored encrypted and shown only to the admins of that label, see [Payment details](30-contracts-payees-and-ledgers.md#payment-details).
+- A change of the payment details is not paid on at once: the label is told to ask the payee about it first. The page says so under the field.
+- The name the label lists the payee under, their tags and the label's notes are the label's own and not on this page.
+
+A payee of two labels confirms for each label separately; nothing entered for one label reaches the other.
 
 ### My statements for an admin
 

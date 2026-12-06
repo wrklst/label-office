@@ -37,6 +37,9 @@ export type Payee = {
     address: string | null;
     country: string | null;
     vat_id: string | null;
+    has_payment_details: boolean;
+    payment_details_changed_on: string | null;
+    details_confirmed_on: string | null;
     splits_count?: number;
     payouts_count?: number;
     statements_count?: number;
@@ -91,7 +94,7 @@ export function PayeeFields({
                     id="notes"
                     name="notes"
                     defaultValue={payee?.notes ?? ''}
-                    placeholder="Bank details, invoicing notes…"
+                    placeholder="Invoicing notes…"
                 />
             </Field>
             <Field
@@ -151,6 +154,7 @@ export default function Payees({
     balanceAt: string | null;
     filters: {
         search: string;
+        details_changed: boolean;
         sort: string | null;
         direction: SortDirection | null;
     };
@@ -182,17 +186,23 @@ export default function Payees({
                 url={index.url()}
                 filters={filters}
                 search="Search payees…"
+                checks={[
+                    {
+                        name: 'details_changed',
+                        label: 'Payment details changed',
+                    },
+                ]}
             />
 
             {payees.total === 0 ? (
                 <EmptyState
                     title={
-                        filters.search
+                        filters.search || filters.details_changed
                             ? 'No payee matches your search'
                             : 'No payees yet'
                     }
                     description={
-                        filters.search
+                        filters.search || filters.details_changed
                             ? undefined
                             : 'Create the people you pay, then give them a share in a contract.'
                     }
@@ -253,6 +263,15 @@ export default function Payees({
                                         >
                                             {payee.name}
                                         </Link>
+                                        {payee.payment_details_changed_on && (
+                                            <Badge
+                                                variant="warning"
+                                                className="ml-2"
+                                                title="Check with the payee before you pay to the new account."
+                                            >
+                                                Payment details changed
+                                            </Badge>
+                                        )}
                                         {payee.tags?.map((tag) => (
                                             <Badge
                                                 key={tag}

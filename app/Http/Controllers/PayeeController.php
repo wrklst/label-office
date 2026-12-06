@@ -47,6 +47,7 @@ class PayeeController extends Controller
 
         $payees = Payee::query()
             ->withCount(['splits', 'payouts', 'statements' => fn (Builder $query) => $query->where('archived', false)])
+            ->when($request->boolean('details_changed'), fn ($query) => $query->paymentDetailsChanged())
             ->when(trim(Filters::text($request, 'search')), fn ($query, string $search) => $query->where(fn ($query) => $query
                 ->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")->orWhere('tags', 'like', "%{$search}%")))
             ->tap($sorting)
@@ -55,12 +56,13 @@ class PayeeController extends Controller
             ->through(fn (Payee $payee): array => [
                 ...$payee->only(['id', 'name', 'email', 'tags', 'notes', 'legal_name', 'address', 'country', 'vat_id', 'splits_count', 'payouts_count', 'statements_count']),
                 'balance' => $balances[$payee->id] ?? null,
+                ...$payee->detailsState(),
             ]);
 
         return Inertia::render('payees/index', [
             'payees' => $payees,
             'balanceAt' => $latestPeriod?->name,
-            'filters' => ['search' => Filters::text($request, 'search'), ...$sorting->toArray()],
+            'filters' => ['search' => Filters::text($request, 'search'), 'details_changed' => $request->boolean('details_changed'), ...$sorting->toArray()],
         ]);
     }
 
@@ -113,7 +115,7 @@ class PayeeController extends Controller
 
         return Inertia::render('payees/show', [
             'agreements' => Agreement::linkedTo($payee),
-            'payee' => [...$payee->only(['id', 'name', 'email', 'tags', 'notes', 'legal_name', 'address', 'country', 'vat_id']), 'delete_block' => $payee->deleteBlock()],
+            'payee' => [...$payee->only(['id', 'name', 'email', 'tags', 'notes', 'legal_name', 'address', 'country', 'vat_id']), ...$payee->detailsState(), 'delete_block' => $payee->deleteBlock()],
             'period' => $latestPeriod?->only(['id', 'name']),
             'summary' => $summary ? ['totals' => $summary['totals'], 'ledgers' => collect($summary['ledgers'])->map(fn (array $ledger): array => collect($ledger)->except('releases')->all())->all()] : null,
             'splits' => ContractSplit::query()

@@ -118,7 +118,7 @@ The columns of the payee table under **2. Statements and payouts** add up the le
 | **Still to pay** | Sum of the ledgers above zero after payouts. For a payee already paid on a later period it reads "settled on {period}", a link to that period. |
 | **Statement**    | **–** (none), or a link reading **Draft** or **Published**.                                                                                    |
 
-A payee with a ledger below zero is marked **unrecouped ledger**.
+A payee with a ledger below zero is marked **unrecouped ledger**. A payee who changed where they are paid is marked **payment details changed** until you have asked them about it; the mark opens their page, see [Payment details](30-contracts-payees-and-ledgers.md#payment-details).
 
 ## The per-payee view
 

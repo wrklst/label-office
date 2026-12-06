@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\LabelRole;
 use App\Models\Label;
+use App\Models\Payee;
 use App\Models\Payout;
 use App\Models\Period;
 use App\Models\Statement;
@@ -41,6 +42,17 @@ final class PayeeAccess
             ->wherePivotNotNull('payee_id')
             ->orderBy('name')
             ->get();
+    }
+
+    /**
+     * The user's own payee record in one of their labels, or null when
+     * they are not a payee of it.
+     */
+    public function payee(int $labelId): ?Payee
+    {
+        $label = $this->labels()->firstWhere('id', $labelId);
+
+        return $label === null ? null : Payee::query()->withoutGlobalScope('label')->where('label_id', $label->id)->find($label->pivot->payee_id);
     }
 
     /**

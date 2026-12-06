@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ImportStatus;
 use App\Models\DataImport;
 use App\Models\Item;
+use App\Models\Payee;
 use App\Models\Release;
 use App\Models\Track;
 use App\Models\Transaction;
@@ -51,6 +52,7 @@ class DashboardController extends Controller
                 'periods_due' => count(PeriodSchedule::plan()['due']),
                 'uninvoiced' => DataImport::query()->paidOnInvoice()->withInvoicing()->get()
                     ->filter(fn (DataImport $import): bool => (float) $import->total >= 0.005 && in_array($import->invoicing()['state'], ['not_invoiced', 'partly'], true))->count(),
+                'payment_details_changed' => Payee::query()->paymentDetailsChanged()->count(),
                 // Only a label that marks registrations is told of the tracks it has not marked.
                 'not_registered' => Track::query()->whereNotNull('registered_on')->exists() ? Track::query()->outAndNotRegistered()->count() : 0,
             ],

@@ -102,6 +102,7 @@ class PortalController extends Controller
                     'currency' => $label->currency,
                     'logo_url' => LabelBrandingController::url($label, 'logo'),
                 ],
+                'details_confirmed' => $access->payee($label->id)?->details_confirmed_at !== null,
                 'overview' => $this->overview($access, $label),
                 'payouts' => $access->payouts($label)->tap($payoutSorting)
                     ->paginate(PageSize::SECONDARY, pageName: "payouts_{$label->id}_page")->withQueryString()

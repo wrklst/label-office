@@ -40,7 +40,7 @@ Each level includes the ones above it in the table.
 
 A token belongs to **one label** and acts as **the admin who made it**. It opens no other label, also not another one that admin runs. It stops working at once when that person is removed from the label or made a payee, when it is deleted, and when its end has come.
 
-Of the settings, a token reaches only **Label** and its territories. Those that hold logins and people are not in the API at all: **Connections**, the Bandcamp account, **Team**, **API tokens**, **Backups**, **Updates** and the terms of use. A leaked token cannot read the Bandcamp login, invite someone or make another token. It also does not sign in to the pages of the application.
+Of the settings, a token reaches only **Label** and its territories. Those that hold logins and people are not in the API at all: **Connections**, the Bandcamp account, **Team**, **API tokens**, **Backups**, **Updates** and the terms of use. Where a payee is paid, their bank account or the like, is not in the API either: a token reads that payment details are on file and not what they are. A leaked token cannot read the Bandcamp login or a bank account, invite someone or make another token. It also does not sign in to the pages of the application.
 
 ### Deleting a token
 

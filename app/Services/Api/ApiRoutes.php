@@ -30,6 +30,9 @@ class ApiRoutes
     /** What only a person at a screen has a use for. */
     private const array NOT_OFFERED = ['handbook'];
 
+    /** Where a payee is paid: a token that leaked must reach no bank account. */
+    private const string PAYMENT_DETAILS = '/payment-details';
+
     /**
      * The name a controller goes by in the routes of the API: its own with
      * this in front, which PHP is told is the same class. Wayfinder writes
@@ -41,7 +44,8 @@ class ApiRoutes
 
     /**
      * Whether a route of the app is also a route of the API: everything
-     * an admin of a label does in it, apart from the settings above.
+     * an admin of a label does in it, apart from the settings above and
+     * from where its payees are paid.
      */
     public static function offers(Route $route): bool
     {
@@ -49,6 +53,7 @@ class ApiRoutes
 
         return in_array('label.admin', $route->middleware(), true)
             && ! Str::startsWith($uri, self::NOT_OFFERED)
+            && ! Str::contains($uri, self::PAYMENT_DETAILS)
             && (! Str::startsWith($uri, 'settings') || Str::startsWith($uri, self::OPEN_SETTINGS));
     }
 

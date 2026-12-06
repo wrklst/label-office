@@ -17,9 +17,11 @@ use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\MyAgreementController;
+use App\Http\Controllers\MyDetailsController;
 use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\OptionsController;
 use App\Http\Controllers\PayeeController;
+use App\Http\Controllers\PaymentDetailsController;
 use App\Http\Controllers\PayoutController;
 use App\Http\Controllers\PeriodController;
 use App\Http\Controllers\PlatformLinkController;
@@ -62,6 +64,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('my-statements', [PortalController::class, 'index'])->name('portal.index');
         Route::get('my-statements/{statement}', [PortalController::class, 'show'])->name('portal.show')->whereNumber('statement');
         Route::get('my-statements/{statement}/download', [PortalController::class, 'download'])->name('portal.download')->whereNumber('statement');
+
+        Route::get('my-details', [MyDetailsController::class, 'index'])->name('my-details.index');
+        Route::put('my-details/{label}', [MyDetailsController::class, 'update'])->name('my-details.update')->whereNumber('label');
 
         Route::get('my-agreements', [MyAgreementController::class, 'index'])->name('my-agreements.index');
         Route::get('my-agreements/{agreement}', [MyAgreementController::class, 'show'])->name('my-agreements.show')->whereNumber('agreement');
@@ -118,6 +123,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::resource('items', ItemController::class)->only(['index', 'update', 'destroy']);
             Route::resource('contracts', ContractController::class);
             Route::resource('payees', PayeeController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
+            Route::get('payees/{payee}/payment-details', [PaymentDetailsController::class, 'show'])->name('payees.payment-details.show');
+            Route::put('payees/{payee}/payment-details', [PaymentDetailsController::class, 'update'])->name('payees.payment-details.update');
+            Route::post('payees/{payee}/payment-details/keep', [PaymentDetailsController::class, 'keep'])->name('payees.payment-details.keep');
+            Route::post('payees/{payee}/payment-details/restore', [PaymentDetailsController::class, 'restore'])->name('payees.payment-details.restore');
             Route::resource('ledgers', LedgerController::class)->only(['index', 'store', 'update', 'destroy']);
             Route::get('settings/terms', [TermsController::class, 'show'])->name('terms.show');
             Route::post('settings/terms', [TermsController::class, 'store'])->name('terms.store');

@@ -127,7 +127,7 @@ test('the agreement tools answer 403 until the label accepted the terms of use',
         ->assertJsonPath('message', 'Accept the terms of use for the label first.');
 });
 
-test('the API offers every action an admin has in the app outside the closed settings', function () {
+test('the API offers every action an admin has in the app outside the closed settings and where payees are paid', function () {
     $closed = ['settings/connections', 'settings/backups', 'settings/updates', 'settings/team', 'settings/terms', 'settings/bandcamp', 'settings/api-tokens', 'handbook'];
     $api = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => str_starts_with($route->uri(), 'api/v1/'))
         ->map(fn ($route) => implode('|', $route->methods()).' '.substr($route->uri(), strlen('api/v1/')));
@@ -138,7 +138,7 @@ test('the API offers every action an admin has in the app outside the closed set
     expect($app)->not->toBeEmpty();
 
     foreach ($app as $route) {
-        $isClosed = str($route->uri())->startsWith($closed);
+        $isClosed = str($route->uri())->startsWith($closed) || str($route->uri())->contains('/payment-details');
         $signature = implode('|', $route->methods()).' '.$route->uri();
 
         expect(ApiRoutes::offers($route))->toBe(! $isClosed, $signature)

@@ -1,7 +1,7 @@
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
 import { Amount } from '@/components/amount';
 import { FilterBar } from '@/components/filter-bar';
-import { EmptyState, Page, Panel, Stat } from '@/components/page';
+import { EmptyState, Notice, Page, Panel, Stat } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { SortableHead } from '@/components/sortable-head';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +16,7 @@ import { useFilters } from '@/hooks/use-filters';
 import { serverSorter, useTableSort } from '@/hooks/use-table-sort';
 import type { Sorter } from '@/hooks/use-table-sort';
 import { date } from '@/lib/format';
+import { index as myDetails } from '@/routes/my-details';
 import { index, show } from '@/routes/portal';
 import type { Paginated } from '@/types';
 
@@ -56,6 +57,7 @@ type Group = {
         currency: string;
         logo_url: string | null;
     };
+    details_confirmed: boolean;
     overview: Overview | null;
     payouts: Paginated<Payout>;
     statements: Paginated<Statement>;
@@ -349,7 +351,7 @@ function LabelGroup({
     group: Group;
     filters: Props['filters'];
 }) {
-    const { label, overview, payouts, statements } = group;
+    const { label, details_confirmed, overview, payouts, statements } = group;
     const { apply } = useFilters(index.url(), filters);
     const statementSorter = serverSorter(
         filters,
@@ -380,6 +382,19 @@ function LabelGroup({
                 </h2>
                 <Badge variant="outline">{label.currency}</Badge>
             </div>
+
+            {!details_confirmed && (
+                <Notice title="Your details are not confirmed yet">
+                    {label.name} pays you by the details it has on file.{' '}
+                    <Link
+                        href={myDetails()}
+                        className="underline underline-offset-4"
+                    >
+                        Check and confirm them under My details
+                    </Link>
+                    .
+                </Notice>
+            )}
 
             {overview ? (
                 <OverviewSection overview={overview} />

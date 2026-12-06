@@ -17,19 +17,39 @@ A payee earns nothing by existing. They earn through splits on contracts, and a 
 ## Payees
 
 1. Open **Deals → Payees** and choose **New payee**.
-2. Enter a **Name**. **Email**, **Tags** (separated by commas) and **Notes** are optional and only for your reference. **Legal name**, **Address**, **Country** (the two-letter code of the tax residence) and **VAT ID** say who the payee is as a party to an agreement; they are optional too.
+2. Enter a **Name**. **Email**, **Tags** (separated by commas) and **Notes** are optional and only for your reference. **Legal name**, **Address**, **Country** (the two-letter code of the tax residence) and **VAT ID** say who the payee is as a party to an agreement; they are optional too. Where the payee is paid is not among these fields: it has a place of its own on the payee's page, see [Payment details](#payment-details).
 3. Choose **Create payee**.
 
-The list searches name, email and tags (**Search payees…**) and shows **Name** (with its tags), **Email**, **Splits**, **Statements**, **Payouts** and **Balance**; every one of them sorts, and the list pages 50 at a time. **Balance** is where the payee stands across their ledgers at the end of the latest period, after payouts, the same figure as **Balance across ledgers** on their page; it is negative while an advance is not recouped, and **–** for a payee with nothing up to then. A payee on no contract shows a **no splits** badge. The pencil at the end of a row opens **Edit {payee name}**.
+The list searches name, email and tags (**Search payees…**), narrows to **Payment details changed**, and shows **Name** (with its tags), **Email**, **Splits**, **Statements**, **Payouts** and **Balance**; every one of them sorts, and the list pages 50 at a time. **Balance** is where the payee stands across their ledgers at the end of the latest period, after payouts, the same figure as **Balance across ledgers** on their page; it is negative while an advance is not recouped, and **–** for a payee with nothing up to then. A payee on no contract shows a **no splits** badge, and one who changed where they are paid a **Payment details changed** badge until you have settled the change. The pencil at the end of a row opens **Edit {payee name}**.
 
 The email on a payee does not give anyone access. Access to **My statements** is granted under **Settings → Team**, see [Team, roles and sign-in](40-team-roles-and-sign-in.md).
 
 Click a payee to open their page. It shows:
 
+- **Payment details**, see below,
 - four figures for the latest period (**Earned in {period}**, **Payable now**, **Paid for {period}** and **Balance across ledgers**) and the **Ledger balances** at the end of it, with an **Unrecouped** badge on a negative one and a link to the **Full breakdown**,
 - **Splits**: every contract they earn from, with share, ledger, territory and the releases and tracks it applies to, sortable,
 - **Statements** and **Payouts**, 25 to a page each and sortable,
 - **Transfers**: advances, paybacks and opening balances, 25 to a page and sortable. A transfer whose currency has no rate shows an **unconverted** badge instead of an amount. **New transfer** opens a new transfer for this payee, see [Transactions](31-transactions.md).
+
+### Payment details
+
+Where a payee is paid, a bank account, a PayPal address or whatever you pay them on, is kept apart from the payee's other details:
+
+- It is stored encrypted, in one free field, so an account in any country fits.
+- No page carries it. The payee's page only says **On file, stored encrypted.** or **None on file.**; **Show or edit** (or **Add**) fetches it into a dialog, where you read it, change it and **Save**.
+- It is not in the API and not available to an AI assistant connected through the MCP server, so a token that leaked reaches no bank account.
+
+The payee can enter and confirm it themselves, with their legal name, address, country and VAT ID, under **My details**; see [My details](40-team-roles-and-sign-in.md#my-details). The panel says when they last did: **The payee confirmed their details on …**, or **Not confirmed by the payee**.
+
+**When the payee changes where they are paid**, the change is held for you to check. Someone who got into the payee's mailbox or account would change the account the same way, and an email asking "was that you?" would reach that person. So:
+
+1. The payee's page shows **The payee changed where they are paid on …**, the payee list a **Payment details changed** badge, the period page the same badge beside the payee you are about to pay, and the dashboard the line **N payees changed where they are paid: check with them before you pay**.
+2. **Show or edit** shows both: **Before the payee's change** and **Entered by the payee**.
+3. Ask the payee on a phone number you had before the change.
+4. Choose **Checked with the payee, keep the new details**, or **Put the previous details back** when the change was not theirs.
+
+What was there before the first change is kept until you choose, also when the payee changes the details again in between. A payee who puts back what was there takes the change away themselves. A first entry is not held: there is nothing it could be checked against. Details you enter yourself are not held either, and entering them ends a check that was waiting; saving what the payee entered unchanged does not.
 
 **Edit** in the header changes the payee. **Delete** is disabled for a payee with transfers, payouts or statements, and its tooltip says why; for any other payee it opens **Delete {payee name}?**, which removes the payee's splits from every contract and unlinks a team member linked to the payee.
 

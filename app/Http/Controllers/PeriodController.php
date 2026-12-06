@@ -89,6 +89,7 @@ class PeriodController extends Controller
         $settledLater = $payouts->laterPayoutPeriods($period);
         $waiting = Transaction::query()->where('type', TransactionType::Income->value)->whereNull('paid_timestamp')->selectRaw('COUNT(*) as line_count, SUM(converted_total) as total')->first();
         $statements = Statement::query()->where('period_id', $period->id)->where('archived', false)->get()->keyBy('payee_id');
+        $detailsChanged = Payee::query()->paymentDetailsChanged()->pluck('id')->all();
 
         return Inertia::render('periods/show', [
             'period' => [...$report['period'], 'closed' => $period->closed_at !== null, 'delete_block' => $period->deleteBlock()],
@@ -103,6 +104,7 @@ class PeriodController extends Controller
                 'payee_name' => $payee['payee_name'],
                 'totals' => $payee['totals'],
                 'unrecouped' => collect($payee['ledgers'])->contains('unrecouped', true),
+                'payment_details_changed' => in_array($payee['payee_id'], $detailsChanged, true),
                 'settled_on' => $settledLater->get($payee['payee_id']),
                 'statement' => isset($statements[$payee['payee_id']]) ? [
                     'id' => $statements[$payee['payee_id']]->id,

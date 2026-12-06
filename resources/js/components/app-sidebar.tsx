@@ -13,6 +13,7 @@ import {
     FileStack,
     FileText,
     PenLine,
+    UserCheck,
     LayoutGrid,
     LibraryBig,
     ListMusic,
@@ -48,6 +49,7 @@ import { index as catalog } from '@/routes/catalog';
 import { index as agreementTemplates } from '@/routes/agreement-templates';
 import { index as agreements } from '@/routes/agreements';
 import { index as myAgreements } from '@/routes/my-agreements';
+import { index as myDetails } from '@/routes/my-details';
 import { index as contracts } from '@/routes/contracts';
 import { index as dataImports } from '@/routes/data-imports';
 import { index as invoices } from '@/routes/invoices';
@@ -147,6 +149,7 @@ const payeeGroups: NavGroup[] = [
         items: [
             { title: 'My statements', href: portal(), icon: FileText },
             { title: 'My agreements', href: myAgreements(), icon: PenLine },
+            { title: 'My details', href: myDetails(), icon: UserCheck },
         ],
     },
 ];

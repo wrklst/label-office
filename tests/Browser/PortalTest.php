@@ -105,3 +105,43 @@ test('someone removed from their last label is told so and can sign out', functi
         ->assertPresent('button:has-text("Log out")')
         ->assertNoJavaScriptErrors();
 });
+
+test('a payee changes where they are paid, and the label sees both accounts before it settles the change', function () {
+    $label = Label::factory()->create(['name' => 'Example Records']);
+    $payee = Payee::factory()->create(['label_id' => $label->id, 'name' => 'Example Payee', 'payment_details' => 'Example Bank, account 111']);
+    $user = User::factory()->create(['current_label_id' => $label->id]);
+    $label->users()->attach($user, ['role' => LabelRole::Payee->value, 'payee_id' => $payee->id]);
+
+    $this->actingAs($user);
+
+    visit('/my-statements')
+        ->assertSee('Your details are not confirmed yet')
+        ->click('Check and confirm them under My details')
+        ->assertPathIs('/my-details')
+        ->assertValue("#payment_details_{$label->id}", 'Example Bank, account 111')
+        ->fill("#payment_details_{$label->id}", 'Other Bank, account 222')
+        ->press('Confirm these details')
+        ->assertSee('Details confirmed.')
+        ->assertSee('You confirmed these details on')
+        ->assertNoJavaScriptErrors();
+
+    $this->actingAs(labelAdmin($label));
+
+    visit('/payees')
+        ->assertSee('Payment details changed')
+        ->click('Example Payee')
+        ->assertSee('The payee changed where they are paid on')
+        ->assertDontSee('account 222')
+        ->press('Show or edit')
+        ->assertValue('#previous_payment_details', 'Example Bank, account 111')
+        ->assertValue('#payment_details', 'Other Bank, account 222')
+        ->press('Cancel')
+        ->press('Put the previous details back')
+        ->assertSee('The previous payment details are back.')
+        ->assertDontSee('The payee changed where they are paid on')
+        ->assertSee('On file, stored encrypted.')
+        ->assertNoJavaScriptErrors();
+
+    expect($payee->refresh()->payment_details)->toBe('Example Bank, account 111')
+        ->and($payee->payment_details_changed_at)->toBeNull();
+});

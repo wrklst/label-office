@@ -29,6 +29,7 @@ import { index as catalog } from '@/routes/catalog';
 import { create as createImport } from '@/routes/data-imports';
 import { index as items } from '@/routes/items';
 import { index as invoices } from '@/routes/invoices';
+import { show as showPayee } from '@/routes/payees';
 import { index as payouts } from '@/routes/payouts';
 import {
     index,
@@ -47,6 +48,7 @@ type PayeeRow = {
     payee_name: string;
     totals: PayeeTotals;
     unrecouped: boolean;
+    payment_details_changed: boolean;
     settled_on: { id: number; name: string } | null;
     statement: { id: number; published: boolean; created_at: string } | null;
 };
@@ -608,6 +610,19 @@ export default function ShowPeriod({
                                             >
                                                 unrecouped ledger
                                             </Badge>
+                                        )}
+                                        {row.payment_details_changed && (
+                                            <Link
+                                                href={showPayee(row.payee_id)}
+                                                title="The payee changed where they are paid. Check with them before you pay to the new account."
+                                            >
+                                                <Badge
+                                                    variant="warning"
+                                                    className="ml-2"
+                                                >
+                                                    payment details changed
+                                                </Badge>
+                                            </Link>
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right">

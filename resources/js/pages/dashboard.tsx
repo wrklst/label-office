@@ -18,6 +18,7 @@ import {
 } from '@/routes/data-imports';
 import { index as invoices } from '@/routes/invoices';
 import { index as items } from '@/routes/items';
+import { index as payees } from '@/routes/payees';
 import { index as periods } from '@/routes/periods';
 import { index as reports } from '@/routes/reports';
 import { index as tracks } from '@/routes/tracks';
@@ -40,6 +41,7 @@ type Props = {
         periods_due: number;
         uninvoiced: number;
         not_registered: number;
+        payment_details_changed: number;
     };
     /** The releases still to come out that lack something, soonest first. */
     upcoming: {
@@ -98,6 +100,10 @@ export default function Dashboard({
         attention.uninvoiced > 0 && {
             text: `${plural(attention.uninvoiced, 'statement')} not invoiced yet`,
             href: invoices(),
+        },
+        attention.payment_details_changed > 0 && {
+            text: `${plural(attention.payment_details_changed, 'payee')} changed where they are paid: check with them before you pay`,
+            href: payees({ query: { details_changed: 1 } }),
         },
         attention.not_registered > 0 && {
             text: `${plural(attention.not_registered, 'track')} out and not registered for neighbouring rights`,

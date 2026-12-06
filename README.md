@@ -85,6 +85,11 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
 - Optional tools for mechanicals, PPD and reserves.
 - My statements and My agreements for payees, with passwordless sign-in by
   emailed one-time code or a passkey.
+- Payees check and confirm their own details under **My details**: legal
+  name, address, VAT ID and where they are paid. Payment details are stored
+  encrypted, are on no page until an admin asks for them, and are not in the
+  API. A change by the payee is held, with what was there before, until the
+  label has asked them on a number it already had.
 - Each service the label works with (Zebralution, Bandcamp, Subvert, Rightz
   Audio) has a switch; what a label does not work with is hidden.
 
@@ -594,7 +599,8 @@ into it:
 - [Leviathan](https://leviathan.refractionslabel.com) by Refractions Label
   Ltd (no license; only its public demo was read): the list of what a release
   still lacks before it comes out, and the mark for a recording registered
-  for neighbouring rights.
+  for neighbouring rights, and the warning to ask a payee by phone before
+  paying to an account they changed.
 
 The marks of the platforms are from [Simple Icons](https://simpleicons.org)
 (CC0) and Wikimedia Commons; the mark of [Subvert](https://subvert.fm) is

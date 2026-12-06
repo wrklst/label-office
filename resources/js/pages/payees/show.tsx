@@ -1,16 +1,26 @@
 import { AgreementLinks } from '@/components/agreement-links';
-import { Link, setLayoutProps, usePage } from '@inertiajs/react';
-import { Pencil, Plus } from 'lucide-react';
+import {
+    Link,
+    router,
+    setLayoutProps,
+    useHttp,
+    usePage,
+} from '@inertiajs/react';
+import { Landmark, Pencil, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import PayeeController from '@/actions/App/Http/Controllers/PayeeController';
+import PaymentDetailsController from '@/actions/App/Http/Controllers/PaymentDetailsController';
 import { Amount } from '@/components/amount';
 import { DeleteButton } from '@/components/delete-button';
 import { FormDialog } from '@/components/form-dialog';
-import { EmptyState, Page, Panel, Stat } from '@/components/page';
+import { Field } from '@/components/field';
+import { EmptyState, Notice, Page, Panel, Stat } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { RecordLink } from '@/components/record-link';
 import { SortableHead } from '@/components/sortable-head';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import {
     Table,
     TableBody,
@@ -97,6 +107,164 @@ const SPLIT_COLUMNS = {
     territory: (row: Props['splits'][number]) => row.territory ?? 'Worldwide',
     used_by: (row: Props['splits'][number]) => row.used_by.join(', '),
 };
+
+type Details = {
+    payment_details: string | null;
+    previous_payment_details: string | null;
+};
+
+/**
+ * Where the payee is paid is on no page: it is fetched when the dialog
+ * opens, which is when this is mounted.
+ */
+function LoadedPaymentDetails({
+    payee,
+    error,
+}: {
+    payee: Props['payee'];
+    error?: string;
+}) {
+    const http = useHttp();
+    const [details, setDetails] = useState<Details | null>(
+        payee.has_payment_details || payee.payment_details_changed_on
+            ? null
+            : { payment_details: null, previous_payment_details: null },
+    );
+
+    useEffect(() => {
+        if (details !== null) {
+            return;
+        }
+
+        http.get(PaymentDetailsController.show.url(payee.id))
+            .then((data) => setDetails(data as Details))
+            .catch(() => undefined);
+        // Once, when the dialog opens.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    if (details === null) {
+        return <p className="text-sm text-muted-foreground">Loading…</p>;
+    }
+
+    const changed = payee.payment_details_changed_on !== null;
+
+    return (
+        <>
+            {changed && (
+                <Field
+                    label="Before the payee's change"
+                    htmlFor="previous_payment_details"
+                >
+                    <Textarea
+                        id="previous_payment_details"
+                        rows={4}
+                        readOnly
+                        value={details.previous_payment_details ?? ''}
+                    />
+                </Field>
+            )}
+            <Field
+                label={changed ? 'Entered by the payee' : 'Payment details'}
+                htmlFor="payment_details"
+                error={error}
+                hint="Account holder, IBAN and BIC, or the account the payee is paid on otherwise. Stored encrypted."
+            >
+                <Textarea
+                    id="payment_details"
+                    name="payment_details"
+                    rows={4}
+                    autoComplete="off"
+                    defaultValue={details.payment_details ?? ''}
+                />
+            </Field>
+        </>
+    );
+}
+
+function PaymentDetails({ payee }: { payee: Props['payee'] }) {
+    const settle = (url: string) =>
+        router.post(url, {}, { preserveScroll: true });
+
+    return (
+        <Panel
+            title="Payment details"
+            description={
+                payee.details_confirmed_on
+                    ? `The payee confirmed their details on ${date(payee.details_confirmed_on)}.`
+                    : 'Not confirmed by the payee. A payee with an account confirms them under My details.'
+            }
+            actions={
+                <FormDialog
+                    title={`Payment details of ${payee.name}`}
+                    description="Shown to the people who run the label only, and not available through the API."
+                    form={PaymentDetailsController.update.form(payee.id)}
+                    trigger={
+                        <Button variant="outline" size="sm">
+                            <Landmark />
+                            {payee.has_payment_details ||
+                            payee.payment_details_changed_on
+                                ? 'Show or edit'
+                                : 'Add'}
+                        </Button>
+                    }
+                >
+                    {(errors) => (
+                        <LoadedPaymentDetails
+                            payee={payee}
+                            error={errors.payment_details}
+                        />
+                    )}
+                </FormDialog>
+            }
+        >
+            {payee.payment_details_changed_on ? (
+                <Notice
+                    title={`The payee changed where they are paid on ${date(payee.payment_details_changed_on)}`}
+                >
+                    <p>
+                        Before you pay to the new account, ask them on a phone
+                        number you had before the change. Someone who got into
+                        their mailbox or their account would have changed it the
+                        same way, and an email asking them would reach that
+                        person.
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                        <Button
+                            size="sm"
+                            onClick={() =>
+                                settle(
+                                    PaymentDetailsController.keep.url(payee.id),
+                                )
+                            }
+                        >
+                            Checked with the payee, keep the new details
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                                settle(
+                                    PaymentDetailsController.restore.url(
+                                        payee.id,
+                                    ),
+                                )
+                            }
+                        >
+                            Put the previous details back
+                        </Button>
+                    </div>
+                </Notice>
+            ) : (
+                <p className="text-sm text-muted-foreground">
+                    {payee.has_payment_details
+                        ? 'On file, stored encrypted.'
+                        : 'None on file.'}
+                </p>
+            )}
+        </Panel>
+    );
+}
 
 export default function ShowPayee({
     payee,
@@ -216,6 +384,7 @@ export default function ShowPayee({
                     </dl>
                 </Panel>
             )}
+            <PaymentDetails payee={payee} />
             {summary && period ? (
                 <>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
