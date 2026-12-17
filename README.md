@@ -624,6 +624,11 @@ into it:
   to an account they changed, the private link to hear a release, the
   metadata sheet an artist confirms, the calendar feed of the release dates,
   the pressing quantity with the copies to break even, and hiding amounts.
+- [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky
+  ([@heydamir](https://x.com/heydamir), CC BY 4.0): the checks an interface
+  pass of December 2026 went through, such as labels in sentence case without
+  wide tracking, no negative tracking on small text, and a colour only where
+  it marks something.
 
 The marks of the platforms are from [Simple Icons](https://simpleicons.org)
 (CC0) and Wikimedia Commons; the mark of [Subvert](https://subvert.fm) is

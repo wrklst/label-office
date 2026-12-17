@@ -43,7 +43,7 @@ export default function Handbook({ chapters, article }: Props) {
                     )}
                     {visible.map((chapter) => (
                         <div key={chapter.title} className="space-y-1">
-                            <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                            <p className="text-xs font-medium text-muted-foreground">
                                 {chapter.title}
                             </p>
                             <ul>
@@ -71,7 +71,7 @@ export default function Handbook({ chapters, article }: Props) {
                     ))}
                 </nav>
                 <article className="max-w-3xl min-w-0">
-                    <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                    <p className="text-xs font-medium text-muted-foreground">
                         {article.chapter}
                     </p>
                     <h1 className="mb-4 text-xl font-semibold tracking-tight">

@@ -153,8 +153,12 @@ export default function Transactions({
                         name: 'type',
                         label: 'Type',
                         placeholder: 'All types',
-                        options: ['income', 'expense', 'transfer'],
-                        className: 'w-full capitalize sm:w-36',
+                        options: [
+                            { id: 'income', name: 'Income' },
+                            { id: 'expense', name: 'Expense' },
+                            { id: 'transfer', name: 'Transfer' },
+                        ],
+                        className: 'w-full sm:w-36',
                     },
                     {
                         name: 'release',
@@ -298,14 +302,12 @@ export default function Transactions({
                                             : 'Not paid yet'}
                                     </TableCell>
                                     <TableCell>
+                                        {/* Income is most lines: a colour on every row would mark nothing. */}
                                         <Badge
                                             variant={
-                                                transaction.type === 'income'
-                                                    ? 'success'
-                                                    : transaction.type ===
-                                                        'transfer'
-                                                      ? 'info'
-                                                      : 'outline'
+                                                transaction.type === 'transfer'
+                                                    ? 'info'
+                                                    : 'outline'
                                             }
                                             className="capitalize"
                                         >

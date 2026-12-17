@@ -1351,7 +1351,7 @@ export default function Airplays({
                                     </TableCell>
                                     <TableCell>
                                         {airplay.station ?? (
-                                            <span className="text-muted-foreground italic">
+                                            <span className="text-muted-foreground">
                                                 Unknown
                                             </span>
                                         )}

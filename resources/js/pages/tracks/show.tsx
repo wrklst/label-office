@@ -495,7 +495,7 @@ export default function ShowTrack({
                                     <TableRow key={airplay.id}>
                                         <TableCell>
                                             {airplay.station ?? (
-                                                <span className="text-muted-foreground italic">
+                                                <span className="text-muted-foreground">
                                                     Unknown
                                                 </span>
                                             )}

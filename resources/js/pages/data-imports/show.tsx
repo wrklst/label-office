@@ -110,7 +110,7 @@ function DuplicateSides({ duplicate }: { duplicate: Duplicate }) {
     return (
         <div className="grid gap-3 text-sm sm:grid-cols-2">
             <div>
-                <p className="text-xs font-medium text-muted-foreground uppercase">
+                <p className="text-xs font-medium text-muted-foreground">
                     Already booked
                 </p>
                 <ul className="mt-1 grid gap-1">
@@ -129,7 +129,7 @@ function DuplicateSides({ duplicate }: { duplicate: Duplicate }) {
                 </ul>
             </div>
             <div>
-                <p className="text-xs font-medium text-muted-foreground uppercase">
+                <p className="text-xs font-medium text-muted-foreground">
                     In this file
                 </p>
                 <p className="mt-1">

@@ -107,7 +107,7 @@ export function HelpPanel() {
                     </Button>
                 )}
                 <div className="min-w-0 flex-1 px-1">
-                    <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                    <div className="text-xs font-medium text-muted-foreground">
                         {article?.chapter ?? 'Handbook'}
                     </div>
                     <div

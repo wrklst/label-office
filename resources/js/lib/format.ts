@@ -188,7 +188,8 @@ export function date(value: string | null | undefined): string {
     const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
     const name = match ? MONTHS[Number(match[2]) - 1] : undefined;
 
-    return match && name ? `${match[3]} ${name} ${match[1]}` : value;
+    // Non-breaking spaces: a narrow column would put the year under the day.
+    return match && name ? `${match[3]} ${name} ${match[1]}` : value;
 }
 
 /** A moment from an ISO string, in the browser's own time: "19 Nov 2026, 14:03". */
@@ -205,7 +206,7 @@ export function dateTime(value: string | null | undefined): string {
 
     const pad = (part: number) => String(part).padStart(2, '0');
 
-    return `${pad(moment.getDate())} ${MONTHS[moment.getMonth()]} ${moment.getFullYear()}, ${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
+    return `${pad(moment.getDate())} ${MONTHS[moment.getMonth()]} ${moment.getFullYear()}, ${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
 }
 
 /** The local date as Y-m-d: toISOString() is UTC and gives yesterday shortly after midnight. */
