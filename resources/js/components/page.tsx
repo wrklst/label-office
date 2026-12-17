@@ -92,6 +92,7 @@ export function Stat({
     hint,
     tone,
     href,
+    compact = false,
 }: {
     label: string;
     value: ReactNode;
@@ -99,6 +100,8 @@ export function Stat({
     tone?: 'negative' | 'positive';
     /** Where the figure is broken down: the tile becomes a link there. */
     href?: ComponentProps<typeof Link>['href'];
+    /** A smaller figure without a frame of its own, for a row of them in one panel (StatRow). */
+    compact?: boolean;
 }) {
     const tile = (
         <>
@@ -108,7 +111,8 @@ export function Stat({
             </div>
             <div
                 className={cn(
-                    'mt-1 text-2xl font-semibold tracking-tight tabular-nums',
+                    'mt-1 font-medium tabular-nums',
+                    compact ? 'text-lg' : 'text-2xl',
                     tone === 'negative' && 'text-red-600 dark:text-red-400',
                     tone === 'positive' &&
                         'text-emerald-600 dark:text-emerald-400',
@@ -126,12 +130,31 @@ export function Stat({
         <Link
             href={href}
             data-stat={label}
-            className="block rounded-xl border bg-card p-4 transition-colors hover:border-foreground/40 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className={cn(
+                'block p-4 transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                compact
+                    ? 'focus-visible:ring-inset'
+                    : 'rounded-xl border bg-card hover:border-foreground/40',
+            )}
         >
             {tile}
         </Link>
     ) : (
-        <div className="rounded-xl border bg-card p-4">{tile}</div>
+        <div className={cn('p-4', !compact && 'rounded-xl border bg-card')}>
+            {tile}
+        </div>
+    );
+}
+
+/**
+ * Figures of second rank side by side in one panel, parted by hairlines:
+ * smaller than the tiles above them, so those lead. Stacked below xl.
+ */
+export function StatRow({ children }: { children: ReactNode }) {
+    return (
+        <div className="grid divide-y overflow-hidden rounded-xl border bg-card xl:auto-cols-fr xl:grid-flow-col xl:divide-x xl:divide-y-0">
+            {children}
+        </div>
     );
 }
 

@@ -3,7 +3,7 @@ import { ArrowUpRight, ChartColumn, FileDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Amount } from '@/components/amount';
-import { EmptyState, Panel, Stat } from '@/components/page';
+import { EmptyState, Panel, Stat, StatRow } from '@/components/page';
 import { PlatformIcon } from '@/components/platform-icon';
 import { RecordLink, recordLinkClass } from '@/components/record-link';
 import { GREY, SegmentedBar, colourAt } from '@/components/segmented-bar';
@@ -1480,153 +1480,164 @@ export function KeyFigures({
         : null;
 
     return (
-        <div
-            data-key-figures
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
-            <Stat
-                label="Income"
-                value={<Amount value={figures.income} />}
-                hint={
-                    before ? (
-                        <Change now={figures.income} before={before.income} />
-                    ) : (
-                        `${count(figures.transactions)} transactions`
-                    )
-                }
-                href={link?.()}
-            />
-            <Stat
-                label="Expenses"
-                value={<Amount value={figures.expense} />}
-                hint={
-                    before && (
-                        <Change
-                            now={-figures.expense}
-                            before={-before.expense}
-                        />
-                    )
-                }
-                href={link?.({ by: 'month' })}
-            />
-            <Stat
-                label="Net"
-                value={<Amount value={figures.net} />}
-                hint={
-                    before ? (
-                        <Change now={figures.net} before={before.net} />
-                    ) : sharesPending ? (
-                        <Skeleton className="h-4 w-full" />
-                    ) : (
-                        figures.payee_share !== null &&
-                        figures.still_owed !== null &&
-                        figures.label_result !== null && (
-                            <span data-shares>
-                                <Amount value={figures.payee_share} /> of it the
-                                payees' share,{' '}
-                                <Amount value={figures.still_owed} /> still owed
-                                to them; <Amount value={figures.label_result} />{' '}
-                                the label keeps
-                            </span>
+        <div data-key-figures className="grid gap-4">
+            {/* The money leads; what was sold and played follows in one smaller row. */}
+            <div className="grid gap-4 sm:grid-cols-3">
+                <Stat
+                    label="Income"
+                    value={<Amount value={figures.income} />}
+                    hint={
+                        before ? (
+                            <Change
+                                now={figures.income}
+                                before={before.income}
+                            />
+                        ) : (
+                            `${count(figures.transactions)} transactions`
                         )
-                    )
-                }
-                href={link?.({ by: 'month' })}
-            />
-            <Stat
-                label="Downloads"
-                value={quantity(figures.downloads)}
-                hint={
-                    <>
-                        <Amount value={figures.download_total} />{' '}
-                        {before ? (
+                    }
+                    href={link?.()}
+                />
+                <Stat
+                    label="Expenses"
+                    value={<Amount value={figures.expense} />}
+                    hint={
+                        before && (
                             <Change
-                                now={figures.downloads}
-                                before={before.downloads}
+                                now={-figures.expense}
+                                before={-before.expense}
                             />
+                        )
+                    }
+                    href={link?.({ by: 'month' })}
+                />
+                <Stat
+                    label="Net"
+                    value={<Amount value={figures.net} />}
+                    hint={
+                        before ? (
+                            <Change now={figures.net} before={before.net} />
+                        ) : sharesPending ? (
+                            <Skeleton className="h-4 w-full" />
                         ) : (
-                            figures.downloads > 0 && (
-                                <>
-                                    in all,{' '}
-                                    <Amount
-                                        value={
-                                            figures.download_total /
-                                            figures.downloads
-                                        }
-                                    />{' '}
-                                    each
-                                </>
+                            figures.payee_share !== null &&
+                            figures.still_owed !== null &&
+                            figures.label_result !== null && (
+                                <span data-shares>
+                                    <Amount value={figures.payee_share} /> of it
+                                    the payees' share,{' '}
+                                    <Amount value={figures.still_owed} /> still
+                                    owed to them;{' '}
+                                    <Amount value={figures.label_result} /> the
+                                    label keeps
+                                </span>
                             )
-                        )}
-                    </>
-                }
-                href={link?.({ kind: 'downloads' })}
-            />
-            <Stat
-                label="Streams on statements"
-                value={quantity(figures.streams)}
-                hint={
-                    <>
-                        <Amount value={figures.stream_total} />{' '}
-                        {before ? (
-                            <Change
-                                now={figures.streams}
-                                before={before.streams}
-                            />
-                        ) : (
-                            'in all'
-                        )}
-                    </>
-                }
-                href={link?.({ kind: 'streams' })}
-            />
-            <Stat
-                label="Per stream"
-                value={
-                    perStream === null ? (
-                        '–'
-                    ) : (
-                        <Amount value={perStream} precise />
-                    )
-                }
-                hint={
-                    perStream !== null && perStreamBefore !== null ? (
-                        <Change now={perStream} before={perStreamBefore} />
-                    ) : (
-                        'What a stream on a statement paid'
-                    )
-                }
-                href={link?.({ kind: 'streams', by: 'track' })}
-            />
-            {!!figures.plays && (
-                <>
-                    <Stat
-                        label="Counted by the platforms"
-                        value={quantity(figures.plays)}
-                        hint={
-                            before ? (
+                        )
+                    }
+                    href={link?.({ by: 'month' })}
+                />
+            </div>
+            <StatRow>
+                <Stat
+                    compact
+                    label="Downloads"
+                    value={quantity(figures.downloads)}
+                    hint={
+                        <>
+                            <Amount value={figures.download_total} />{' '}
+                            {before ? (
                                 <Change
-                                    now={figures.plays}
-                                    before={before.plays ?? 0}
+                                    now={figures.downloads}
+                                    before={before.downloads}
                                 />
                             ) : (
-                                `${percent(reported / figures.plays, 0)} of them on statements for the same months`
-                            )
-                        }
-                        href={link?.({ by: 'track' })}
-                    />
-                    <Stat
-                        label="Not on statements yet"
-                        value={
-                            <>
-                                ≈ <Amount value={toCome.total} />
-                            </>
-                        }
-                        hint={`${quantity(toCome.plays)} plays counted since the platforms' last statements, at what a counted play paid so far`}
-                        href={playCounts()}
-                    />
-                </>
-            )}
+                                figures.downloads > 0 && (
+                                    <>
+                                        in all,{' '}
+                                        <Amount
+                                            value={
+                                                figures.download_total /
+                                                figures.downloads
+                                            }
+                                        />{' '}
+                                        each
+                                    </>
+                                )
+                            )}
+                        </>
+                    }
+                    href={link?.({ kind: 'downloads' })}
+                />
+                <Stat
+                    compact
+                    label="Streams on statements"
+                    value={quantity(figures.streams)}
+                    hint={
+                        <>
+                            <Amount value={figures.stream_total} />{' '}
+                            {before ? (
+                                <Change
+                                    now={figures.streams}
+                                    before={before.streams}
+                                />
+                            ) : (
+                                'in all'
+                            )}
+                        </>
+                    }
+                    href={link?.({ kind: 'streams' })}
+                />
+                <Stat
+                    compact
+                    label="Per stream"
+                    value={
+                        perStream === null ? (
+                            '–'
+                        ) : (
+                            <Amount value={perStream} precise />
+                        )
+                    }
+                    hint={
+                        perStream !== null && perStreamBefore !== null ? (
+                            <Change now={perStream} before={perStreamBefore} />
+                        ) : (
+                            'What a stream on a statement paid'
+                        )
+                    }
+                    href={link?.({ kind: 'streams', by: 'track' })}
+                />
+                {!!figures.plays && (
+                    <>
+                        <Stat
+                            compact
+                            label="Counted by the platforms"
+                            value={quantity(figures.plays)}
+                            hint={
+                                before ? (
+                                    <Change
+                                        now={figures.plays}
+                                        before={before.plays ?? 0}
+                                    />
+                                ) : (
+                                    `${percent(reported / figures.plays, 0)} of them on statements for the same months`
+                                )
+                            }
+                            href={link?.({ by: 'track' })}
+                        />
+                        <Stat
+                            compact
+                            label="Not on statements yet"
+                            value={
+                                <>
+                                    ≈ <Amount value={toCome.total} />
+                                </>
+                            }
+                            hint={`${quantity(toCome.plays)} plays counted since the platforms' last statements, at what a counted play paid so far`}
+                            href={playCounts()}
+                        />
+                    </>
+                )}
+            </StatRow>
         </div>
     );
 }

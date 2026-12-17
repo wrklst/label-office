@@ -133,6 +133,9 @@ test('switching a tool on reveals its settings, its menu entry and its rate fiel
         ->assertNoJavaScriptErrors();
 
     visit('/settings/label')
+        // The entries of a tool are under Accounting, which opens on a click.
+        ->click('[data-sidebar="group-label"]:has-text("Accounting")')
+        ->assertPresent('a[href$="/payouts"]')
         ->assertMissing('#mechanicals_usd_rate')
         ->assertMissing('a[href$="/royalty-tools/mechanicals"]')
         ->check('[name="accounts_mechanicals"][type="checkbox"]')

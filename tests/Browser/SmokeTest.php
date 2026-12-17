@@ -93,6 +93,25 @@ test('the sidebar groups are the chapters of the handbook', function () {
     expect($groups)->toBe(['Catalog', 'Deals', 'Importing', 'Accounting', 'Label']);
 });
 
+test('one sidebar group is open at a time: the one of the page, or the one whose name was clicked', function () {
+    $scenario = royaltyScenario();
+    $this->actingAs($scenario['admin']);
+
+    visit('/releases')
+        ->assertVisible('[data-sidebar="menu-button"][href$="/tracks"]')
+        ->assertMissing('[data-sidebar="menu-button"][href$="/payees"]')
+        ->click('[data-sidebar="group-label"]:has-text("Deals")')
+        ->assertVisible('[data-sidebar="menu-button"][href$="/payees"]')
+        ->assertMissing('[data-sidebar="menu-button"][href$="/tracks"]')
+        ->click('[data-sidebar="menu-button"][href$="/payees"]')
+        ->assertPathIs('/payees')
+        // A page outside the groups leaves the open one as it is.
+        ->click('[data-sidebar="menu-button"][href$="/dashboard"]')
+        ->assertPathIs('/dashboard')
+        ->assertVisible('[data-sidebar="menu-button"][href$="/payees"]')
+        ->assertNoJavaScriptErrors();
+});
+
 test('a payee only gets the statement portal and can read a published statement', function () {
     $scenario = royaltyScenario();
     app(StatementGenerator::class)->generate($scenario['period'])->sole()->update(['published_at' => now()]);
@@ -151,12 +170,13 @@ test('someone who runs one label and is a payee of another keeps the label switc
     visit('/dashboard')
         ->assertPathIs('/dashboard')
         ->assertSee($scenario['label']->name)
-        ->assertSee('Transactions')
+        ->assertVisible('[data-sidebar="group-label"]:has-text("Accounting")')
+        ->click('[data-sidebar="group-label"]:has-text("As a payee")')
         ->click('a[href$="/my-statements"]')
         ->assertPathIs('/my-statements')
         ->assertSee('Example Other Label')
         ->assertDontSee('Not linked')
-        ->assertSee('Transactions')
+        ->assertVisible('[data-sidebar="group-label"]:has-text("Accounting")')
         ->assertNoSmoke();
 });
 

@@ -8,7 +8,7 @@ const STYLES = {
     underline: {
         list: 'flex flex-wrap gap-1 border-b',
         tab: '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-        selected: 'border-foreground text-foreground',
+        selected: 'border-spot text-foreground',
         other: 'border-transparent text-muted-foreground hover:text-foreground',
     },
     // Narrows a list inside a panel.

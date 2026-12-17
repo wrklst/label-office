@@ -63,6 +63,8 @@ This assumes the software is installed and you can sign in. If not, start with [
 
 ## Good to know
 
+- The groups of the sidebar, **Catalog**, **Deals**, **Importing**, **Accounting** and **Label**, are open one at a time, so the sidebar fits a laptop's screen: the group of the page you are on opens by itself, and a click on the name of another group opens that one instead. With the sidebar folded to icons every entry shows.
+
 - Dropdowns of releases, tracks, artists, payees and contracts are searched as you type, and load more as you scroll.
 - Every other dropdown with more than ten choices, such as the platforms of a report, opens with a search box too: type to narrow the list, move with the arrow keys, Enter takes the marked choice, Escape closes it. A shorter one is the browser's own select.
 - Amounts are stored at full precision. Streaming lines worth fractions of a cent are never rounded away; rounding happens only where a figure is shown.
