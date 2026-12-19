@@ -184,6 +184,15 @@ test('who paid leads from the dashboard to what they paid for, the most first, a
         ->assertSeeIn('[data-ranked] >> nth=0', 'YLEISRADIO')
         ->assertSeeIn('[data-ranked] >> nth=0', '€30.00')
         ->assertDontSee('WEBCASTING')
+        // A use leads to everything it was paid for, not to the one track it was clicked on.
+        ->click('[data-ranked] a:has-text("YLEISRADIO")')
+        ->assertQueryStringHas('use', 'YLEISRADIO')
+        ->assertQueryStringMissing('track')
+        ->assertSee('Gramex Finland, YLEISRADIO: what earned most')
+        ->assertPresent("[data-catalogue=\"track\"] [data-row=\"{$track->id}\"]")
+        ->click('button:has-text("YLEISRADIO")')
+        ->assertQueryStringMissing('use')
+        ->assertPresent("[data-catalogue=\"track\"] [data-row=\"{$quiet->id}\"]")
         // The same from the import the money came with: Bandcamp and Spotify are not in it.
         ->navigate("/data-imports/{$import->id}")
         ->click('[data-platform="x-gramex-finland"] a')

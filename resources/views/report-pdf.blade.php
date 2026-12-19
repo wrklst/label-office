@@ -22,6 +22,7 @@
         $chosen['kind'] ? 'Only: '.$chosen['kind']['label'] : null,
         $chosen['region'] ? 'Country: '.$country($chosen['region']) : null,
         $chosen['import'] ? 'Import: '.$chosen['import']['name'] : null,
+        $chosen['use'] ? 'Paid for: '.$chosen['use'] : null,
     ]);
 
     $platforms = $report['platforms'];

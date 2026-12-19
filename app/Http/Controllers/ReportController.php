@@ -207,7 +207,7 @@ class ReportController extends Controller
             ...self::catalogue($selection, $by, $withShares),
             'report' => IncomeReport::of($selection->transactions(), $selection->plays(), $selection->range->column()),
             // Every platform has words of its own for what it pays for, so they are told for one alone.
-            'uses' => $selection->platform === null ? [] : IncomeReport::uses($selection->transactions()),
+            'uses' => $selection->platform === null || $selection->use !== null ? [] : IncomeReport::uses($selection->transactions()),
         ];
     }
 

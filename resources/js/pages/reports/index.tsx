@@ -8,6 +8,7 @@ import {
     PaidFor,
     Segments,
     columnsQuery,
+    ranked,
     useReportColumns,
     useShares,
     withShares,
@@ -39,6 +40,7 @@ type Filters = {
     kind: string | null;
     region: string | null;
     import: number | null;
+    use: string | null;
     by: Grouping;
 };
 
@@ -52,6 +54,7 @@ type Props = {
         kind: { key: string; label: string } | null;
         region: string | null;
         import: { id: number; name: string } | null;
+        use: string | null;
     };
     figures: Figures;
     report: Report;
@@ -111,6 +114,7 @@ export default function Reports({
             chosen.release?.name,
             chosen.artist?.name,
             chosen.platform?.name,
+            chosen.use,
             chosen.kind?.label,
             chosen.region && country(chosen.region),
             chosen.import?.name,
@@ -118,7 +122,8 @@ export default function Reports({
             .filter(Boolean)
             .join(' · ') || 'The whole label';
     // The transaction list knows dates, a release, a track and a platform; narrowed further, the lines behind the report are not all it would show.
-    const listed = !filters.artist && !filters.kind && !filters.region;
+    const listed =
+        !filters.artist && !filters.kind && !filters.region && !filters.use;
 
     // A row leads one level down: an artist to their releases, a release to its tracks, a track or a year to its months.
     const drill = (row: CatalogueRow) => {
@@ -151,8 +156,8 @@ export default function Reports({
 
     // Who paid, for what or where: then the question is what earned it, so the catalogue leads.
     const source =
-        chosen.platform?.name ??
-        chosen.kind?.label ??
+        [chosen.platform?.name, chosen.use].filter(Boolean).join(', ') ||
+        chosen.kind?.label ||
         (chosen.region && country(chosen.region));
     const catalogue = (
         <Catalogue
@@ -185,6 +190,17 @@ export default function Reports({
             platform={chosen.platform.name}
             of={(chosen.track ?? chosen.release ?? chosen.artist)?.name}
             uses={uses}
+            // Of everything the use was paid for: the track it was clicked on would be all there is to list.
+            href={(use) =>
+                index({
+                    query: set({
+                        ...filters,
+                        use,
+                        track: null,
+                        by: ranked(report.platforms[0], filters.release),
+                    }),
+                })
+            }
         />
     );
 
@@ -241,7 +257,7 @@ export default function Reports({
                 url={index.url()}
                 filters={filters}
                 dates
-                keys={['region', 'import']}
+                keys={['region', 'import', 'use']}
                 selects={[
                     {
                         name: 'artist',
@@ -293,6 +309,16 @@ export default function Reports({
                     >
                         {chosen.import.name}
                         <X aria-label="Every import" />
+                    </Button>
+                )}
+                {chosen.use && (
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => apply({ use: null })}
+                    >
+                        {chosen.use}
+                        <X aria-label="Every use" />
                     </Button>
                 )}
             </FilterBar>

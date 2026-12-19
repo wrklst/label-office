@@ -814,6 +814,21 @@ function Ranked({
     );
 }
 
+/**
+ * What to list of what a platform paid for: releases where it sells
+ * copies, as whole albums are on no track, and tracks where it pays for
+ * plays, or where the report is of one release.
+ */
+export function ranked(
+    platform: Platform | undefined,
+    release: unknown,
+): Grouping {
+    const sold =
+        platform?.series.sold.reduce((total, units) => total + units, 0) ?? 0;
+
+    return !release && sold > (platform?.streams ?? 0) ? 'release' : 'track';
+}
+
 /** One thing a platform paid for, in the words of its statements. */
 export type Use = {
     /** Null for the lines that do not name it. */
@@ -826,15 +841,19 @@ export type Use = {
 
 /**
  * What one platform or society paid for, the most first: the broadcaster
- * or the levy Gramex names, the kind of subscription Spotify does.
+ * or the levy Gramex names, the kind of subscription Spotify does. A use
+ * leads to everything it was paid for.
  * Nothing is shown where the statements do not say.
  */
 export function PaidFor({
     platform,
     of,
     uses,
+    href,
 }: {
     platform: string;
+    /** Where a use leads. */
+    href: (use: string) => Href;
     /** The track, release or artist the report is narrowed to as well. */
     of?: string;
     uses: Use[];
@@ -848,13 +867,22 @@ export function PaidFor({
     return (
         <Panel
             title={`What ${platform} paid for${of ? `: ${of}` : ''}`}
-            description="In the words of its statements, with the share of each."
+            description="In the words of its statements, with the share of each. Click one for the tracks or releases it was paid for."
         >
             <Ranked
                 rows={uses.map((use) => ({
                     label: (
                         <>
-                            {use.label ?? 'Not named on the statement'}
+                            {use.label === null ? (
+                                'Not named on the statement'
+                            ) : (
+                                <Link
+                                    href={href(use.label)}
+                                    className={recordLinkClass}
+                                >
+                                    {use.label}
+                                </Link>
+                            )}
                             {use.meaning && (
                                 <span className="ml-2 text-xs text-muted-foreground">
                                     {use.meaning}
@@ -941,21 +969,11 @@ export function IncomeReport({
     );
     const narrowed = (to: Record<string, string>) =>
         reports({ query: { ...of, ...to } });
-    // What a platform paid for, by release where it sells copies, as whole albums are on no track, and by track where it pays for plays.
     // A report of one track has nothing to rank: it keeps to its months.
     const paidFor = (platform: Platform) =>
         narrowed({
             platform: platform.key,
-            ...(of.track
-                ? {}
-                : {
-                      by:
-                          !of.release &&
-                          platform.series.sold.reduce((a, b) => a + b, 0) >
-                              platform.streams
-                              ? 'release'
-                              : 'track',
-                  }),
+            ...(of.track ? {} : { by: ranked(platform, of.release) }),
         });
     const paying = report.platforms.filter((platform) => platform.total > 0);
     const name = (platform: Platform) => (

@@ -61,7 +61,7 @@ test('the report covers the whole label, listed by release, until it is narrowed
 
     $this->actingAs(labelAdmin($label))->get(route('reports.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('reports/index')
-        ->where('filters', ['from' => null, 'to' => null, 'date' => null, 'artist' => null, 'release' => null, 'track' => null, 'platform' => null, 'kind' => null, 'region' => null, 'import' => null, 'by' => 'release'])
+        ->where('filters', ['from' => null, 'to' => null, 'date' => null, 'artist' => null, 'release' => null, 'track' => null, 'platform' => null, 'kind' => null, 'region' => null, 'import' => null, 'use' => null, 'by' => 'release'])
         ->where('figures.income', 19)->where('figures.expense', -5)->where('figures.net', 14)
         ->where('figures.streams', 1000)->where('figures.downloads', 2)->where('figures.plays', 1200)
         ->where('report.total', 19)
@@ -105,6 +105,7 @@ test('the report names what it is narrowed to', function () {
             'kind' => ['key' => 'streams', 'label' => 'Streams'],
             'region' => 'DE',
             'import' => null,
+            'use' => null,
         ])->where('figures.income', 3));
 });
 
@@ -135,6 +136,22 @@ test('narrowed to a platform the report says what it paid for, in the words of t
     $this->get(route('reports.index'))->assertInertia(fn (Assert $page) => $page->where('uses', []));
     $this->get(route('reports.index', ['platform' => 'bandcamp']))->assertInertia(fn (Assert $page) => $page->where('uses', []));
     $this->get(route('reports.pdf', ['platform' => 'x-gramex-finland']))->assertOk();
+});
+
+test('the report of one use holds what it was paid for, and another platform drops the use it has no word for', function () {
+    ['label' => $label, 'release' => $release, 'track' => $track] = reportedLabel();
+    $quiet = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id]);
+
+    foreach ([[$track, 'YLEISRADIO', '5'], [$quiet, 'YLEISRADIO', '9'], [$track, 'WEBCASTING', '2']] as [$of, $use, $total]) {
+        Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'track_id' => $of->id, 'retailer' => 'Gramex Finland', 'format' => 'Neighboring Rights', 'quantity' => null, 'usage_type' => $use, 'total' => $total]);
+    }
+
+    $this->actingAs(labelAdmin($label))->get(route('reports.index', ['platform' => 'x-gramex-finland', 'use' => 'YLEISRADIO', 'by' => 'track']))->assertInertia(fn (Assert $page) => $page
+        ->where('chosen.use', 'YLEISRADIO')->where('figures.income', 14)->where('figures.plays', null)->where('uses', [])
+        ->has('rows', 2)->where('rows.0.id', $quiet->id)->where('rows.0.income', 9)->where('rows.1.id', $track->id)->where('rows.1.income', 5));
+    $this->get(route('reports.index', ['platform' => 'spotify', 'use' => 'YLEISRADIO']))->assertInertia(fn (Assert $page) => $page->where('filters.use', null)->where('figures.income', 3));
+    $this->get(route('reports.index', ['use' => 'YLEISRADIO']))->assertInertia(fn (Assert $page) => $page->where('filters.use', null)->where('figures.income', 35));
+    $this->get(route('reports.pdf', ['platform' => 'x-gramex-finland', 'use' => 'YLEISRADIO']))->assertOk();
 });
 
 test('a record of another label, a kind there is none of and a grouping there is none of narrow nothing', function () {

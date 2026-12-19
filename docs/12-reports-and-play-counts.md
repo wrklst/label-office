@@ -52,10 +52,11 @@ The dashboard is the glimpse; everything on it opens **Reports** on the same dat
 | **Dates**, **From**, **To**         | The dates. **Dates** sets both fields to a usual range: **This month**, **Last month**, **This quarter**, **Last quarter**, **This year**, **Last year**, **Last 12 months**, or **All time** for no dates. It reads **Other dates** while the two fields hold dates that are none of these. |
 | A country                           | Click a country under **Where it was**. It then stands beside the dates; the cross takes it away.                                                                                                                                                                                            |
 | An import                           | Click a platform, a kind or a country on the page of an import. The import then stands beside the dates; the cross takes it away.                                                                                                                                                            |
+| A use                               | Click a use under **What {platform} paid for**. It then stands beside the dates; the cross takes it away, and so does choosing another platform whose statements do not have that word.                                                                                                      |
 
 Every choice is in the address of the page, so a report can be bookmarked or sent to another admin of the label as a link, and the browser's back button goes one step back. **Clear filters** brings back the whole label.
 
-Play counts are plays of a track on a platform on a day. They say nothing by country, nothing of downloads and nothing of a statement: narrowed to a country, to an import, or to a kind of use other than streams, the report shows the income only.
+Play counts are plays of a track on a platform on a day. They say nothing by country, nothing of downloads and nothing of a statement: narrowed to a country, to an import, to a use, or to a kind of use other than streams, the report shows the income only.
 
 ### The main figures
 
@@ -162,7 +163,7 @@ Wherever a page shows its income by platform, the name of a platform, a shop or 
 
 A platform that pays for plays, such as Spotify or a collecting society, is listed by track. A shop that sells more than it streams, such as Bandcamp, is listed by release, because an album sold as a whole is on no track. **Releases**, **Tracks** and **Artists** above the table switch between them. On the page of a track the link opens the months of that track on the platform.
 
-Under the list stands **What Gramex Finland paid for**: the uses the statements name, from the one that paid most to the one that paid least, each with its share and, where the statement counts them, the number. Click a track in the list to see what that one track was paid for; it then stands at the top of the page. The words are those of the statement, as each platform and society has its own: a collecting society names a broadcaster, webcasting or a levy, a streaming service the kind of subscription. A few that do not explain themselves have their meaning beside them. Lines without a use are **Not named on the statement**, and where no line names one the list is left out.
+Under the list stands **What Gramex Finland paid for**: the uses the statements name, from the one that paid most to the one that paid least, each with its share and, where the statement counts them, the number. Click a track in the ranking to see what that one track was paid for; it then stands at the top of the page. Click a use, such as a broadcaster, for every track it was paid for, the most first, also when you came from one track. The words are those of the statement, as each platform and society has its own: a collecting society names a broadcaster, webcasting or a levy, a streaming service the kind of subscription. A few that do not explain themselves have their meaning beside them. Lines without a use are **Not named on the statement**, and where no line names one the list is left out.
 
 Collecting societies often pay an amount for a track without saying how often it was played. Then there is an amount and no number of plays.
 
@@ -180,7 +181,7 @@ Click a row to narrow the report to it. The catalogue then lists the next level:
 
 The arrow beside a name opens the page of the release, track or artist instead. In the same way a click on a platform under **Platforms**, on a kind under **What it was** and on a country under **Where it was** narrows the report to it and puts the catalogue at the top of the page. Everything on the page follows: the tiles, the chart, the platforms and the catalogue are always the same lines.
 
-**Transactions** at the top opens the transaction list for the same dates, release, track, platform and import. It is not offered once the report is narrowed to an artist, a kind of use or a country, which the transaction list cannot be narrowed to.
+**Transactions** at the top opens the transaction list for the same dates, release, track, platform and import. It is not offered once the report is narrowed to an artist, a kind of use, a use or a country, which the transaction list cannot be narrowed to.
 
 Besides the catalogue the page has **Platforms**, **What it was** and **Where it was** as described under [The report](#the-report), and **Where the money went**: what was paid before deductions and what was kept on the way; see [Importing statements](10-importing-statements.md).
 

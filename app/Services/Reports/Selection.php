@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What a report is about: its dates, and the artist, release, track,
- * platform, kind of use, country or import it is narrowed to. The report page,
+ * platform, kind of use, country or import it is narrowed to, and of a
+ * platform the one use it paid for. The report page,
  * its PDF and every link that leads into them read the address the same
  * way here, so a figure and the page behind it are the same lines.
  */
@@ -32,6 +33,7 @@ final readonly class Selection
         public ?string $kind = null,
         public ?string $region = null,
         public ?DataImport $import = null,
+        public ?string $use = null,
     ) {}
 
     /**
@@ -41,16 +43,21 @@ final readonly class Selection
     public static function fromRequest(Request $request): self
     {
         $kind = Filters::text($request, 'kind');
+        $platform = Filters::text($request, 'platform') ?: null;
+        $use = Filters::text($request, 'use');
 
         return new self(
             DateRange::fromRequest($request),
             Artist::query()->find($request->integer('artist')),
             Release::query()->find($request->integer('release')),
             Track::query()->find($request->integer('track')),
-            Filters::text($request, 'platform') ?: null,
+            $platform,
             isset(Platforms::KINDS[$kind]) ? $kind : null,
             Filters::text($request, 'region') ?: null,
             DataImport::query()->find($request->integer('import')),
+            // Each platform has words of its own: one chosen after another drops the use of the first.
+            $platform !== null && $use !== '' && Transaction::query()->where('usage_type', $use)->distinct()->pluck('retailer')
+                ->contains(fn (?string $retailer): bool => Platforms::of($retailer)['key'] === $platform) ? $use : null,
         );
     }
 
@@ -59,7 +66,7 @@ final readonly class Selection
      */
     public function during(DateRange $range): self
     {
-        return new self($range, $this->artist, $this->release, $this->track, $this->platform, $this->kind, $this->region, $this->import);
+        return new self($range, $this->artist, $this->release, $this->track, $this->platform, $this->kind, $this->region, $this->import, $this->use);
     }
 
     /**
@@ -102,19 +109,24 @@ final readonly class Selection
             $query->where('data_import_id', $this->import->id);
         }
 
+        if ($this->use !== null) {
+            $query->where('usage_type', $this->use);
+        }
+
         return $query;
     }
 
     /**
      * What the platforms counted for the selection. Null where a count
      * says nothing: counts are plays of a track on a platform on a day,
-     * never by country, never anything but streams and never of a statement.
+     * never by country, never anything but streams and never of a statement
+     * or of a use it names.
      *
      * @return Builder<PlayCount>|null
      */
     public function plays(): ?Builder
     {
-        if ($this->region !== null || $this->import !== null || ($this->kind !== null && $this->kind !== Platforms::STREAMS)) {
+        if ($this->region !== null || $this->import !== null || $this->use !== null || ($this->kind !== null && $this->kind !== Platforms::STREAMS)) {
             return null;
         }
 
@@ -130,7 +142,7 @@ final readonly class Selection
     /**
      * The selection as the query of an address, and the page's `filters`.
      *
-     * @return array{from: string|null, to: string|null, date: 'paid'|null, artist: int|null, release: int|null, track: int|null, platform: string|null, kind: string|null, region: string|null, import: int|null}
+     * @return array{from: string|null, to: string|null, date: 'paid'|null, artist: int|null, release: int|null, track: int|null, platform: string|null, kind: string|null, region: string|null, import: int|null, use: string|null}
      */
     public function toArray(): array
     {
@@ -143,13 +155,14 @@ final readonly class Selection
             'kind' => $this->kind,
             'region' => $this->region,
             'import' => $this->import?->id,
+            'use' => $this->use,
         ];
     }
 
     /**
      * What the selection is narrowed to, by name, for the page to say.
      *
-     * @return array{artist: array{id: int, name: string}|null, release: array{id: int, name: string}|null, track: array{id: int, name: string}|null, platform: array{key: string, name: string}|null, kind: array{key: string, label: string}|null, region: string|null, import: array{id: int, name: string}|null}
+     * @return array{artist: array{id: int, name: string}|null, release: array{id: int, name: string}|null, track: array{id: int, name: string}|null, platform: array{key: string, name: string}|null, kind: array{key: string, label: string}|null, region: string|null, import: array{id: int, name: string}|null, use: string|null}
      */
     public function chosen(): array
     {
@@ -161,6 +174,7 @@ final readonly class Selection
             'kind' => $this->kind === null ? null : ['key' => $this->kind, 'label' => Platforms::KINDS[$this->kind]],
             'region' => $this->region,
             'import' => $this->import === null ? null : ['id' => $this->import->id, 'name' => $this->import->name],
+            'use' => $this->use,
         ];
     }
 
