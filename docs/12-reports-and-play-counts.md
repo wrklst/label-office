@@ -162,6 +162,8 @@ Wherever a page shows its income by platform, the name of a platform, a shop or 
 
 A platform that pays for plays, such as Spotify or a collecting society, is listed by track. A shop that sells more than it streams, such as Bandcamp, is listed by release, because an album sold as a whole is on no track. **Releases**, **Tracks** and **Artists** above the table switch between them. On the page of a track the link opens the months of that track on the platform.
 
+Under the list stands **What Gramex Finland paid for**: the uses the statements name, from the one that paid most to the one that paid least, each with its share and, where the statement counts them, the number. Click a track in the list to see what that one track was paid for; it then stands at the top of the page. The words are those of the statement, as each platform and society has its own: a collecting society names a broadcaster, webcasting or a levy, a streaming service the kind of subscription. A few that do not explain themselves have their meaning beside them. Lines without a use are **Not named on the statement**, and where no line names one the list is left out.
+
 Collecting societies often pay an amount for a track without saying how often it was played. Then there is an amount and no number of plays.
 
 ### Drilling in
@@ -193,7 +195,7 @@ Besides the catalogue the page has **Platforms**, **What it was** and **Where it
 | A release                       | Release report | `release-report-example-release.pdf` |
 | A track                         | Track report   | `track-report-example-track.pdf`     |
 
-It holds the main figures, the income, streams and counted plays month by month, the platforms with what a counted play paid and what is not on statements yet, the kinds of use, the countries, and the catalogue in the listing chosen on the page, up to 200 rows. Amounts are in the label's currency. It says what it covers under its title, such as "1 Jan 2026 – 31 Dec 2026, by sale date · Release: Example Release". The label's logo, set under **Settings → Label**, stands at the top right; see [Label settings](41-label-settings.md).
+It holds the main figures, the income, streams and counted plays month by month, the platforms with what a counted play paid and what is not on statements yet, the kinds of use, the countries, for a platform what it paid for, and the catalogue in the listing chosen on the page, up to 200 rows. Amounts are in the label's currency. It says what it covers under its title, such as "1 Jan 2026 – 31 Dec 2026, by sale date · Release: Example Release". The label's logo, set under **Settings → Label**, stands at the top right; see [Label settings](41-label-settings.md).
 
 **CSV** beside it downloads the catalogue as a sheet: every row of the listing chosen on the page, not only the first 200, and **Whole selection** as the last line. The file is named like the PDF, ending in `.csv`. Amounts are plain numbers in the label's currency.
 

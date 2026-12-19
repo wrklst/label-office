@@ -70,6 +70,17 @@ class Platforms
     ];
 
     /**
+     * What a society's own word for a use means, in lower case, where the word alone does not say it.
+     *
+     * @var array<string, string>
+     */
+    public const array USES = [
+        'yleisradio' => 'the Finnish public broadcaster',
+        'hyvitysmaksut' => 'the Finnish levy on private copying',
+        'radioprogramm' => 'radio programme',
+    ];
+
+    /**
      * Every platform by key, in a fixed order: a platform keeps its
      * place, and with it its colour in every chart.
      *

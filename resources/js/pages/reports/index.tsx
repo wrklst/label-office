@@ -5,6 +5,7 @@ import {
     Catalogue,
     IncomeReport,
     KeyFigures,
+    PaidFor,
     Segments,
     columnsQuery,
     useReportColumns,
@@ -16,6 +17,7 @@ import type {
     Figures,
     Grouping,
     Report,
+    Use,
 } from '@/components/income-report';
 import { MoneyFlow } from '@/components/money-flow';
 import type { Flow } from '@/components/money-flow';
@@ -53,6 +55,8 @@ type Props = {
     };
     figures: Figures;
     report: Report;
+    /** What the platform chosen paid for; empty without one. */
+    uses: Use[];
     rows: CatalogueRow[];
     flow: Flow;
     platformOptions: { id: string; name: string }[];
@@ -88,6 +92,7 @@ export default function Reports({
     chosen,
     figures,
     report,
+    uses,
     rows,
     flow,
     platformOptions,
@@ -172,6 +177,14 @@ export default function Reports({
             drill={drill}
             columns={columns}
             onColumns={setColumns}
+        />
+    );
+
+    const paidFor = chosen.platform && (
+        <PaidFor
+            platform={chosen.platform.name}
+            of={(chosen.track ?? chosen.release ?? chosen.artist)?.name}
+            uses={uses}
         />
     );
 
@@ -290,7 +303,10 @@ export default function Reports({
                 sharesPending={shares === undefined}
             />
 
+            {/* Of one track the question left is what it was paid for; of many, which of them earned it. */}
+            {chosen.track && paidFor}
             {source && catalogue}
+            {!chosen.track && paidFor}
 
             <IncomeReport
                 report={report}

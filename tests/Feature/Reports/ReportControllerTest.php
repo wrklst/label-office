@@ -118,6 +118,25 @@ test('the report of an import holds its lines alone, and no counts, which are of
         ->where('figures.income', 7)->where('figures.plays', null)->has('rows', 1));
 });
 
+test('narrowed to a platform the report says what it paid for, in the words of the statement and the most first', function () {
+    ['label' => $label, 'release' => $release, 'track' => $track] = reportedLabel();
+
+    foreach (['WEBCASTING' => '2', 'YLEISRADIO' => '5', '' => '1'] as $use => $total) {
+        Transaction::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'track_id' => $track->id, 'retailer' => 'Gramex Finland', 'format' => 'Neighboring Rights', 'quantity' => null, 'usage_type' => $use ?: null, 'total' => $total]);
+    }
+
+    $this->actingAs(labelAdmin($label))->get(route('reports.index', ['platform' => 'x-gramex-finland', 'track' => $track->id]))->assertInertia(fn (Assert $page) => $page
+        ->where('uses', [
+            ['label' => 'YLEISRADIO', 'meaning' => 'the Finnish public broadcaster', 'total' => 5, 'units' => 0],
+            ['label' => 'WEBCASTING', 'meaning' => null, 'total' => 2, 'units' => 0],
+            ['label' => null, 'meaning' => null, 'total' => 1, 'units' => 0],
+        ]));
+    // Each platform has words of its own, so nothing is told of all of them together, nor where no line names a use.
+    $this->get(route('reports.index'))->assertInertia(fn (Assert $page) => $page->where('uses', []));
+    $this->get(route('reports.index', ['platform' => 'bandcamp']))->assertInertia(fn (Assert $page) => $page->where('uses', []));
+    $this->get(route('reports.pdf', ['platform' => 'x-gramex-finland']))->assertOk();
+});
+
 test('a record of another label, a kind there is none of and a grouping there is none of narrow nothing', function () {
     ['label' => $label] = reportedLabel();
     $foreign = Release::factory()->create(['name' => 'Foreign Release']);

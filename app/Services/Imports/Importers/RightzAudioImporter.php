@@ -64,7 +64,8 @@ class RightzAudioImporter extends BaseImporter
             currency: 'EUR',
             category: 'Rights',
             format: 'Neighboring Rights',
-            usageType: $attributes['media_type'] ?? $attributes['category_of_service'] ?? null,
+            // What the society paid for, under the name it gives it: GVL, SoundExchange, Gramex and PPL in turn.
+            usageType: $attributes['media_type'] ?? $attributes['category_of_service'] ?? $attributes['accounting_text'] ?? $attributes['revenue_source_level_4'] ?? null,
             region: $row->region('Country Code'),
             provider: $society,
             retailer: $attributes['broadcaster'] ?? $society,
@@ -87,11 +88,12 @@ class RightzAudioImporter extends BaseImporter
     {
         $transactions = Transaction::query()->withoutGlobalScope('label')
             ->where('data_import_id', $import->id)
-            ->get(['id', 'track_id', 'region', 'provider', 'usage_type', 'total', 'converted_total', 'raw_data']);
+            ->get(['id', 'track_id', 'region', 'provider', 'total', 'converted_total', 'raw_data']);
 
         foreach ($transactions as $transaction) {
             $raw = $transaction->raw_data ?? [];
-            $station = trim((string) (self::attributes($raw['Source Attributes'] ?? null)['broadcaster'] ?? ''));
+            $attributes = self::attributes($raw['Source Attributes'] ?? null);
+            $station = trim((string) ($attributes['broadcaster'] ?? ''));
             $usage = self::period($raw['Usage Period'] ?? null);
             $version = trim((string) ($raw['Recording Display Title Version'] ?? ''));
 
@@ -113,7 +115,8 @@ class RightzAudioImporter extends BaseImporter
                 'data_import_id' => $import->id,
                 'origin' => $airplay->origin ?? AirplayOrigin::Statement,
                 'artist_name' => $raw['Recording Display Artist'] ?? null,
-                'media_type' => $transaction->usage_type,
+                // Not the use Gramex and PPL name: the one play their lines are put together to was paid for several.
+                'media_type' => $attributes['media_type'] ?? $attributes['category_of_service'] ?? null,
                 'region' => $transaction->region,
                 'period_start' => collect([$airplay->period_start?->toDateString(), $usage['start'] ?? null])->filter()->min(),
                 'period_end' => collect([$airplay->period_end?->toDateString(), $usage['end'] ?? null])->filter()->max(),

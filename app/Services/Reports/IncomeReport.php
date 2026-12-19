@@ -183,6 +183,27 @@ class IncomeReport
     }
 
     /**
+     * What a platform or society paid for, in the words of its statements,
+     * the most first: Gramex names the broadcaster or the levy, Spotify
+     * the subscription. Nothing where no line names a use.
+     *
+     * @param  Builder<Transaction>  $transactions  The lines of one platform: a use is named differently by each.
+     * @return list<array{label: string|null, meaning: string|null, total: float, units: float}>
+     */
+    public static function uses(Builder $transactions): array
+    {
+        $uses = self::income($transactions)->selectRaw('usage_type as label, SUM(converted_total) as total, SUM(quantity) as units')
+            ->groupBy('usage_type')->orderByDesc('total')->get();
+
+        return $uses->whereNotNull('label')->isEmpty() ? [] : array_values($uses->map(fn ($row): array => [
+            'label' => $row->label === null ? null : (string) $row->label,
+            'meaning' => Platforms::USES[mb_strtolower((string) $row->label)] ?? null,
+            'total' => round((float) $row->total, 4),
+            'units' => round((float) $row->units, 4),
+        ])->all());
+    }
+
+    /**
      * What the platforms counted themselves, in the shape of the income
      * report so it is drawn the same way: a platform's streams are its
      * counted plays, month by month, next to what the statements have

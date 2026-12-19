@@ -102,6 +102,36 @@ test('lines that name no broadcaster become one unidentified airplay per track a
         ->and($airplay->period_end->toDateString())->toBe('2025-12-31');
 });
 
+test('the use a society names is kept on the line, under the word it has for it, and not on the one airplay its lines make', function (string $attributes, string $use) {
+    $label = currentLabel(['currency' => 'EUR']);
+    $line = fn (string $total, string $named): string => "Example Statement,Example Artist,Example Track,,ZZTST2600001,FI,Example Society,{$total},\"".str_replace('"', '""', $named).'","[2026-04-01,2026-07-01)","[2023-01-01,2027-01-01)"';
+
+    importRightz($label, $line('2.00', $attributes), $line('0.50', '{}'));
+
+    expect(Transaction::query()->orderByDesc('total')->pluck('usage_type')->all())->toBe([$use, null])
+        ->and(Airplay::query()->sole()->media_type)->toBeNull();
+})->with([
+    'Gramex' => ['{"accounting_text": "YLEISRADIO"}', 'YLEISRADIO'],
+    'PPL' => ['{"revenue_type": "New Media", "revenue_source_level_1": "Broadcast", "revenue_source_level_4": "Example Webcast"}', 'Example Webcast'],
+]);
+
+test('lines imported before are given the use their statement names', function () {
+    $label = currentLabel(['currency' => 'EUR']);
+    $line = fn (?string $use, array $attributes, string $source = 'Rightz Audio'): Transaction => Transaction::factory()->create([
+        'label_id' => $label->id, 'source' => $source, 'usage_type' => $use, 'raw_data' => ['Source Attributes' => json_encode($attributes)],
+    ]);
+    $gramex = $line(null, ['accounting_text' => 'WEBCASTING']);
+    $ppl = $line(null, ['revenue_source_level_4' => 'Example Webcast']);
+    $unnamed = $line(null, []);
+    $named = $line('Radioprogramm', ['media_type' => 'Radioprogramm']);
+    $other = $line(null, ['accounting_text' => 'WEBCASTING'], 'Another Source');
+
+    (require collect(glob(database_path('migrations/*_name_the_use_of_rights_lines.php')))->sole())->up();
+
+    expect(collect([$gramex, $ppl, $unnamed, $named, $other])->map(fn (Transaction $line): ?string => $line->refresh()->usage_type)->all())
+        ->toBe(['WEBCASTING', 'Example Webcast', null, 'Radioprogramm', null]);
+});
+
 test('a later payment for the same play adds to its amount instead of listing it twice', function () {
     $label = currentLabel(['currency' => 'EUR']);
 

@@ -195,6 +195,7 @@ class ReportController extends Controller
      *     chosen: array<string, array<string, int|string>|string|null>,
      *     figures: Figures,
      *     report: array{months: list<string>, total: float, platforms: list<Platform>, kinds: list<array{key: string, label: string, total: float, units: float}>, regions: list<array{label: string|null, total: float, units: float}>},
+     *     uses: list<array{label: string|null, meaning: string|null, total: float, units: float}>,
      *     rows: list<Row>,
      * }
      */
@@ -205,6 +206,8 @@ class ReportController extends Controller
             'chosen' => $selection->chosen(),
             ...self::catalogue($selection, $by, $withShares),
             'report' => IncomeReport::of($selection->transactions(), $selection->plays(), $selection->range->column()),
+            // Every platform has words of its own for what it pays for, so they are told for one alone.
+            'uses' => $selection->platform === null ? [] : IncomeReport::uses($selection->transactions()),
         ];
     }
 

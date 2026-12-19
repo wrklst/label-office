@@ -193,6 +193,15 @@
         </tr></table>
     @endif
 
+    @if ($uses !== [])
+        <h2>What {{ $chosen['platform']['name'] }} paid for</h2>
+        <table>
+            @foreach ($uses as $use)
+                <tr><td>{{ $use['label'] ?? 'Not named on the statement' }}@if ($use['meaning']) <small>{{ $use['meaning'] }}</small>@endif</td><td class="n">{{ $use['units'] > 0 ? $number($use['units']) : '–' }}</td><td class="n">{{ $money($use['total']) }}</td></tr>
+            @endforeach
+        </table>
+    @endif
+
     @if ($rows !== [])
         <h2>{{ $grouping }}</h2>
         <table class="fixed catalogue">

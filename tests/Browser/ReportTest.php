@@ -157,7 +157,7 @@ test('who paid leads from the dashboard to what they paid for, the most first, a
 
     // A society pays for neither streams nor downloads, and says no number of plays.
     foreach ([[$track, '30'], [$quiet, '10']] as [$of, $total]) {
-        Transaction::factory()->create(['label_id' => $label->id, 'data_import_id' => $import->id, 'release_id' => $release->id, 'track_id' => $of->id, 'retailer' => 'Gramex Finland', 'format' => 'Neighboring Rights', 'quantity' => null, 'total' => $total, 'timestamp' => '2026-06-30', 'region' => 'FI']);
+        Transaction::factory()->create(['label_id' => $label->id, 'data_import_id' => $import->id, 'release_id' => $release->id, 'track_id' => $of->id, 'retailer' => 'Gramex Finland', 'format' => 'Neighboring Rights', 'quantity' => null, 'usage_type' => $total === '30' ? 'YLEISRADIO' : 'WEBCASTING', 'total' => $total, 'timestamp' => '2026-06-30', 'region' => 'FI']);
     }
 
     $this->actingAs(labelAdmin($label));
@@ -177,6 +177,13 @@ test('who paid leads from the dashboard to what they paid for, the most first, a
         ->assertDontSeeIn('[data-catalogue]', 'Per stream')
         ->assertDontSeeIn('[data-catalogue]', 'Expenses')
         ->assertMissing('[aria-label="Columns shown"] button:has-text("Downloads")')
+        ->assertSee('What Gramex Finland paid for')
+        // Of one track: what it was paid for, without what the others were.
+        ->click("[data-catalogue=\"track\"] [data-row=\"{$track->id}\"] button")
+        ->assertSee('What Gramex Finland paid for: Example Track')
+        ->assertSeeIn('[data-ranked] >> nth=0', 'YLEISRADIO')
+        ->assertSeeIn('[data-ranked] >> nth=0', '€30.00')
+        ->assertDontSee('WEBCASTING')
         // The same from the import the money came with: Bandcamp and Spotify are not in it.
         ->navigate("/data-imports/{$import->id}")
         ->click('[data-platform="x-gramex-finland"] a')

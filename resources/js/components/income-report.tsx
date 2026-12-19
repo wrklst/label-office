@@ -814,6 +814,67 @@ function Ranked({
     );
 }
 
+/** One thing a platform paid for, in the words of its statements. */
+export type Use = {
+    /** Null for the lines that do not name it. */
+    label: string | null;
+    /** What the word means, where it does not say so itself. */
+    meaning: string | null;
+    total: number;
+    units: number;
+};
+
+/**
+ * What one platform or society paid for, the most first: the broadcaster
+ * or the levy Gramex names, the kind of subscription Spotify does.
+ * Nothing is shown where the statements do not say.
+ */
+export function PaidFor({
+    platform,
+    of,
+    uses,
+}: {
+    platform: string;
+    /** The track, release or artist the report is narrowed to as well. */
+    of?: string;
+    uses: Use[];
+}) {
+    if (uses.length === 0) {
+        return null;
+    }
+
+    const all = uses.reduce((total, use) => total + use.total, 0);
+
+    return (
+        <Panel
+            title={`What ${platform} paid for${of ? `: ${of}` : ''}`}
+            description="In the words of its statements, with the share of each."
+        >
+            <Ranked
+                rows={uses.map((use) => ({
+                    label: (
+                        <>
+                            {use.label ?? 'Not named on the statement'}
+                            {use.meaning && (
+                                <span className="ml-2 text-xs text-muted-foreground">
+                                    {use.meaning}
+                                </span>
+                            )}
+                        </>
+                    ),
+                    total: use.total,
+                    note: [
+                        use.units > 0 && quantity(use.units),
+                        all > 0 && percent(use.total / all, 1),
+                    ]
+                        .filter(Boolean)
+                        .join(' · '),
+                }))}
+            />
+        </Panel>
+    );
+}
+
 /**
  * The income of a selection, the same on every page that has one: how
  * it developed, which platforms it came from and what they paid per
