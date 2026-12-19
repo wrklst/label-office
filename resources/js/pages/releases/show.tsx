@@ -819,6 +819,7 @@ export default function ShowRelease({
                 <>
                     <IncomeReport
                         report={report}
+                        of={{ release: release.id }}
                         empty="No income is booked on this release yet."
                     />
 

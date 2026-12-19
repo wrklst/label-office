@@ -21,6 +21,7 @@
         $chosen['platform'] ? 'Platform: '.$chosen['platform']['name'] : null,
         $chosen['kind'] ? 'Only: '.$chosen['kind']['label'] : null,
         $chosen['region'] ? 'Country: '.$country($chosen['region']) : null,
+        $chosen['import'] ? 'Import: '.$chosen['import']['name'] : null,
     ]);
 
     $platforms = $report['platforms'];

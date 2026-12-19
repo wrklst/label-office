@@ -36,6 +36,7 @@ type Filters = {
     platform: string | null;
     kind: string | null;
     region: string | null;
+    import: number | null;
     by: Grouping;
 };
 
@@ -48,6 +49,7 @@ type Props = {
         platform: { key: string; name: string } | null;
         kind: { key: string; label: string } | null;
         region: string | null;
+        import: { id: number; name: string } | null;
     };
     figures: Figures;
     report: Report;
@@ -106,6 +108,7 @@ export default function Reports({
             chosen.platform?.name,
             chosen.kind?.label,
             chosen.region && country(chosen.region),
+            chosen.import?.name,
         ]
             .filter(Boolean)
             .join(' · ') || 'The whole label';
@@ -141,6 +144,37 @@ export default function Reports({
         }
     };
 
+    // Who paid, for what or where: then the question is what earned it, so the catalogue leads.
+    const source =
+        chosen.platform?.name ??
+        chosen.kind?.label ??
+        (chosen.region && country(chosen.region));
+    const catalogue = (
+        <Catalogue
+            rows={shared.rows}
+            figures={shared.figures}
+            sharesPending={shares === undefined}
+            by={filters.by}
+            title={
+                source && filters.by !== 'month' && filters.by !== 'year'
+                    ? `${source}: what earned most`
+                    : 'The catalogue'
+            }
+            description={`What was counted, paid and spent, side by side. Click a row to narrow the report to it.${OVERLAP[filters.by] ?? ''}`}
+            actions={
+                <Segments
+                    label="Listed by"
+                    options={GROUPINGS}
+                    pressed={filters.by}
+                    onPress={(by) => apply({ by })}
+                />
+            }
+            drill={drill}
+            columns={columns}
+            onColumns={setColumns}
+        />
+    );
+
     return (
         <Page
             title="Reports"
@@ -167,6 +201,7 @@ export default function Reports({
                                         release: filters.release,
                                         track: filters.track,
                                         retailer: filters.platform,
+                                        import: filters.import,
                                     }),
                                 })}
                             >
@@ -193,7 +228,7 @@ export default function Reports({
                 url={index.url()}
                 filters={filters}
                 dates
-                keys={['region']}
+                keys={['region', 'import']}
                 selects={[
                     {
                         name: 'artist',
@@ -237,6 +272,16 @@ export default function Reports({
                         <X aria-label="Every country" />
                     </Button>
                 )}
+                {chosen.import && (
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => apply({ import: null })}
+                    >
+                        {chosen.import.name}
+                        <X aria-label="Every import" />
+                    </Button>
+                )}
             </FilterBar>
 
             <KeyFigures
@@ -245,34 +290,14 @@ export default function Reports({
                 sharesPending={shares === undefined}
             />
 
+            {source && catalogue}
+
             <IncomeReport
                 report={report}
+                of={set(filters)}
                 empty="No income in this selection."
-                drill={{
-                    platform: (platform) => apply({ platform }),
-                    kind: (kind) => apply({ kind }),
-                    region: (region) => apply({ region }),
-                }}
             >
-                <Catalogue
-                    rows={shared.rows}
-                    figures={shared.figures}
-                    sharesPending={shares === undefined}
-                    by={filters.by}
-                    title="The catalogue"
-                    description={`What was counted, paid and spent, side by side. Click a row to narrow the report to it.${OVERLAP[filters.by] ?? ''}`}
-                    actions={
-                        <Segments
-                            label="Listed by"
-                            options={GROUPINGS}
-                            pressed={filters.by}
-                            onPress={(by) => apply({ by })}
-                        />
-                    }
-                    drill={drill}
-                    columns={columns}
-                    onColumns={setColumns}
-                />
+                {!source && catalogue}
             </IncomeReport>
 
             <MoneyFlow flow={flow} />

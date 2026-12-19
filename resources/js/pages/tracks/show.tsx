@@ -577,7 +577,7 @@ export default function ShowTrack({
                 )}
             </Panel>
 
-            <IncomeReport report={report} />
+            <IncomeReport report={report} of={{ track: track.id }} />
 
             {searches.total > 0 && (
                 <Panel

@@ -2,6 +2,7 @@
 
 use App\Models\Contract;
 use App\Models\ContractSplit;
+use App\Models\DataImport;
 use App\Models\Label;
 use App\Models\Payee;
 use App\Models\PlayCount;
@@ -67,7 +68,7 @@ test('the dashboard draws how income developed by platform, and a figure opens t
         ->assertPathIs('/reports')
         ->assertQueryStringHas('kind', 'streams')
         ->assertQueryStringHas('from', '2026-01-01')
-        ->assertSee('The catalogue')
+        ->assertSee('Streams: what earned most')
         ->assertNoJavaScriptErrors();
 });
 
@@ -88,7 +89,7 @@ test('the report holds the plays the platforms counted against the income, and a
         ->click("[data-catalogue=\"track\"] [data-row=\"{$track->id}\"]")
         ->assertQueryStringHas('track', (string) $track->id)
         ->assertPresent('[data-catalogue="month"] [data-row="2026-03"]')
-        ->click('[data-platform="spotify"] button')
+        ->click('[data-platform="spotify"] a')
         ->assertQueryStringHas('platform', 'spotify')
         ->assertDontSee('Apple Music')
         ->assertNoJavaScriptErrors();
@@ -143,9 +144,53 @@ test('what the payees get comes in after the page, and again for what the report
         ->assertSeeIn('[data-catalogue="release"] [data-row="null"]', 'No release')
         ->assertSeeIn('[data-catalogue="release"] [data-row="null"]', '€7.00')
         // Spotify paid 18 of the 72: a quarter of the share, and of what is still owed.
-        ->click('[data-platform="spotify"] button')
+        ->click('[data-platform="spotify"] a')
         ->waitForText('€4.50 of it')
         ->assertSeeIn('[data-shares]', '€3.00')
+        ->assertNoJavaScriptErrors();
+});
+
+test('who paid leads from the dashboard to what they paid for, the most first, and back', function () {
+    ['label' => $label, 'release' => $release, 'track' => $track] = streamedLabel();
+    $quiet = Track::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'name' => 'Quiet Track']);
+    $import = DataImport::factory()->create(['label_id' => $label->id, 'name' => 'Example Statement']);
+
+    // A society pays for neither streams nor downloads, and says no number of plays.
+    foreach ([[$track, '30'], [$quiet, '10']] as [$of, $total]) {
+        Transaction::factory()->create(['label_id' => $label->id, 'data_import_id' => $import->id, 'release_id' => $release->id, 'track_id' => $of->id, 'retailer' => 'Gramex Finland', 'format' => 'Neighboring Rights', 'quantity' => null, 'total' => $total, 'timestamp' => '2026-06-30', 'region' => 'FI']);
+    }
+
+    $this->actingAs(labelAdmin($label));
+
+    visit('/dashboard?from=2026-01-01&to=2026-12-31')
+        ->assertSee('Where the income came from')
+        ->click('[data-ranked] a:has-text("Gramex Finland")')
+        ->assertPathIs('/reports')
+        ->assertQueryStringHas('platform', 'x-gramex-finland')
+        ->assertQueryStringHas('from', '2026-01-01')
+        ->assertSee('Gramex Finland: what earned most')
+        ->assertSeeIn("[data-catalogue=\"track\"] [data-row=\"{$track->id}\"] [data-place]", '1')
+        ->assertSeeIn("[data-catalogue=\"track\"] [data-row=\"{$track->id}\"]", '75%')
+        ->assertSeeIn("[data-catalogue=\"track\"] [data-row=\"{$quiet->id}\"] [data-place]", '2')
+        // Tiles and columns nothing is in are left out, and with the columns their switches.
+        ->assertMissing('[data-stat="Streams on statements"]')
+        ->assertDontSeeIn('[data-catalogue]', 'Per stream')
+        ->assertDontSeeIn('[data-catalogue]', 'Expenses')
+        ->assertMissing('[aria-label="Columns shown"] button:has-text("Downloads")')
+        // The same from the import the money came with: Bandcamp and Spotify are not in it.
+        ->navigate("/data-imports/{$import->id}")
+        ->click('[data-platform="x-gramex-finland"] a')
+        ->assertPathIs('/reports')
+        ->assertQueryStringHas('import', (string) $import->id)
+        ->assertSee('Example Statement')
+        ->click('button:has-text("Example Statement")')
+        ->assertQueryStringMissing('import')
+        ->assertNoJavaScriptErrors();
+
+    // A shop that sells whole albums is ranked by release.
+    visit('/dashboard?from=2026-01-01&to=2026-12-31')
+        ->click('[data-ranked] a:has-text("Bandcamp")')
+        ->assertPresent("[data-catalogue=\"release\"] [data-row=\"{$release->id}\"]")
         ->assertNoJavaScriptErrors();
 });
 

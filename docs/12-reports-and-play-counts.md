@@ -24,6 +24,7 @@ The first page after signing in. Until a first statement is imported it says **N
 
 - The main figures for the chosen dates, as tiles; see [The main figures](#the-main-figures). Under a figure is how it went against the span of the same length right before, such as "▼ -22% against the span before". Nothing is said where there was nothing before.
 - **How the income developed**, the chart of the report, with **Open the report**.
+- **Where the income came from**, the ten platforms, shops and societies that paid most, each with its share; **All 24** unfolds the rest. Click one for what it paid for; see [What a platform paid for](#what-a-platform-paid-for).
 - **Releases by income**, the eight with the most, with **All releases**.
 
 The dashboard is the glimpse; everything on it opens **Reports** on the same dates. A tile opens it narrowed to what the tile is of: **Downloads** to downloads, **Streams on statements** to streams, **Per stream** to streams listed by track, **Counted by the platforms** to the tracks, **Expenses** and **Net** to the months. **Not on statements yet** opens **Importing → Play counts**.
@@ -50,10 +51,11 @@ The dashboard is the glimpse; everything on it opens **Reports** on the same dat
 | **By sale date** / **By paid date** | Which date of a transaction counts.                                                                                                                                                                                                                                                          |
 | **Dates**, **From**, **To**         | The dates. **Dates** sets both fields to a usual range: **This month**, **Last month**, **This quarter**, **Last quarter**, **This year**, **Last year**, **Last 12 months**, or **All time** for no dates. It reads **Other dates** while the two fields hold dates that are none of these. |
 | A country                           | Click a country under **Where it was**. It then stands beside the dates; the cross takes it away.                                                                                                                                                                                            |
+| An import                           | Click a platform, a kind or a country on the page of an import. The import then stands beside the dates; the cross takes it away.                                                                                                                                                            |
 
 Every choice is in the address of the page, so a report can be bookmarked or sent to another admin of the label as a link, and the browser's back button goes one step back. **Clear filters** brings back the whole label.
 
-Play counts are plays of a track on a platform on a day. They say nothing by country and nothing of downloads: narrowed to a country, or to a kind of use other than streams, the report shows the income only.
+Play counts are plays of a track on a platform on a day. They say nothing by country, nothing of downloads and nothing of a statement: narrowed to a country, to an import, or to a kind of use other than streams, the report shows the income only.
 
 ### The main figures
 
@@ -67,6 +69,8 @@ Play counts are plays of a track on a platform on a day. They say nothing by cou
 | **Per stream**               | Income from streams divided by the streams on statements.                                                                                                       |
 | **Counted by the platforms** | Plays from the platforms' own figures, and how many of them are on statements for the same months. Only once play counts were imported.                         |
 | **Not on statements yet**    | An estimate of what is still to come: the plays counted after a platform's last statement, at what a counted play of that platform paid so far. See below.      |
+
+The tiles from **Downloads** on are left out where the selection has no downloads, no streams and no counted plays, as for a collecting society.
 
 ### What a counted play paid
 
@@ -95,13 +99,13 @@ The table **The catalogue** lists the selection by **Releases**, **Tracks**, **A
 | **Per stream**        | Income from streams divided by streams.                                                                                                            |
 | **Downloads**         | Downloads sold; under the number what they brought in.                                                                                             |
 | **Other**             | Other income: everything that is neither a stream nor a download, such as videos, records and rights.                                              |
-| **Income**            | All of it.                                                                                                                                         |
+| **Income**            | All of it; under the amount its share of the whole selection.                                                                                      |
 | **Expenses**, **Net** | What was booked as an expense on the row, and what is left.                                                                                        |
 | **Payee share**       | What the payees get of the row under the contracts that apply.                                                                                     |
 | **Still owed**        | What the payees still have to get: advances, expenses and payouts are set against what they earned. See [What is still owed](#what-is-still-owed). |
 | **Label keeps**       | Net less the payee share.                                                                                                                          |
 
-**Columns** switches the groups **Streams**, **Downloads**, **Other income**, **Costs** and **Shares** off and on. The choice is remembered with your account, so it holds on every page with a report and on every device you sign in on, and the PDF and the CSV hold the columns the page shows. Click a heading to sort. The last row, **Whole selection**, is the selection itself and not the sum of the rows, because rows can overlap:
+**Columns** switches the groups **Streams**, **Downloads**, **Other income**, **Costs** and **Shares** off and on. The choice is remembered with your account, so it holds on every page with a report and on every device you sign in on, and the PDF and the CSV hold the same groups. A group no row has anything in is left out on the page, and its switch with it: a society that pays for neither streams nor downloads has no columns for them. Releases, tracks and artists are numbered by their income, and keep their number however the table is sorted. Click a heading to sort. The last row, **Whole selection**, is the selection itself and not the sum of the rows, because rows can overlap:
 
 - Listed by artist, music with several artists counts for each of them.
 - Listed by release, the plays of a track on several releases count for each of them; a count knows the track, not the release it was played on.
@@ -152,6 +156,14 @@ The €65.00 cover February's €50.00 and €15.00 of March's €30.00. Listed 
 
 Had Example Payee come with an opening balance of €40.00 from January, entered as a transfer of `40` on no release, the €65.00 would cover that first and €25.00 of February: **No release** reads €0.00, the release €55.00, and the label owes €55.00 in all.
 
+### What a platform paid for
+
+Wherever a page shows its income by platform, the name of a platform, a shop or a society is a link: on the dashboard, in the legend of the chart, and under **Platforms** on the pages of a release, a track, an artist, an import and a period. It opens **Reports** on the same selection, narrowed to that platform, with the catalogue at the top: **Gramex Finland: what earned most**, the tracks from the one that brought in most to the one that brought in least, each with its amount and its share.
+
+A platform that pays for plays, such as Spotify or a collecting society, is listed by track. A shop that sells more than it streams, such as Bandcamp, is listed by release, because an album sold as a whole is on no track. **Releases**, **Tracks** and **Artists** above the table switch between them. On the page of a track the link opens the months of that track on the platform.
+
+Collecting societies often pay an amount for a track without saying how often it was played. Then there is an amount and no number of plays.
+
 ### Drilling in
 
 Click a row to narrow the report to it. The catalogue then lists the next level:
@@ -164,11 +176,11 @@ Click a row to narrow the report to it. The catalogue then lists the next level:
 | A year    | that year                 | its months                                 |
 | A month   | that month                | the releases, or the tracks of the release |
 
-The arrow beside a name opens the page of the release, track or artist instead. In the same way a click on a platform under **Platforms**, on a kind under **What it was** and on a country under **Where it was** narrows the report to it. Everything on the page follows: the tiles, the chart, the platforms and the catalogue are always the same lines.
+The arrow beside a name opens the page of the release, track or artist instead. In the same way a click on a platform under **Platforms**, on a kind under **What it was** and on a country under **Where it was** narrows the report to it and puts the catalogue at the top of the page. Everything on the page follows: the tiles, the chart, the platforms and the catalogue are always the same lines.
 
-**Transactions** at the top opens the transaction list for the same dates, release, track and platform. It is not offered once the report is narrowed to an artist, a kind of use or a country, which the transaction list cannot be narrowed to.
+**Transactions** at the top opens the transaction list for the same dates, release, track, platform and import. It is not offered once the report is narrowed to an artist, a kind of use or a country, which the transaction list cannot be narrowed to.
 
-Below the catalogue the page has **Platforms**, **What it was** and **Where it was** as described under [The report](#the-report), and **Where the money went**: what was paid before deductions and what was kept on the way; see [Importing statements](10-importing-statements.md).
+Besides the catalogue the page has **Platforms**, **What it was** and **Where it was** as described under [The report](#the-report), and **Where the money went**: what was paid before deductions and what was kept on the way; see [Importing statements](10-importing-statements.md).
 
 ### PDF and CSV
 
@@ -185,7 +197,7 @@ It holds the main figures, the income, streams and counted plays month by month,
 
 **CSV** beside it downloads the catalogue as a sheet: every row of the listing chosen on the page, not only the first 200, and **Whole selection** as the last line. The file is named like the PDF, ending in `.csv`. Amounts are plain numbers in the label's currency.
 
-Both hold the groups of columns the page shows. With **Shares** switched off, neither says anything of what the payees get.
+Both hold the groups of columns switched on under **Columns**. With **Shares** switched off, neither says anything of what the payees get.
 
 With **Shares** shown, the report is the label's own view: it says what every payee of the selection gets together and what the label keeps. Switch **Shares** off before a report goes to someone outside the label. What one payee is owed is on their statement; see [Periods, statements and payouts](32-periods-statements-and-payouts.md).
 
@@ -202,9 +214,9 @@ With **Shares** shown, the report is the label's own view: it says what every pa
 
 Once play counts are imported, **Streams** draws a dashed line over the columns: **Counted by the platforms**, what the platforms counted themselves in each month. Where the line runs above the columns, plays were counted that no statement has paid for, or not yet.
 
-Point at a month to read its figures, and at a platform to follow it through the chart. The eight platforms with the most income have a colour of their own; the rest are **Other**. A platform has the same colour on every page.
+Point at a month to read its figures, and at a platform to follow it through the chart. The eight platforms with the most income have a colour of their own; the rest are **Other**. Click a platform in the legend for what it paid for. A platform has the same colour on every page.
 
-**Platforms.** One row per platform:
+**Platforms.** One row per platform; click its name for [what it paid for](#what-a-platform-paid-for):
 
 | Column                      | Meaning                                                                                                                   |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |

@@ -1,5 +1,7 @@
+import { Link } from '@inertiajs/react';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { recordLinkClass } from '@/components/record-link';
 import { percent } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -57,10 +59,10 @@ export function SegmentedBar({
     className,
     active,
     onActive,
-    choose,
+    href,
 }: {
-    /** Makes the name of a part a button, for a page that narrows itself to the part chosen. */
-    choose?: (position: number) => void;
+    /** Where the name of a part leads, by its place in `segments`. Without it the names are no links. */
+    href?: (position: number) => ComponentProps<typeof Link>['href'];
     /** The part pointed at, by its place in `segments`, when the page names the parts itself. */
     active?: number | null;
     onActive?: (position: number | null) => void;
@@ -141,14 +143,13 @@ export function SegmentedBar({
                                 className="size-2.5 shrink-0 self-center rounded-sm"
                                 style={{ backgroundColor: part.colour }}
                             />
-                            {choose ? (
-                                <button
-                                    type="button"
-                                    className="underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
-                                    onClick={() => choose(part.position)}
+                            {href ? (
+                                <Link
+                                    href={href(part.position)}
+                                    className={recordLinkClass}
                                 >
                                     {part.label}
-                                </button>
+                                </Link>
                             ) : (
                                 <span>{part.label}</span>
                             )}

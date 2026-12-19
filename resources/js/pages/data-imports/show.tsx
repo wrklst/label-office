@@ -594,7 +594,10 @@ export default function ShowDataImport({
                         </p>
                     )}
 
-                    <IncomeReport report={report} />
+                    <IncomeReport
+                        report={report}
+                        of={{ import: dataImport.id }}
+                    />
 
                     {(dataImport.errors?.length ?? 0) > 0 && (
                         <Panel

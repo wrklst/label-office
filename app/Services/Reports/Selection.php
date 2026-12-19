@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Models\Artist;
+use App\Models\DataImport;
 use App\Models\PlayCount;
 use App\Models\Release;
 use App\Models\Track;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What a report is about: its dates, and the artist, release, track,
- * platform, kind of use or country it is narrowed to. The report page,
+ * platform, kind of use, country or import it is narrowed to. The report page,
  * its PDF and every link that leads into them read the address the same
  * way here, so a figure and the page behind it are the same lines.
  */
@@ -30,6 +31,7 @@ final readonly class Selection
         public ?string $platform = null,
         public ?string $kind = null,
         public ?string $region = null,
+        public ?DataImport $import = null,
     ) {}
 
     /**
@@ -48,6 +50,7 @@ final readonly class Selection
             Filters::text($request, 'platform') ?: null,
             isset(Platforms::KINDS[$kind]) ? $kind : null,
             Filters::text($request, 'region') ?: null,
+            DataImport::query()->find($request->integer('import')),
         );
     }
 
@@ -56,7 +59,7 @@ final readonly class Selection
      */
     public function during(DateRange $range): self
     {
-        return new self($range, $this->artist, $this->release, $this->track, $this->platform, $this->kind, $this->region);
+        return new self($range, $this->artist, $this->release, $this->track, $this->platform, $this->kind, $this->region, $this->import);
     }
 
     /**
@@ -95,19 +98,23 @@ final readonly class Selection
             $query->where('region', $this->region);
         }
 
+        if ($this->import !== null) {
+            $query->where('data_import_id', $this->import->id);
+        }
+
         return $query;
     }
 
     /**
      * What the platforms counted for the selection. Null where a count
      * says nothing: counts are plays of a track on a platform on a day,
-     * never by country and never anything but streams.
+     * never by country, never anything but streams and never of a statement.
      *
      * @return Builder<PlayCount>|null
      */
     public function plays(): ?Builder
     {
-        if ($this->region !== null || ($this->kind !== null && $this->kind !== Platforms::STREAMS)) {
+        if ($this->region !== null || $this->import !== null || ($this->kind !== null && $this->kind !== Platforms::STREAMS)) {
             return null;
         }
 
@@ -123,7 +130,7 @@ final readonly class Selection
     /**
      * The selection as the query of an address, and the page's `filters`.
      *
-     * @return array{from: string|null, to: string|null, date: 'paid'|null, artist: int|null, release: int|null, track: int|null, platform: string|null, kind: string|null, region: string|null}
+     * @return array{from: string|null, to: string|null, date: 'paid'|null, artist: int|null, release: int|null, track: int|null, platform: string|null, kind: string|null, region: string|null, import: int|null}
      */
     public function toArray(): array
     {
@@ -135,13 +142,14 @@ final readonly class Selection
             'platform' => $this->platform,
             'kind' => $this->kind,
             'region' => $this->region,
+            'import' => $this->import?->id,
         ];
     }
 
     /**
      * What the selection is narrowed to, by name, for the page to say.
      *
-     * @return array{artist: array{id: int, name: string}|null, release: array{id: int, name: string}|null, track: array{id: int, name: string}|null, platform: array{key: string, name: string}|null, kind: array{key: string, label: string}|null, region: string|null}
+     * @return array{artist: array{id: int, name: string}|null, release: array{id: int, name: string}|null, track: array{id: int, name: string}|null, platform: array{key: string, name: string}|null, kind: array{key: string, label: string}|null, region: string|null, import: array{id: int, name: string}|null}
      */
     public function chosen(): array
     {
@@ -152,6 +160,7 @@ final readonly class Selection
             'platform' => $this->platform === null ? null : ['key' => $this->platform, 'name' => self::platformName($this->platform)],
             'kind' => $this->kind === null ? null : ['key' => $this->kind, 'label' => Platforms::KINDS[$this->kind]],
             'region' => $this->region,
+            'import' => $this->import === null ? null : ['id' => $this->import->id, 'name' => $this->import->name],
         ];
     }
 

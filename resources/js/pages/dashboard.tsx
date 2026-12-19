@@ -186,6 +186,7 @@ export default function Dashboard({
 
             <IncomeReport
                 report={report}
+                of={range}
                 empty="No income in this range."
                 brief
                 actions={

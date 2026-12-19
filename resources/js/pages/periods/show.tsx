@@ -270,7 +270,7 @@ export default function ShowPeriod({
                 }}
             />
 
-            <IncomeReport report={report} />
+            <IncomeReport report={report} of={range} />
 
             <Panel
                 title="1. Check the data"

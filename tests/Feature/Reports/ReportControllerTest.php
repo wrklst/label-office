@@ -3,6 +3,7 @@
 use App\Enums\LabelRole;
 use App\Http\Controllers\ReportController;
 use App\Models\Artist;
+use App\Models\DataImport;
 use App\Models\Label;
 use App\Models\Payee;
 use App\Models\PlayCount;
@@ -60,7 +61,7 @@ test('the report covers the whole label, listed by release, until it is narrowed
 
     $this->actingAs(labelAdmin($label))->get(route('reports.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('reports/index')
-        ->where('filters', ['from' => null, 'to' => null, 'date' => null, 'artist' => null, 'release' => null, 'track' => null, 'platform' => null, 'kind' => null, 'region' => null, 'by' => 'release'])
+        ->where('filters', ['from' => null, 'to' => null, 'date' => null, 'artist' => null, 'release' => null, 'track' => null, 'platform' => null, 'kind' => null, 'region' => null, 'import' => null, 'by' => 'release'])
         ->where('figures.income', 19)->where('figures.expense', -5)->where('figures.net', 14)
         ->where('figures.streams', 1000)->where('figures.downloads', 2)->where('figures.plays', 1200)
         ->where('report.total', 19)
@@ -103,17 +104,29 @@ test('the report names what it is narrowed to', function () {
             'platform' => ['key' => 'spotify', 'name' => 'Spotify'],
             'kind' => ['key' => 'streams', 'label' => 'Streams'],
             'region' => 'DE',
+            'import' => null,
         ])->where('figures.income', 3));
+});
+
+test('the report of an import holds its lines alone, and no counts, which are of no statement', function () {
+    ['label' => $label, 'release' => $release] = reportedLabel();
+    $import = DataImport::factory()->create(['label_id' => $label->id, 'name' => 'Example Statement']);
+    Transaction::factory()->create(['label_id' => $label->id, 'data_import_id' => $import->id, 'release_id' => $release->id, 'retailer' => 'Gramex Finland', 'format' => 'Neighboring Rights', 'quantity' => null, 'total' => '7']);
+
+    $this->actingAs(labelAdmin($label))->get(route('reports.index', ['import' => $import->id]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('chosen.import', ['id' => $import->id, 'name' => 'Example Statement'])->where('filters.import', $import->id)
+        ->where('figures.income', 7)->where('figures.plays', null)->has('rows', 1));
 });
 
 test('a record of another label, a kind there is none of and a grouping there is none of narrow nothing', function () {
     ['label' => $label] = reportedLabel();
     $foreign = Release::factory()->create(['name' => 'Foreign Release']);
-    Transaction::factory()->create(['label_id' => $foreign->label_id, 'release_id' => $foreign->id, 'total' => '500']);
+    $import = DataImport::factory()->create(['label_id' => $foreign->label_id]);
+    Transaction::factory()->create(['label_id' => $foreign->label_id, 'data_import_id' => $import->id, 'release_id' => $foreign->id, 'total' => '500']);
 
-    $this->actingAs(labelAdmin($label))->get(route('reports.index', ['release' => $foreign->id, 'kind' => 'vinyl', 'by' => 'payee']))
+    $this->actingAs(labelAdmin($label))->get(route('reports.index', ['release' => $foreign->id, 'import' => $import->id, 'kind' => 'vinyl', 'by' => 'payee']))
         ->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->where('chosen.release', null)->where('filters.release', null)->where('filters.kind', null)->where('filters.by', 'release')
+        ->where('chosen.release', null)->where('filters.release', null)->where('chosen.import', null)->where('filters.kind', null)->where('filters.by', 'release')
         ->where('figures.income', 19));
 });
 

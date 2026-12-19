@@ -382,6 +382,7 @@ export default function ShowArtist({
 
                     <IncomeReport
                         report={report}
+                        of={{ artist: artist.id }}
                         empty="No income is booked on this artist yet."
                     />
 
