@@ -43,6 +43,8 @@ The page of a draft shows its text as it stands. A field that is still empty sho
 
 A [release intake](36-release-intake.md) asks the artist for the tracklist, the details, the masters and the cover before there is an agreement. Once you have accepted everything, **Draft the agreement** on the tab **Intake** of the release opens **New agreement** with the payee, the name of the release and the release as a whole filled in. Choose the template and the terms, and leave **Deliverables** empty: they were delivered already. The intake then leads to the agreement.
 
+The agreement is tied to the intake only while it is for the intake's payee and covers its release, and only once: change the payee or take the release out and saving is refused with a note. Keep them, or draft the agreement from **Agreements** without the intake.
+
 ## Sending for signature
 
 **Send for signature** is offered once nothing is missing. Otherwise the page says what is: an empty field, a deleted template, or nobody who signs for the label.
@@ -84,17 +86,18 @@ Choosing **Sign** records the signature. Once every party has signed, the agreem
 
 ## Deliverables
 
-What the payee has to hand in is entered under **Deliverables** in the terms, one item per line, for example:
+What the payee has to hand in is entered under **Deliverables** in the terms, one item each: **Add an item** adds a row, the cross removes one. Each item has a title and says what it is:
 
-```
-Master as WAV, 24 bit, 44.1 kHz, not limited
-Artwork, 3000 × 3000 px
-Short biography
-```
+| What it is         | What the payee does                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A file**         | Hands in a file, such as `Master as WAV, 24 bit, 44.1 kHz, not limited`, `Artwork, 3000 × 3000 px` or `Short biography`.                    |
+| **Metadata sheet** | Fills in a form about every track, see [The metadata sheet](#the-metadata-sheet). An agreement asks for one at most: it covers every track. |
 
-The lines are part of the text of the agreement where the template has the field `{{ deliverables }}`. The page of a draft lists them under **To be delivered**. An agreement with deliverables needs a **Release**: it is not sent without one.
+The title alone never decides it: an item titled `Metadata as a PDF` stays a file when you choose **A file**. A row left without a title is dropped when you save.
 
-Sending makes one item of every line. Once everyone has signed:
+The text of the agreement names each item on a line where the template has the field `{{ deliverables }}`. The page of a draft lists them under **To be delivered**, each with what it is. An agreement with deliverables needs a **Release**: it is not sent without one.
+
+Sending makes the items the payee delivers against. Until everyone has signed, **What you deliver** under **My agreements** shows them without a way to hand anything in and says why: nothing in the agreement binds the payee or the label before the last signature, so a file handed in earlier would be with the label without terms for its use. It names who is still to sign. Once everyone has signed:
 
 1. The payee opens the agreement under **My agreements** and drops one file on each item under **What you deliver**. Large files such as masters go straight to the file storage where the label uses a bucket, see [Files, audio and delivery](22-files-audio-and-delivery.md).
 2. The file is filed with the release at once, where you find it among the other files of the release. An audio file is attached to the track of the agreement. A picture is filed as artwork: it never replaces the cover.
@@ -102,9 +105,11 @@ Sending makes one item of every line. Once everyone has signed:
 
 A file that was handed back stays with the release; delete it there if you do not want it. An accepted item can no longer be replaced by the payee. To reopen it, hand it back.
 
+The tab **Deliverables** of the release page lists what the agreements about the release still wait for, item by item, with **Open the agreement** to accept or hand back. See [Releases](20-releases.md#deliverables).
+
 ### The metadata sheet
 
-A line of the deliverables that names the metadata, such as `Metadata sheet for every track`, asks for no file. It becomes the **metadata sheet**: a form the payee fills in for every track the agreement is about. Those are the tracks ticked under **What it is about**, or every track of its releases where it covers them as a whole. For an agreement that was sent without such a line, **Add a metadata sheet** under **Deliverables** asks for one afterwards, once per agreement.
+An item of the kind **Metadata sheet** asks for no file. It is the **metadata sheet**: a form the payee fills in for every track the agreement is about. Those are the tracks ticked under **What it is about**, or every track of its releases where it covers them as a whole. For an agreement that was sent without one, **Add a metadata sheet** under **Deliverables** asks for one afterwards, once per agreement.
 
 Once everyone has signed, the payee opens it with **Fill in the sheet** under **What you deliver** and says for each track:
 

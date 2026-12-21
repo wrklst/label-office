@@ -4,6 +4,8 @@ import { DeleteButton } from '@/components/delete-button';
 import { LinkPages } from '@/components/link-pages';
 import type { LinkPagesProps } from '@/components/link-pages';
 import { ReleaseIntakeTab } from '@/components/release-intake';
+import { DeliverableList } from '@/components/agreement-deliverables';
+import type { Deliverable } from '@/components/agreement-deliverables';
 import type { Intakes } from '@/components/release-intake';
 import { PlatformLinks } from '@/components/platform-links';
 import type { PlatformLinksProps } from '@/components/platform-links';
@@ -53,6 +55,7 @@ import { useTab } from '@/hooks/use-tab';
 import { serverSorter, useTableSort } from '@/hooks/use-table-sort';
 import { count, country, date, duration, quantity } from '@/lib/format';
 import { show as showFile } from '@/routes/release-files';
+import { show as showAgreement } from '@/routes/agreements';
 import { index as itemsIndex } from '@/routes/items';
 import { edit, index, show } from '@/routes/releases';
 import {
@@ -76,6 +79,14 @@ type Props = {
     platformLinks: PlatformLinksProps;
     linkPages: LinkPagesProps;
     intakes: Intakes;
+    /** Agreements about the release with items not accepted yet. */
+    deliverables: {
+        id: number;
+        name: string;
+        status: string;
+        payee: string | null;
+        deliverables: Deliverable[];
+    }[];
     release: {
         id: number;
         name: string;
@@ -237,12 +248,14 @@ const TABS = [
     'income',
     'items',
     'intake',
+    'deliverables',
 ] as const;
 
 export default function ShowRelease({
     platformLinks,
     linkPages,
     intakes,
+    deliverables,
     release,
     items,
     filters,
@@ -385,6 +398,16 @@ export default function ShowRelease({
                                 intake.items.filter(
                                     (item) => item.status === 'delivered',
                                 ).length,
+                            0,
+                        ),
+                    },
+                    {
+                        key: 'deliverables',
+                        label: 'Deliverables',
+                        // Everything an agreement still waits for.
+                        count: deliverables.reduce(
+                            (sum, agreement) =>
+                                sum + agreement.deliverables.length,
                             0,
                         ),
                     },
@@ -836,6 +859,47 @@ export default function ShowRelease({
             {tab === 'intake' && (
                 <ReleaseIntakeTab releaseId={release.id} intakes={intakes} />
             )}
+
+            {tab === 'deliverables' &&
+                (deliverables.length === 0 ? (
+                    <EmptyState
+                        title="Nothing outstanding"
+                        description="No agreement about this release waits for something to be delivered."
+                    />
+                ) : (
+                    <div className="grid gap-6">
+                        {deliverables.map((agreement) => (
+                            <Panel
+                                key={agreement.id}
+                                title={agreement.name}
+                                description={`${agreement.payee ?? 'No payee'} · ${agreement.status === 'sent' ? 'out for signature: the payee delivers once everyone has signed' : 'signed'}. Accept or hand back on the agreement.`}
+                                actions={
+                                    <Button size="sm" variant="outline" asChild>
+                                        <Link
+                                            href={showAgreement(agreement.id)}
+                                        >
+                                            Open the agreement
+                                        </Link>
+                                    </Button>
+                                }
+                            >
+                                <DeliverableList
+                                    deliverables={agreement.deliverables}
+                                    file={(deliverable) => (
+                                        <a
+                                            className="underline"
+                                            href={`${showFile.url(deliverable.file_id ?? 0)}?download=1`}
+                                        >
+                                            {deliverable.file}
+                                        </a>
+                                    )}
+                                >
+                                    {() => null}
+                                </DeliverableList>
+                            </Panel>
+                        ))}
+                    </div>
+                ))}
 
             {tab === 'income' && (
                 <>

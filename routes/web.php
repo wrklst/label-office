@@ -75,8 +75,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('my-agreements/{agreement}', [MyAgreementController::class, 'show'])->name('my-agreements.show')->whereNumber('agreement');
         Route::get('my-agreements/{agreement}/pdf', [MyAgreementController::class, 'pdf'])->name('my-agreements.pdf')->whereNumber('agreement');
         Route::get('my-agreements/{agreement}/signed-copy', [MyAgreementController::class, 'signedCopy'])->name('my-agreements.signed-copy')->whereNumber('agreement');
-        Route::post('my-agreements/{agreement}/uploads/sign', [MyAgreementController::class, 'signUpload'])->name('my-agreements.uploads.sign')->whereNumber('agreement');
-        Route::post('my-agreements/{agreement}/deliverables/{deliverable}', [MyAgreementController::class, 'deliver'])->name('my-agreements.deliver')->whereNumber(['agreement', 'deliverable']);
+        // Handing files in: sixty a minute, enough for the masters of an album one after the other.
+        Route::post('my-agreements/{agreement}/uploads/sign', [MyAgreementController::class, 'signUpload'])->middleware('throttle:60,1')->name('my-agreements.uploads.sign')->whereNumber('agreement');
+        Route::post('my-agreements/{agreement}/deliverables/{deliverable}', [MyAgreementController::class, 'deliver'])->middleware('throttle:60,1')->name('my-agreements.deliver')->whereNumber(['agreement', 'deliverable']);
         Route::get('my-agreements/{agreement}/deliverables/{deliverable}/sheet', [MyAgreementController::class, 'sheet'])->name('my-agreements.sheet')->whereNumber(['agreement', 'deliverable']);
         Route::post('my-agreements/{agreement}/deliverables/{deliverable}/sheet', [MyAgreementController::class, 'confirmSheet'])->name('my-agreements.sheet.confirm')->whereNumber(['agreement', 'deliverable']);
         Route::post('my-agreements/{agreement}/code', [MyAgreementController::class, 'code'])->middleware('throttle:5,1')->name('my-agreements.code')->whereNumber('agreement');
@@ -88,8 +89,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('my-releases/{intake}/release-fields', [MyReleaseController::class, 'releaseFields'])->name('my-releases.release-fields')->whereNumber('intake');
         Route::get('my-releases/{intake}/tracks/{track}/sheet', [MyReleaseController::class, 'sheet'])->name('my-releases.sheet')->whereNumber(['intake', 'track']);
         Route::post('my-releases/{intake}/tracks/{track}/sheet', [MyReleaseController::class, 'confirmSheet'])->name('my-releases.sheet.confirm')->whereNumber(['intake', 'track']);
-        Route::post('my-releases/{intake}/uploads/sign', [MyReleaseController::class, 'signUpload'])->name('my-releases.uploads.sign')->whereNumber('intake');
-        Route::post('my-releases/{intake}/items/{item}', [MyReleaseController::class, 'deliver'])->name('my-releases.deliver')->whereNumber(['intake', 'item']);
+        Route::post('my-releases/{intake}/uploads/sign', [MyReleaseController::class, 'signUpload'])->middleware('throttle:60,1')->name('my-releases.uploads.sign')->whereNumber('intake');
+        Route::post('my-releases/{intake}/items/{item}', [MyReleaseController::class, 'deliver'])->middleware('throttle:60,1')->name('my-releases.deliver')->whereNumber(['intake', 'item']);
 
         Route::get('label-branding/{kind}', [LabelBrandingController::class, 'show'])->whereIn('kind', LabelBrandingController::KINDS)->name('label-branding.show');
 

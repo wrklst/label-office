@@ -1,9 +1,11 @@
 import { Form, Link } from '@inertiajs/react';
+import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import AgreementController from '@/actions/App/Http/Controllers/AgreementController';
 import { CoverageFields } from '@/components/agreement-coverage';
 import type { CoveredRelease } from '@/components/agreement-coverage';
 import { Field, SelectInput } from '@/components/field';
+import InputError from '@/components/input-error';
 import { Page, Panel } from '@/components/page';
 import { RecordSelect } from '@/components/record-select';
 import { Button } from '@/components/ui/button';
@@ -20,7 +22,11 @@ type Agreement = {
     artist_payee_id: number | null;
     coverage: CoveredRelease[];
     terms: Record<string, string | null> | null;
+    deliverable_items: DeliverableItem[] | null;
 };
+
+/** One thing the payee is to deliver: a file, or the metadata sheet. */
+type DeliverableItem = { title: string; kind: string };
 
 type TemplateOption = { id: number; name: string; terms: string[] };
 
@@ -29,7 +35,7 @@ const TERMS: {
     key: string;
     label: string;
     hint?: string;
-    type?: 'date' | 'number' | 'long';
+    type?: 'date' | 'number' | 'long' | 'items';
 }[] = [
     { key: 'effective_date', label: 'Effective date', type: 'date' },
     { key: 'work_title', label: 'Title of the remix or release' },
@@ -70,8 +76,8 @@ const TERMS: {
     {
         key: 'deliverables',
         label: 'Deliverables',
-        hint: 'One item per line, for example: Master as WAV, 24 bit, 44.1 kHz, not limited. Each line becomes an item the payee hands a file in for, and needs a release chosen above to be filed with.',
-        type: 'long',
+        hint: 'One item each, for example: Master as WAV, 24 bit, 44.1 kHz, not limited. A file is handed in and filed with the release chosen above; the metadata sheet is a form the payee fills in for every track. The text of the agreement names each item on a line.',
+        type: 'items',
     },
     { key: 'delivery_date', label: 'Delivery due', type: 'date' },
 ];
@@ -127,6 +133,7 @@ export default function AgreementForm({
                                 value={prefill.intake_id}
                             />
                         )}
+                        <InputError message={errors.intake_id} />
                         <Panel title="Agreement">
                             <div className="grid gap-6">
                                 <Field
@@ -273,7 +280,15 @@ export default function AgreementForm({
                                             error={errors[`terms.${term.key}`]}
                                             hint={term.hint}
                                         >
-                                            {term.type === 'long' ? (
+                                            {term.type === 'items' ? (
+                                                <DeliverableItems
+                                                    initial={
+                                                        agreement?.deliverable_items ??
+                                                        []
+                                                    }
+                                                    errors={errors}
+                                                />
+                                            ) : term.type === 'long' ? (
                                                 <Textarea
                                                     id={`terms-${term.key}`}
                                                     name={`terms[${term.key}]`}
@@ -337,6 +352,90 @@ export default function AgreementForm({
                 )}
             </Form>
         </Page>
+    );
+}
+
+/** The items to deliver, each with what it is: the label says, nothing is guessed from the title. */
+function DeliverableItems({
+    initial,
+    errors,
+}: {
+    initial: DeliverableItem[];
+    errors: Record<string, string>;
+}) {
+    const [items, setItems] = useState<DeliverableItem[]>(initial);
+    const change = (position: number, item: Partial<DeliverableItem>) =>
+        setItems(
+            items.map((old, index) =>
+                index === position ? { ...old, ...item } : old,
+            ),
+        );
+
+    return (
+        <div id="terms-deliverables" className="grid gap-2">
+            {items.map((item, position) => (
+                <div key={position} className="grid gap-1">
+                    <div className="flex gap-2">
+                        <Input
+                            name={`deliverable_items[${position}][title]`}
+                            aria-label={`Item ${position + 1}`}
+                            value={item.title}
+                            onChange={(event) =>
+                                change(position, { title: event.target.value })
+                            }
+                            placeholder="Master as WAV, 24 bit, 44.1 kHz"
+                        />
+                        <SelectInput
+                            name={`deliverable_items[${position}][kind]`}
+                            aria-label={`What item ${position + 1} is`}
+                            className="w-44 shrink-0"
+                            value={item.kind}
+                            onChange={(event) =>
+                                change(position, { kind: event.target.value })
+                            }
+                        >
+                            <option value="file">A file</option>
+                            <option value="metadata">Metadata sheet</option>
+                        </SelectInput>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Remove"
+                            onClick={() =>
+                                setItems(
+                                    items.filter(
+                                        (_, index) => index !== position,
+                                    ),
+                                )
+                            }
+                        >
+                            <X />
+                        </Button>
+                    </div>
+                    <InputError
+                        message={
+                            errors[`deliverable_items.${position}.title`] ??
+                            errors[`deliverable_items.${position}.kind`]
+                        }
+                    />
+                </div>
+            ))}
+            <InputError message={errors.deliverable_items} />
+            <div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                        setItems([...items, { title: '', kind: 'file' }])
+                    }
+                >
+                    <Plus />
+                    Add an item
+                </Button>
+            </div>
+        </div>
     );
 }
 

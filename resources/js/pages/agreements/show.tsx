@@ -51,7 +51,7 @@ type Agreement = {
     deliverables: Deliverable[];
     can_ask_for_sheet: boolean;
     coverage: CoveredRelease[];
-    planned_deliverables: string[];
+    planned_deliverables: { title: string; kind: string }[];
     signed_copy: string | null;
     delete_block: string | null;
     has_text: boolean;
@@ -335,12 +335,21 @@ export default function AgreementShow({ agreement }: { agreement: Agreement }) {
             {draft && agreement.planned_deliverables.length > 0 && (
                 <Panel
                     title="To be delivered"
-                    description="Each line of the deliverables becomes an item the payee hands a file in for, once everyone has signed. The files are filed with the release. A line that names the metadata becomes the metadata sheet, a form the payee fills in."
+                    description="Each item is handed in once everyone has signed: a file is filed with the release, the metadata sheet is a form the payee fills in."
                 >
                     <ul className="list-disc pl-5 text-sm">
-                        {agreement.planned_deliverables.map((title) => (
-                            <li key={title}>{title}</li>
-                        ))}
+                        {agreement.planned_deliverables.map(
+                            (item, position) => (
+                                <li key={position}>
+                                    {item.title}
+                                    <span className="text-muted-foreground">
+                                        {item.kind === 'metadata'
+                                            ? ' · metadata sheet'
+                                            : ' · file'}
+                                    </span>
+                                </li>
+                            ),
+                        )}
                     </ul>
                 </Panel>
             )}

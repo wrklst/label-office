@@ -208,17 +208,18 @@ Click a release name anywhere to open its page. The heading shows the name (with
 
 **Tabs.** Tabs under the heading divide the page, and one part is shown at a time. The tab that is open is part of the address, so it stays open when you sort or page a list, save, or reload, and a link to the page opens on it.
 
-| Tab      | What it shows                                                                                                                                  |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview | The cover, the four tiles and the tracks. The page opens here.                                                                                 |
-| Details  | **Release details**, then **To do**, **Key facts** and **Press release**, and the **Notes**.                                                   |
-| Files    | The cover, audio and other files of the release; see [Files, audio and delivery](22-files-audio-and-delivery.md).                              |
-| Links    | **Where to find it**, **Link pages** and **MusicBrainz and Discogs**; see [Where to find it](#where-to-find-it) and [Link pages](#link-pages). |
-| Income   | The report of how the income developed, and **Tracks by income**.                                                                              |
-| Items    | Every name a statement, platform or manual entry used for the release or one of its tracks.                                                    |
-| Intake   | What an artist hands in for the release before the agreement: the tracklist, the details, the masters, the cover.                              |
+| Tab          | What it shows                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview     | The cover, the four tiles and the tracks. The page opens here.                                                                                 |
+| Details      | **Release details**, then **To do**, **Key facts** and **Press release**, and the **Notes**.                                                   |
+| Files        | The cover, audio and other files of the release; see [Files, audio and delivery](22-files-audio-and-delivery.md).                              |
+| Links        | **Where to find it**, **Link pages** and **MusicBrainz and Discogs**; see [Where to find it](#where-to-find-it) and [Link pages](#link-pages). |
+| Income       | The report of how the income developed, and **Tracks by income**.                                                                              |
+| Items        | Every name a statement, platform or manual entry used for the release or one of its tracks.                                                    |
+| Intake       | What an artist hands in for the release before the agreement: the tracklist, the details, the masters, the cover.                              |
+| Deliverables | What the agreements about the release still wait for: every item not accepted yet.                                                             |
 
-The tabs **Files**, **Links** and **Items** show how many there are; **Intake** shows how many parts an artist sent wait for you.
+The tabs **Files**, **Links** and **Items** show how many there are; **Intake** shows how many parts an artist sent wait for you, **Deliverables** how many items of agreements are not accepted yet.
 
 ### Overview
 
@@ -265,6 +266,10 @@ Every name a statement, platform or manual entry used for the release or one of 
 ### Intake
 
 Ask the artist for the tracklist, the details of the release and of each track, the masters and the cover, and accept or hand back each part they send; then draft the agreement. See [Release intake](36-release-intake.md).
+
+### Deliverables
+
+What the agreements about the release still wait for: each agreement that is out for signature or signed, with its payee and every item it asks for that is not accepted yet, as **Not delivered**, **Delivered** or **Handed back**. A file that was handed in links to the file. **Open the agreement** leads to where you accept it or hand it back. An agreement out for signature is listed too: the payee delivers once everyone has signed. A voided agreement is not listed. See [Agreements](35-agreements.md#deliverables).
 
 ## Where to find it
 

@@ -3,6 +3,7 @@
 use App\Enums\LabelRole;
 use App\Models\Agreement;
 use App\Models\AgreementDeliverable;
+use App\Models\AgreementTemplate;
 use App\Models\Label;
 use App\Models\Payee;
 use App\Models\Release;
@@ -200,4 +201,55 @@ test('a payee fills in and confirms the metadata sheet of an agreement, and the 
         ->assertNoJavaScriptErrors();
 
     expect($track->refresh()->only(['credits', 'ai_lyrics']))->toBe(['credits' => ['composers' => ['Robin Example']], 'ai_lyrics' => 'partly']);
+});
+
+test('the label says what each item to deliver is, the release lists what is outstanding, and the payee is told why delivering waits', function () {
+    $label = Label::factory()->create(['name' => 'Example Records']);
+    $admin = labelAdmin($label);
+    $payee = Payee::factory()->create(['label_id' => $label->id, 'name' => 'Example Payee']);
+    $user = User::factory()->create(['name' => 'Robin Example', 'current_label_id' => $label->id]);
+    $label->users()->attach($user, ['role' => LabelRole::Payee->value, 'payee_id' => $payee->id]);
+    $release = Release::factory()->create(['label_id' => $label->id, 'name' => 'Example EP']);
+    $template = AgreementTemplate::factory()->create(['label_id' => $label->id, 'body' => 'The payee delivers: {{ deliverables }}']);
+    $draft = Agreement::factory()->create(['label_id' => $label->id, 'agreement_template_id' => $template->id, 'payee_id' => $payee->id, 'name' => 'Draft deal']);
+    $sent = Agreement::factory()->create(['label_id' => $label->id, 'agreement_template_id' => $template->id, 'payee_id' => $payee->id, 'name' => 'Example deal']);
+    $sent->forceFill(['status' => Agreement::SENT, 'body' => 'Agreed.', 'body_hash' => hash('sha256', 'Agreed.'), 'parties' => [
+        'label' => ['legal_name' => 'Example Records GmbH', 'legal_address' => null, 'legal_register' => null],
+        'rule' => 'all', 'signatories' => [['user_id' => $admin->id, 'name' => 'Dana Director', 'exempt' => false]],
+        'payee' => ['name' => 'Example Payee', 'legal_name' => 'Robin Example', 'address' => null], 'artist' => null,
+    ]])->save();
+    $sent->cover([$release->id], []);
+    $sent->deliverables()->create(['title' => 'Master as WAV', 'kind' => AgreementDeliverable::FILE]);
+
+    $this->actingAs($admin);
+
+    visit("/agreements/{$draft->id}/edit")
+        ->click('Add an item')
+        ->fill('[aria-label="Item 1"]', 'Master as WAV')
+        ->click('Add an item')
+        ->fill('[aria-label="Item 2"]', 'Credits of every track')
+        ->select('[aria-label="What item 2 is"]', 'metadata')
+        ->screenshot(filename: 'deliverables-form')
+        ->press('Save')
+        ->assertSee('To be delivered')
+        ->assertSee('Credits of every track · metadata sheet')
+        ->assertNoJavaScriptErrors();
+
+    expect($draft->refresh()->deliverable_items)->toBe([['title' => 'Master as WAV', 'kind' => 'file'], ['title' => 'Credits of every track', 'kind' => 'metadata']]);
+
+    visit("/releases/{$release->id}?tab=deliverables")
+        ->assertSee('Example deal')
+        ->assertSee('Master as WAV')
+        ->assertSee('Not delivered')
+        ->assertSee('Open the agreement')
+        ->screenshot(filename: 'deliverables-release')
+        ->assertNoJavaScriptErrors();
+
+    $this->actingAs($user);
+
+    visit("/my-agreements/{$sent->id}")
+        ->assertSee('until everyone has signed it binds neither you nor the label')
+        ->assertSee('Still to sign: Dana Director, Robin Example.')
+        ->screenshot(filename: 'deliverables-payee-waiting')
+        ->assertNoJavaScriptErrors();
 });

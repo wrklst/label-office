@@ -303,6 +303,52 @@ test('once everything is accepted the agreement is drafted from the release', fu
     expect($intake->refresh()->agreement_id)->toBe(Agreement::query()->sole()->id);
 });
 
+test('an agreement is linked only to a complete intake of its own payee and release, and only once', function () {
+    ['admin' => $admin, 'artist' => $artist, 'label' => $label, 'payee' => $payee, 'release' => $release] = $setup = intakeSetup();
+    $intake = openIntake($setup, ['release_fields']);
+    $input = [
+        'name' => 'Example EP', 'agreement_template_id' => AgreementTemplate::factory()->create(['label_id' => $label->id])->id,
+        'licensor' => 'label', 'payee_id' => $payee->id, 'release_ids' => [$release->id], 'intake_id' => $intake->id,
+    ];
+
+    // Not while a part waits to be accepted.
+    $this->actingAs($admin)->post(route('agreements.store'), $input)->assertSessionHasErrors('intake_id');
+
+    $this->actingAs($artist)->post(route('my-releases.release-fields', $intake->id), ['genre' => 'Techno'])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post(route('release-intakes.accept', [$intake->id, intakeItem($intake, 'release_fields')->id]))->assertSessionHasNoErrors();
+
+    // Not with another payee or about another release.
+    $this->actingAs($admin)->post(route('agreements.store'), [...$input, 'payee_id' => Payee::factory()->create(['label_id' => $label->id])->id])->assertSessionHasErrors('intake_id');
+    $this->actingAs($admin)->post(route('agreements.store'), [...$input, 'release_ids' => [Release::factory()->create(['label_id' => $label->id])->id]])->assertSessionHasErrors('intake_id');
+
+    expect(Agreement::query()->count())->toBe(0);
+
+    $this->actingAs($admin)->post(route('agreements.store'), $input)->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post(route('agreements.store'), $input)->assertSessionHasErrors('intake_id');
+
+    expect($intake->refresh()->agreement_id)->toBe(Agreement::query()->sole()->id);
+});
+
+test('handing files in takes sixty requests a minute on each route', function () {
+    ['label' => $label, 'payee' => $payee, 'artist' => $artist] = $setup = intakeSetup();
+    $intake = openIntake($setup, ['cover']);
+    $agreement = Agreement::factory()->create(['label_id' => $label->id, 'payee_id' => $payee->id]);
+    $deliverable = $agreement->deliverables()->create(['title' => 'Master as WAV', 'kind' => 'file']);
+
+    foreach ([
+        route('my-releases.uploads.sign', $intake->id),
+        route('my-releases.deliver', [$intake->id, intakeItem($intake, 'cover')->id]),
+        route('my-agreements.uploads.sign', $agreement->id),
+        route('my-agreements.deliver', [$agreement->id, $deliverable->id]),
+    ] as $url) {
+        foreach (range(1, 60) as $request) {
+            expect($this->actingAs($artist)->postJson($url)->status())->not->toBe(429);
+        }
+
+        $this->actingAs($artist)->postJson($url)->assertTooManyRequests();
+    }
+});
+
 test('the deliverables of an agreement still wait for every signature', function () {
     ['label' => $label, 'payee' => $payee, 'artist' => $artist, 'release' => $release] = intakeSetup();
     $agreement = Agreement::factory()->create(['label_id' => $label->id, 'payee_id' => $payee->id]);

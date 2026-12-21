@@ -10,6 +10,7 @@ use App\Http\Requests\ReleaseAiRequest;
 use App\Http\Requests\ReleaseContractRequest;
 use App\Http\Requests\ReleaseRequest;
 use App\Models\Agreement;
+use App\Models\AgreementDeliverable;
 use App\Models\Artist;
 use App\Models\Item;
 use App\Models\PlayCount;
@@ -218,6 +219,17 @@ class ReleaseController extends Controller
             'platformLinks' => PlatformLinkController::props($release),
             'linkPages' => LinkPageController::props($release),
             'intakes' => ReleaseIntakeController::props($release),
+            // What agreements about this release still wait for, beside what an intake asks.
+            'deliverables' => Agreement::query()->whereIn('status', [Agreement::SENT, Agreement::SIGNED])
+                ->whereHas('releases', fn (Builder $covered) => $covered->whereKey($release->id))
+                ->whereHas('deliverables', fn (Builder $open) => $open->where('status', '!=', AgreementDeliverable::ACCEPTED))
+                ->with(['payee:id,name', 'deliverables' => fn ($open) => $open->where('status', '!=', AgreementDeliverable::ACCEPTED)->with('file')])
+                ->oldest('id')->get()
+                ->map(fn (Agreement $agreement): array => [
+                    ...$agreement->only(['id', 'name', 'status']),
+                    'payee' => $agreement->payee?->name,
+                    'deliverables' => $agreement->deliverables->map->toRow()->all(),
+                ]),
             'databases' => Inertia::defer(fn (): array => $databases->compare($release), rescue: true),
             'genreOptions' => Options::genres(),
             'fileKinds' => array_map(fn (ReleaseFileKind $kind): array => ['value' => $kind->value, 'label' => $kind->label()], ReleaseFileKind::cases()),

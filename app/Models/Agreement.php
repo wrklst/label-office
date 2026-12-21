@@ -43,6 +43,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * @property string|null $signed_copy_path A copy signed outside the application, as "disk:path".
  * @property string|null $signed_copy_name
  * @property array<string, string|null>|null $terms What the deal fills in, by the keys of TERMS.
+ * @property list<array{title: string, kind: string}>|null $deliverable_items What the payee is to deliver: each a file or the metadata sheet, a kind of AgreementDeliverable.
  * @property string|null $body
  * @property string|null $body_hash
  * @property array{label: array<string, string|null>, rule?: string, signatories: list<array{user_id: int, name: string, exempt: bool}>, payee: array<string, string|null>, artist: array<string, string|null>|null}|null $parties
@@ -52,7 +53,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['label_id', 'agreement_template_id', 'name', 'licensor', 'payee_id', 'artist_payee_id', 'terms'])]
+#[Fillable(['label_id', 'agreement_template_id', 'name', 'licensor', 'payee_id', 'artist_payee_id', 'terms', 'deliverable_items'])]
 class Agreement extends Model implements SheetSubject
 {
     /** @use HasFactory<AgreementFactory> */
@@ -103,6 +104,7 @@ class Agreement extends Model implements SheetSubject
     {
         return [
             'terms' => 'array',
+            'deliverable_items' => 'array',
             'parties' => 'array',
             'sent_at' => 'immutable_datetime',
             'signed_at' => 'immutable_datetime',
@@ -267,19 +269,6 @@ class Agreement extends Model implements SheetSubject
     }
 
     /**
-     * What is to be delivered, one item per line of the term.
-     *
-     * @return list<string>
-     */
-    public function deliverableLines(): array
-    {
-        return array_values(array_filter(array_map(
-            fn (string $line): string => Str::limit(trim((string) preg_replace('/^\s*(?:[-*•]|\d+[.)])\s*/u', '', $line)), 990, ''),
-            preg_split('/\R/', (string) ($this->terms['deliverables'] ?? '')) ?: [],
-        )));
-    }
-
-    /**
      * The agreements a user is asked to sign or has signed as a payee,
      * in whichever label: limited to the payees the user's own
      * memberships are linked to, and never a draft.
@@ -363,6 +352,9 @@ class Agreement extends Model implements SheetSubject
             $values[$field] = $this->terms[$key] ?? null;
         }
 
+        // The items to deliver are a list of their own: the text names each on a line.
+        $values['deliverables'] = implode("\n", array_column($this->deliverable_items ?? [], 'title'));
+
         return array_map(fn (?string $value): ?string => trim((string) $value) === '' ? null : trim((string) $value), $values);
     }
 
@@ -409,7 +401,7 @@ class Agreement extends Model implements SheetSubject
             $this->template === null => 'The template of this agreement was deleted. Choose another one.',
             $this->currentParties()['signatories'] === [] => 'Nobody signs for the label yet. Choose who does under Settings → Label.',
             $this->missingFields() !== [] => 'These fields are still empty: '.implode(', ', $this->missingFields()).'.',
-            $this->deliverableLines() !== [] && $this->releases()->doesntExist() => 'Choose the release this agreement belongs to: what is delivered is filed with it.',
+            ($this->deliverable_items ?? []) !== [] && $this->releases()->doesntExist() => 'Choose the release this agreement belongs to: what is delivered is filed with it.',
             default => null,
         };
     }
@@ -446,8 +438,8 @@ class Agreement extends Model implements SheetSubject
         ])->save();
 
         // What the text says is to be delivered becomes the list the payee hands files in against.
-        foreach ($this->deliverableLines() as $title) {
-            $this->deliverables()->create(['title' => $title, 'kind' => AgreementDeliverable::kindOf($title)]);
+        foreach ($this->deliverable_items ?? [] as $item) {
+            $this->deliverables()->create($item);
         }
     }
 

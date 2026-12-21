@@ -419,7 +419,7 @@ function signedAgreementWithDeliverables(): array
     $setup = agreementBetweenLabelAndPayee();
     $release = Release::factory()->create(['label_id' => $setup['label']->id]);
     $setup['agreement']->cover([$release->id], []);
-    $setup['agreement']->update(['terms' => [...$setup['agreement']->terms, 'deliverables' => "- Master as WAV\n\n2. Artwork 3000 px"]]);
+    $setup['agreement']->update(['deliverable_items' => [['title' => 'Master as WAV', 'kind' => 'file'], ['title' => 'Artwork 3000 px', 'kind' => 'file']]]);
     $setup['agreement']->send();
     signAgreement($setup['agreement'], $setup['payeeUser'], 'payee');
     signAgreement($setup['agreement'], $setup['signatory'], 'label');
@@ -429,7 +429,7 @@ function signedAgreementWithDeliverables(): array
 
 test('what is to be delivered needs a release, and sending makes one item of every line', function () {
     ['label' => $label, 'signatory' => $admin, 'agreement' => $agreement] = agreementBetweenLabelAndPayee();
-    $agreement->update(['terms' => [...$agreement->terms, 'deliverables' => "- Master as WAV\n\n2. Artwork 3000 px"]]);
+    $agreement->update(['deliverable_items' => [['title' => 'Master as WAV', 'kind' => 'file'], ['title' => 'Artwork 3000 px', 'kind' => 'file']]]);
 
     expect($agreement->sendBlock())->toBe('Choose the release this agreement belongs to: what is delivered is filed with it.');
 
@@ -437,6 +437,62 @@ test('what is to be delivered needs a release, and sending makes one item of eve
     $this->actingAs($admin)->post(route('agreements.send', $agreement->id))->assertSessionHasNoErrors();
 
     expect($agreement->deliverables()->pluck('status', 'title')->all())->toBe(['Master as WAV' => 'open', 'Artwork 3000 px' => 'open']);
+});
+
+test('the label says what each item to deliver is, and the title has no say in it', function () {
+    ['label' => $label, 'signatory' => $admin, 'payee' => $payee] = agreementBetweenLabelAndPayee();
+    $template = AgreementTemplate::factory()->create(['label_id' => $label->id, 'body' => 'The payee delivers: {{ deliverables }}']);
+    $release = Release::factory()->create(['label_id' => $label->id]);
+    $input = ['name' => 'Release deal', 'agreement_template_id' => $template->id, 'licensor' => 'label', 'payee_id' => $payee->id, 'release_ids' => [$release->id]];
+
+    $this->actingAs($admin)->post(route('agreements.store'), [...$input, 'deliverable_items' => [
+        ['title' => 'Metadata as a PDF', 'kind' => 'file'],
+        ['title' => '', 'kind' => 'file'],
+        ['title' => 'Credits of every track', 'kind' => 'metadata'],
+    ]])->assertSessionHasNoErrors();
+
+    $agreement = Agreement::query()->where('name', 'Release deal')->sole();
+
+    expect($agreement->text())->toBe("The payee delivers: Metadata as a PDF\nCredits of every track");
+
+    $this->actingAs($admin)->post(route('agreements.send', $agreement->id))->assertSessionHasNoErrors();
+
+    expect($agreement->deliverables()->pluck('kind', 'title')->all())->toBe(['Metadata as a PDF' => 'file', 'Credits of every track' => 'metadata']);
+
+    // One sheet covers every track; the list replaced the term of lines; a kind is one of the two.
+    $two = [['title' => 'Sheet', 'kind' => 'metadata'], ['title' => 'Another sheet', 'kind' => 'metadata']];
+    $this->actingAs($admin)->post(route('agreements.store'), [...$input, 'deliverable_items' => $two])->assertSessionHasErrors('deliverable_items');
+    $this->actingAs($admin)->post(route('agreements.store'), [...$input, 'terms' => ['deliverables' => 'Master']])->assertSessionHasErrors('terms');
+    $this->actingAs($admin)->post(route('agreements.store'), [...$input, 'deliverable_items' => [['title' => 'Master', 'kind' => 'video']]])->assertSessionHasErrors('deliverable_items.0.kind');
+});
+
+test('a draft saved without items has nothing left to deliver', function () {
+    ['signatory' => $admin, 'payee' => $payee, 'agreement' => $agreement] = agreementBetweenLabelAndPayee([], ['deliverable_items' => [['title' => 'Master', 'kind' => 'file']]]);
+
+    $this->actingAs($admin)->put(route('agreements.update', $agreement->id), [
+        'name' => $agreement->name, 'agreement_template_id' => $agreement->agreement_template_id, 'licensor' => 'label', 'payee_id' => $payee->id,
+    ])->assertSessionHasNoErrors();
+
+    expect($agreement->refresh()->deliverable_items)->toBe([]);
+});
+
+test('the release page lists what its agreements still wait for', function () {
+    ['label' => $label, 'signatory' => $admin, 'agreement' => $agreement, 'release' => $release] = signedAgreementWithDeliverables();
+    $agreement->deliverables()->where('title', 'Master as WAV')->sole()->markAccepted();
+    // A voided agreement about it waits for nothing, nor does an agreement about another release.
+    $void = Agreement::factory()->create(['label_id' => $label->id, 'payee_id' => $agreement->payee_id]);
+    $void->cover([$release->id], []);
+    $void->forceFill(['status' => Agreement::VOID])->save();
+    $void->deliverables()->create(['title' => 'Bio', 'kind' => 'file']);
+    signedAgreementWithDeliverables();
+
+    $this->actingAs($admin)->get(route('releases.show', $release->id))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('deliverables', 1)
+            ->where('deliverables.0.id', $agreement->id)
+            ->where('deliverables.0.payee', 'Example Remixer')
+            ->has('deliverables.0.deliverables', 1)
+            ->where('deliverables.0.deliverables.0.title', 'Artwork 3000 px'));
 });
 
 test('the payee delivers a file for an item once everyone has signed, and it is filed with the release', function () {
@@ -485,7 +541,7 @@ test('nobody but the payee delivers, nothing is delivered before all have signed
 
     ['label' => $label, 'payeeUser' => $early, 'agreement' => $unsigned] = agreementBetweenLabelAndPayee();
     $unsigned->cover([Release::factory()->create(['label_id' => $label->id])->id], []);
-    $unsigned->update(['terms' => [...$unsigned->terms, 'deliverables' => 'Master']]);
+    $unsigned->update(['deliverable_items' => [['title' => 'Master', 'kind' => 'file']]]);
     $unsigned->send();
     $this->actingAs($early)->post(route('my-agreements.deliver', [$unsigned->id, $unsigned->deliverables()->firstOrFail()->id]), $file)->assertForbidden();
 
@@ -880,7 +936,7 @@ function signedAgreementWithSheet(): array
         Track::factory()->create(['label_id' => $setup['label']->id, 'release_id' => $release->id, 'name' => 'Second', 'version' => 'Dub', 'track_number' => 2]),
     ];
     $setup['agreement']->cover([$release->id], []);
-    $setup['agreement']->update(['terms' => [...$setup['agreement']->terms, 'deliverables' => "Master as WAV\nMetadata sheet for every track"]]);
+    $setup['agreement']->update(['deliverable_items' => [['title' => 'Master as WAV', 'kind' => 'file'], ['title' => 'Metadata sheet for every track', 'kind' => 'metadata']]]);
     $setup['agreement']->send();
     signAgreement($setup['agreement'], $setup['payeeUser'], 'payee');
     signAgreement($setup['agreement'], $setup['signatory'], 'label');
@@ -1019,7 +1075,7 @@ test('nobody but the payee of a signed agreement fills in its sheet', function (
     // Not before everyone has signed.
     ['label' => $label, 'payeeUser' => $early, 'agreement' => $unsigned] = agreementBetweenLabelAndPayee();
     $unsigned->cover([Release::factory()->create(['label_id' => $label->id])->id], []);
-    $unsigned->update(['terms' => [...$unsigned->terms, 'deliverables' => 'Metadata']]);
+    $unsigned->update(['deliverable_items' => [['title' => 'Metadata', 'kind' => 'metadata']]]);
     $unsigned->send();
     $this->actingAs($early)->get(route('my-agreements.sheet', [$unsigned->id, $unsigned->deliverables()->sole()->id]))->assertForbidden();
 

@@ -135,7 +135,7 @@ class AgreementController extends Controller
                 'coverage' => $agreement->coverage(),
                 'deliverables' => $agreement->deliverables->map->toRow()->all(),
                 'can_ask_for_sheet' => $agreement->sheetBlock() === null,
-                'planned_deliverables' => $agreement->status === Agreement::DRAFT ? $agreement->deliverableLines() : [],
+                'planned_deliverables' => $agreement->status === Agreement::DRAFT ? ($agreement->deliverable_items ?? []) : [],
                 'signed_copy' => $agreement->signed_copy_name,
                 'delete_block' => $agreement->deleteBlock(),
                 'has_text' => ! $agreement->isFiled(),
@@ -156,7 +156,7 @@ class AgreementController extends Controller
         }
 
         return Inertia::render('agreements/form', [
-            'agreement' => [...$agreement->only(['id', 'name', 'agreement_template_id', 'licensor', 'payee_id', 'artist_payee_id', 'terms']), 'coverage' => $agreement->coverage()],
+            'agreement' => [...$agreement->only(['id', 'name', 'agreement_template_id', 'licensor', 'payee_id', 'artist_payee_id', 'terms', 'deliverable_items']), 'coverage' => $agreement->coverage()],
             ...$this->options(),
         ]);
     }

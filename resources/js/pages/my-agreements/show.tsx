@@ -39,6 +39,9 @@ type Agreement = {
 
 export default function MyAgreement({ agreement }: { agreement: Agreement }) {
     const { auth } = usePage().props;
+    const unsigned = agreement.lines
+        .filter((line) => !line.signed_by)
+        .map((line) => line.name);
 
     return (
         <Page
@@ -113,9 +116,12 @@ export default function MyAgreement({ agreement }: { agreement: Agreement }) {
                                   )
                                     ? 'Hand in one file for each item, and fill in the metadata sheet. The label looks at each and accepts it or hands it back with a note.'
                                     : 'Hand in one file for each item. The label looks at it and accepts it or hands it back with a note.'
-                                : agreement.status === 'signed'
-                                  ? 'What this agreement asks to be delivered.'
-                                  : 'You can deliver once every party has signed.'
+                                : agreement.status === 'sent'
+                                  ? // Why it waits: before the last signature nothing in it binds anyone.
+                                    `You can deliver once every party has signed. What you hand in is owed under this agreement, and until everyone has signed it binds neither you nor the label: a file handed in now would be with the label without terms for its use.${unsigned.length > 0 ? ` Still to sign: ${unsigned.join(', ')}.` : ''}`
+                                  : agreement.status === 'void'
+                                    ? 'This agreement was voided: nothing is delivered under it.'
+                                    : 'What this agreement asks to be delivered.'
                         }
                     >
                         <DeliverableList deliverables={agreement.deliverables}>

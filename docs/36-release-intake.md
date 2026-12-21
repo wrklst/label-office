@@ -60,7 +60,7 @@ A file is filed with the release the moment it arrives, so you find it under **F
 
 When you have accepted every part, the intake reads **Everything accepted** and offers **Draft the agreement**. It opens **New agreement** with the payee, the name of the release and the release as a whole filled in; choose the template and the terms. Leave the deliverables of the agreement empty: they were delivered already. See [Agreements](35-agreements.md#drafting).
 
-Once the agreement is saved, the intake leads to it with **Open the agreement**.
+Once the agreement is saved, the intake leads to it with **Open the agreement**. It is saved for the intake only with the intake's payee and release, and only once; see [Drafting from a release intake](35-agreements.md#drafting-from-a-release-intake).
 
 ## Closing an intake
 

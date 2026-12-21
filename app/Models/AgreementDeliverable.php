@@ -8,7 +8,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Str;
 
 /**
  * One thing the payee owes under an agreement: a line of what the
@@ -50,15 +49,6 @@ class AgreementDeliverable extends Model
             'delivered_at' => 'immutable_datetime',
             'accepted_at' => 'immutable_datetime',
         ];
-    }
-
-    /**
-     * What a line of the agreement asks for: the metadata sheet when it
-     * names the metadata, a file otherwise.
-     */
-    public static function kindOf(string $title): string
-    {
-        return Str::contains($title, 'metadata', ignoreCase: true) ? self::METADATA : self::FILE;
     }
 
     /**
