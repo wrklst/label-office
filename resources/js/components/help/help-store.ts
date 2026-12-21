@@ -73,6 +73,7 @@ export const HELP_TOPICS: [string, string][] = [
     ['/agreement-templates', '35-agreements'],
     ['/agreements', '35-agreements'],
     ['/my-agreements', '35-agreements'],
+    ['/my-releases', '36-release-intake'],
 ];
 
 export const DEFAULT_TOPIC = '01-introduction';

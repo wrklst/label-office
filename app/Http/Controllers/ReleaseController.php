@@ -217,6 +217,7 @@ class ReleaseController extends Controller
             'movers' => IncomeReport::movers(Transaction::query()->where('release_id', $release->id), 'track_id', 30),
             'platformLinks' => PlatformLinkController::props($release),
             'linkPages' => LinkPageController::props($release),
+            'intakes' => ReleaseIntakeController::props($release),
             'databases' => Inertia::defer(fn (): array => $databases->compare($release), rescue: true),
             'genreOptions' => Options::genres(),
             'fileKinds' => array_map(fn (ReleaseFileKind $kind): array => ['value' => $kind->value, 'label' => $kind->label()], ReleaseFileKind::cases()),

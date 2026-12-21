@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\IsDeliverable;
 use App\Services\Catalog\MetadataSheet;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -20,7 +21,7 @@ use Illuminate\Support\Str;
  * @property int $agreement_id
  * @property string $title
  * @property string $kind A file, or the metadata sheet: one of the two constants below.
- * @property string $status One of the constants below.
+ * @property string $status One of the constants of IsDeliverable.
  * @property int|null $release_file_id
  * @property string|null $sheet The metadata sheet as the payee confirmed it, as the text its hash was taken of.
  * @property string|null $sheet_hash The SHA-256 of that text.
@@ -34,17 +35,11 @@ use Illuminate\Support\Str;
 #[Fillable(['agreement_id', 'title', 'kind', 'status', 'release_file_id', 'sheet', 'sheet_hash', 'returned_note', 'delivered_at', 'accepted_at'])]
 class AgreementDeliverable extends Model
 {
+    use IsDeliverable;
+
     public const string FILE = 'file';
 
     public const string METADATA = 'metadata';
-
-    public const string OPEN = 'open';
-
-    public const string DELIVERED = 'delivered';
-
-    public const string RETURNED = 'returned';
-
-    public const string ACCEPTED = 'accepted';
 
     /**
      * @return array<string, string>

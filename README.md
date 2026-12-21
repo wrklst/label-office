@@ -87,8 +87,8 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   Anthropic, Mistral, Gemini or any OpenAI-compatible one) read it; what it
   reads is a proposal you check.
 - Optional tools for mechanicals, PPD and reserves.
-- My statements and My agreements for payees, with passwordless sign-in by
-  emailed one-time code or a passkey.
+- My statements, My agreements and My releases for payees, with passwordless
+  sign-in by emailed one-time code or a passkey.
 - Payees check and confirm their own details under **My details**: legal
   name, address, VAT ID and where they are paid. Payment details are stored
   encrypted, are on no page until an admin asks for them, and are not in the
@@ -120,6 +120,12 @@ included; see [Command line](docs/50-command-line.md#migrating-from-infinite-cat
   whether it is a cover and how AI was used, and confirms. The sheet is kept
   as confirmed with a SHA-256 hash; accepting it writes composers, lyricists,
   publishers, AI declarations, language and lyrics to the tracks.
+- A release intake before the agreement: the label asks an artist for the
+  tracklist, the release details, a metadata sheet and the master of each
+  track, a cover of at least 3000 × 3000 pixels and their payment details.
+  The artist hands in each part under My releases; nothing reaches the
+  release before the label accepts it, and the agreement is then drafted
+  from the release.
 - The royalty contract is made from the signed shares with one click: the
   payee's and, on a remix, the original artist's.
 - An agreement is listed on the pages of its payee, contract, releases and

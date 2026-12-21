@@ -97,6 +97,18 @@ class ReleaseFile extends Model
         return $this->belongsTo(Track::class);
     }
 
+    /**
+     * Make this picture the cover of its release. The release shows one
+     * cover; the one before is kept as artwork.
+     */
+    public function makeCover(): void
+    {
+        self::query()->withoutGlobalScope('label')->where('release_id', $this->release_id)->where('kind', ReleaseFileKind::Cover)
+            ->whereKeyNot($this->id)->update(['kind' => ReleaseFileKind::Artwork]);
+
+        $this->update(['kind' => ReleaseFileKind::Cover, 'track_id' => null]);
+    }
+
     public function isAudio(): bool
     {
         return $this->kind === ReleaseFileKind::Audio;

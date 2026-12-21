@@ -68,6 +68,7 @@ Click a column heading to sort the table by it. The arrow at the end of a row do
 
 - A cover must be a JPEG, PNG or WebP image.
 - A release shows one cover. When you upload a new one, or change another file to the type **Cover**, the previous cover becomes **Artwork**. Nothing is deleted.
+- A cover an artist hands in through a [release intake](36-release-intake.md) is filed as **Artwork** and becomes the cover when you accept it, the same way. It has to be square and at least 3000 × 3000 pixels. A picture handed in for an agreement never becomes the cover.
 - The release page shows a reduced copy of the cover (at most 600 pixels on the longest edge). Click it to open the original.
 - The release list and the player show a square thumbnail of 96 pixels, cut from the centre of the image.
 - Reduced copies are JPEG files on a white background. They are made the first time they are needed and kept on the server, in folders named `thumbs` under `storage/app/private`, also when the files themselves are in a bucket: a list then shows its covers without asking the bucket. A copy that is missing is made again, so these folders can be emptied at any time. The original is never changed.

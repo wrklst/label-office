@@ -32,12 +32,12 @@ Addresses are relative to `/api/v1`. **Token** is the least access a token needs
 | Method | Address | Token | What it does |
 | --- | --- | --- | --- |
 | `GET` | `/agreements` | Read | The list of agreements, as its page shows it. |
-| `POST` | `/agreements` | Read and change | Add an agreement. Fields: `name` (required, string, max:255), `agreement_template_id` (required, integer, id of one of the agreement templates), `licensor` (required, one of label, artist), `payee_id` (required, integer, id of one of the payees), `artist_payee_id` (nullable, required_if:licensor,artist, integer, different:payee_id, id of one of the payees), `release_ids` (array), `release_ids.*` (integer, distinct, id of one of the releases), `track_ids` (array), `track_ids.*` (integer), `terms`, `terms.*` (nullable, string, max:5000), `terms.share` (nullable, numeric, between:0,100), `terms.publishing_share` (nullable, numeric, between:0,100), `terms.artist_share` (nullable, numeric, between:0,). |
+| `POST` | `/agreements` | Read and change | Add an agreement. Fields: `name` (required, string, max:255), `agreement_template_id` (required, integer, id of one of the agreement templates), `licensor` (required, one of label, artist), `payee_id` (required, integer, id of one of the payees), `artist_payee_id` (nullable, required_if:licensor,artist, integer, different:payee_id, id of one of the payees), `release_ids` (array), `release_ids.*` (integer, distinct, id of one of the releases), `track_ids` (array), `track_ids.*` (integer), `terms`, `intake_id` (nullable, integer, id of one of the release intakes), `terms.*` (nullable, string, max:5000), `terms.share` (nullable, numeric, between:0,100), `terms.publishing_share` (nullable, numeric, between:0,100), `terms.artist_share` (nullable, numeric, between:0,). |
 | `GET` | `/agreements/create` | Read | What the form to add an agreement offers. |
 | `POST` | `/agreements/filed` | Read and change | File a copy that was signed outside the application, such as an older agreement on paper: dropped as it is, named after its file and matched to a payee when exactly one is named in the file name. Everything else is matched afterwards on the agreement. |
 | `GET` | `/agreements/releases/{release}` | Read | A release with its tracks, for the form that chooses what an agreement covers. |
 | `GET` | `/agreements/{agreement}` | Read | One agreement, as its page shows it. |
-| `PUT` | `/agreements/{agreement}` | Read and change | Change an agreement. Fields: `name` (required, string, max:255), `agreement_template_id` (required, integer, id of one of the agreement templates), `licensor` (required, one of label, artist), `payee_id` (required, integer, id of one of the payees), `artist_payee_id` (nullable, required_if:licensor,artist, integer, different:payee_id, id of one of the payees), `release_ids` (array), `release_ids.*` (integer, distinct, id of one of the releases), `track_ids` (array), `track_ids.*` (integer), `terms`, `terms.*` (nullable, string, max:5000), `terms.share` (nullable, numeric, between:0,100), `terms.publishing_share` (nullable, numeric, between:0,100), `terms.artist_share` (nullable, numeric, between:0,). |
+| `PUT` | `/agreements/{agreement}` | Read and change | Change an agreement. Fields: `name` (required, string, max:255), `agreement_template_id` (required, integer, id of one of the agreement templates), `licensor` (required, one of label, artist), `payee_id` (required, integer, id of one of the payees), `artist_payee_id` (nullable, required_if:licensor,artist, integer, different:payee_id, id of one of the payees), `release_ids` (array), `release_ids.*` (integer, distinct, id of one of the releases), `track_ids` (array), `track_ids.*` (integer), `terms`, `intake_id` (nullable, integer, id of one of the release intakes), `terms.*` (nullable, string, max:5000), `terms.share` (nullable, numeric, between:0,100), `terms.publishing_share` (nullable, numeric, between:0,100), `terms.artist_share` (nullable, numeric, between:0,). |
 | `DELETE` | `/agreements/{agreement}` | Read and change | Delete an agreement. |
 | `POST` | `/agreements/{agreement}/contract` | Read and change | Make the contract that pays what was signed: one split for the payee at the agreed share. It is set on the linked tracks, or else on all tracks of the linked release, unless a track already has a contract: income that is accounted for one way is not silently accounted another. |
 | `POST` | `/agreements/{agreement}/deliverables/sheet` | Read and change | Ask the payee for the metadata sheet of an agreement that was sent without one. An agreement that names the metadata among what is to be delivered has it from the start. |
@@ -301,6 +301,14 @@ Addresses are relative to `/api/v1`. **Token** is the least access a token needs
 | `DELETE` | `/release-files/{release_file}` | Read and change | Delete a release file. |
 | `POST` | `/release-files/{release_file}/preview` | Read and change | Make the MP3 playback copy of an audio file (again). |
 
+## Release Intakes
+
+| Method | Address | Token | What it does |
+| --- | --- | --- | --- |
+| `POST` | `/release-intakes/{intake}/close` | Read and change | Stop asking: the payee no longer sees it, and what was accepted stays. |
+| `POST` | `/release-intakes/{intake}/items/{item}/accept` | Read and change | Take what was delivered, or mark an item as received that came another way. A form is accepted once the payee has sent it. |
+| `POST` | `/release-intakes/{intake}/items/{item}/return` | Read and change | Return (release intakes). Fields: `returned_note` (required, string, max:2000). |
+
 ## Release Metadata
 
 | Method | Address | Token | What it does |
@@ -326,6 +334,7 @@ Addresses are relative to `/api/v1`. **Token** is the least access a token needs
 | `GET` | `/releases/{release}/edit` | Read | What the form to change a release offers. |
 | `GET` | `/releases/{release}/file-previews` | Read | How far the playback copies of a release's audio files are, for the file table, which asks again while any is still being made. |
 | `POST` | `/releases/{release}/files` | Read and change | Add a release file. Fields: `file` (nullable, required_without:upload, file), `kind` (nullable, one of cover, audio, artwork, document, video, other), `track_id` (nullable, integer), `file.uploaded`. |
+| `POST` | `/releases/{release}/intakes` | Read and change | Add a release intake. Fields: `payee_id` (required, integer), `note` (nullable, string, max:5000), `asked` (required, array, min:1), `asked.*` (string). |
 | `POST` | `/releases/{release}/link-pages` | Read and change | A new page for the release, filled with the pages the release has on platforms, shops first, and tinted in the main colour of its cover. It is public from the moment it is made, at an address only its maker knows. Made as a listening link it also plays the release. |
 | `GET` | `/releases/{release}/musicbrainz` | Read | A page that sends the release to MusicBrainz's release editor at once. The user checks the edit and saves it there; MusicBrainz then comes back to musicBrainzAdded(). |
 | `GET` | `/releases/{release}/musicbrainz/added` | Read | Keep the link to the release MusicBrainz made, then add the ISRCs of its tracks through MagicISRC, as the release editor cannot. |

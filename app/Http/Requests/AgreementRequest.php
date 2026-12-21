@@ -35,6 +35,8 @@ class AgreementRequest extends LabelFormRequest
             // The tracks on offer are those of the chosen releases. One that is on two of them arrives twice.
             'track_ids.*' => ['integer', Rule::exists('release_track', 'track_id')->whereIn('release_id', array_filter((array) $this->input('release_ids'), 'is_numeric') ?: [0])],
             'terms' => ['array:'.implode(',', array_keys(Agreement::TERMS))],
+            // The release intake it is drafted from.
+            'intake_id' => ['nullable', 'integer', $this->inLabel('release_intakes')],
             'terms.*' => ['nullable', 'string', 'max:5000'],
             'terms.share' => ['nullable', 'numeric', 'between:0,100'],
             'terms.publishing_share' => ['nullable', 'numeric', 'between:0,100'],

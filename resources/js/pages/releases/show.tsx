@@ -3,6 +3,8 @@ import ReleaseController from '@/actions/App/Http/Controllers/ReleaseController'
 import { DeleteButton } from '@/components/delete-button';
 import { LinkPages } from '@/components/link-pages';
 import type { LinkPagesProps } from '@/components/link-pages';
+import { ReleaseIntakeTab } from '@/components/release-intake';
+import type { Intakes } from '@/components/release-intake';
 import { PlatformLinks } from '@/components/platform-links';
 import type { PlatformLinksProps } from '@/components/platform-links';
 import { Link, setLayoutProps, usePage } from '@inertiajs/react';
@@ -73,6 +75,7 @@ type Track = EditableTrack & {
 type Props = {
     platformLinks: PlatformLinksProps;
     linkPages: LinkPagesProps;
+    intakes: Intakes;
     release: {
         id: number;
         name: string;
@@ -233,11 +236,13 @@ const TABS = [
     'links',
     'income',
     'items',
+    'intake',
 ] as const;
 
 export default function ShowRelease({
     platformLinks,
     linkPages,
+    intakes,
     release,
     items,
     filters,
@@ -370,6 +375,19 @@ export default function ShowRelease({
                     },
                     { key: 'income', label: 'Income' },
                     { key: 'items', label: 'Items', count: items.total },
+                    {
+                        key: 'intake',
+                        label: 'Intake',
+                        // What waits for the label to look at.
+                        count: intakes.list.reduce(
+                            (sum, intake) =>
+                                sum +
+                                intake.items.filter(
+                                    (item) => item.status === 'delivered',
+                                ).length,
+                            0,
+                        ),
+                    },
                 ]}
             />
 
@@ -813,6 +831,10 @@ export default function ShowRelease({
 
                     <DatabaseRecords releaseId={release.id} />
                 </>
+            )}
+
+            {tab === 'intake' && (
+                <ReleaseIntakeTab releaseId={release.id} intakes={intakes} />
             )}
 
             {tab === 'income' && (

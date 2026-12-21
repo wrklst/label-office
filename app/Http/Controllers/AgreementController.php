@@ -9,6 +9,7 @@ use App\Models\AgreementTemplate;
 use App\Models\Contract;
 use App\Models\Payee;
 use App\Models\Release;
+use App\Models\ReleaseIntake;
 use App\Models\Track;
 use App\Models\User;
 use App\Notifications\AgreementToSign;
@@ -73,15 +74,35 @@ class AgreementController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        return Inertia::render('agreements/form', ['agreement' => null, ...$this->options()]);
+        // Drafted from a release intake: its payee and release, with nothing left to deliver.
+        $intake = $request->filled('intake') ? ReleaseIntake::query()->where('status', ReleaseIntake::COMPLETE)->whereNull('agreement_id')->with(['release', 'payee:id,name'])->find($request->integer('intake')) : null;
+
+        return Inertia::render('agreements/form', [
+            'agreement' => null,
+            'prefill' => $intake === null ? null : [
+                'intake_id' => $intake->id,
+                'name' => $intake->release->name,
+                'payee_id' => $intake->payee_id,
+                'coverage' => [Agreement::releaseRow($intake->release)],
+            ],
+            ...$this->options(),
+        ]);
     }
 
     public function store(AgreementRequest $request): RedirectResponse
     {
-        $agreement = Agreement::query()->create($request->safe()->except(['release_ids', 'track_ids']));
-        $agreement->cover($request->validated('release_ids', []), $request->validated('track_ids', []));
+        $agreement = DB::transaction(function () use ($request): Agreement {
+            $agreement = Agreement::query()->create($request->safe()->except(['release_ids', 'track_ids', 'intake_id']));
+            $agreement->cover($request->validated('release_ids', []), $request->validated('track_ids', []));
+
+            if ($request->validated('intake_id') !== null) {
+                ReleaseIntake::query()->whereKey($request->validated('intake_id'))->whereNull('agreement_id')->update(['agreement_id' => $agreement->id]);
+            }
+
+            return $agreement;
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Agreement drafted.')]);
 
@@ -321,7 +342,7 @@ class AgreementController extends Controller
      */
     public function accept(Agreement $agreement, AgreementDeliverable $deliverable): RedirectResponse
     {
-        abort_unless($deliverable->agreement_id === $agreement->id && in_array($deliverable->status, [AgreementDeliverable::OPEN, AgreementDeliverable::DELIVERED, AgreementDeliverable::RETURNED]), 409, 'Only something not accepted yet can be accepted.');
+        abort_unless($deliverable->agreement_id === $agreement->id && $deliverable->canBeAccepted(), 409, 'Only something not accepted yet can be accepted.');
 
         $sheet = $deliverable->kind === AgreementDeliverable::METADATA;
 
@@ -329,7 +350,7 @@ class AgreementController extends Controller
         abort_if($sheet && $deliverable->status !== AgreementDeliverable::DELIVERED, 409, 'A metadata sheet is accepted once the payee has confirmed it.');
 
         DB::transaction(function () use ($deliverable, $sheet): void {
-            $deliverable->update(['status' => AgreementDeliverable::ACCEPTED, 'accepted_at' => now(), 'returned_note' => null]);
+            $deliverable->markAccepted();
 
             if ($sheet) {
                 MetadataSheet::apply($deliverable);
@@ -343,11 +364,11 @@ class AgreementController extends Controller
 
     public function return(Request $request, Agreement $agreement, AgreementDeliverable $deliverable): RedirectResponse
     {
-        abort_unless($deliverable->agreement_id === $agreement->id && in_array($deliverable->status, [AgreementDeliverable::DELIVERED, AgreementDeliverable::ACCEPTED]), 409, 'Only something that was delivered can be handed back.');
+        abort_unless($deliverable->agreement_id === $agreement->id && $deliverable->canBeHandedBack(), 409, 'Only something that was delivered can be handed back.');
 
         $input = $request->validate(['returned_note' => ['required', 'string', 'max:2000']]);
 
-        $deliverable->update(['status' => AgreementDeliverable::RETURNED, 'accepted_at' => null, ...$input]);
+        $deliverable->handBack($input['returned_note']);
 
         Notification::send($agreement->people()->filter(fn ($user): bool => in_array('payee', $agreement->capacitiesOf($user))), new DeliverableReturned($agreement, $deliverable->title, $input['returned_note']));
 

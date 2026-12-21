@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\MyDetailsRequest;
 use App\Models\Label;
+use App\Models\ReleaseIntake;
 use App\Support\PayeeAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +40,14 @@ class MyDetailsController extends Controller
         $payee = (new PayeeAccess($request->user()))->payee($label) ?? abort(404);
 
         $payee->confirmDetails($request->validated());
+
+        // An intake that asks for the payee's details has them now, when they are complete.
+        ReleaseIntake::query()->withoutGlobalScope('label')->where('payee_id', $payee->id)->where('status', ReleaseIntake::OPEN)->get()
+            ->each(function (ReleaseIntake $intake): void {
+                $wasWaiting = ! $intake->isAllDelivered();
+                $intake->noteDetails();
+                $intake->tellLabelIfAllDelivered($wasWaiting);
+            });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Details confirmed.')]);
 

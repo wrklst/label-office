@@ -131,7 +131,7 @@ class MyAgreementController extends Controller
         // A metadata sheet is filled in, not sent as a file.
         $deliverable = $agreement->deliverables()->where('kind', AgreementDeliverable::FILE)->findOrFail($deliverable);
 
-        abort_if($deliverable->status === AgreementDeliverable::ACCEPTED, 409, 'This was accepted and cannot be replaced.');
+        abort_if($deliverable->isAccepted(), 409, 'This was accepted and cannot be replaced.');
 
         $max = (int) config('royalties.uploads.max_kilobytes');
         $request->validate([
@@ -154,7 +154,7 @@ class MyAgreementController extends Controller
         $kind = ReleaseFileKind::guess($upload->mimeType, $upload->extension());
         $file = $files->store($release, $upload, $kind === ReleaseFileKind::Cover ? ReleaseFileKind::Artwork : $kind, $tracks->count() === 1 ? $tracks->first() : null, $request->user());
 
-        $deliverable->update(['status' => AgreementDeliverable::DELIVERED, 'release_file_id' => $file->id, 'delivered_at' => now(), 'returned_note' => null]);
+        $deliverable->markDelivered(['release_file_id' => $file->id]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name delivered.', ['name' => $file->original_name])]);
 
@@ -256,6 +256,8 @@ class MyAgreementController extends Controller
             'agreement' => [...$agreement->only(['id', 'name']), 'label' => Label::query()->whereKey($agreement->label_id)->value('name')],
             'deliverable' => $deliverable->only(['id', 'title', 'status', 'returned_note']),
             'tracks' => MetadataSheet::draft($agreement, $deliverable),
+            'action' => route('my-agreements.sheet.confirm', [$agreement->id, $deliverable->id]),
+            'back' => ['href' => route('my-agreements.show', $agreement->id), 'label' => __('Back to the agreement')],
         ]);
     }
 
@@ -290,7 +292,7 @@ class MyAgreementController extends Controller
 
         $deliverable = $agreement->deliverables()->where('kind', AgreementDeliverable::METADATA)->findOrFail($deliverable);
 
-        abort_if($deliverable->status === AgreementDeliverable::ACCEPTED, 409, 'This was accepted and cannot be replaced.');
+        abort_if($deliverable->isAccepted(), 409, 'This was accepted and cannot be replaced.');
 
         return [$agreement, $deliverable];
     }

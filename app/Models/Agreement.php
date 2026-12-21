@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\LabelRole;
 use App\Models\Concerns\BelongsToLabel;
+use App\Services\Catalog\SheetSubject;
 use App\Support\IncomingFile;
 use App\Support\Pdf;
 use App\Support\WorkingCopy;
@@ -52,7 +53,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * @property CarbonImmutable|null $updated_at
  */
 #[Fillable(['label_id', 'agreement_template_id', 'name', 'licensor', 'payee_id', 'artist_payee_id', 'terms'])]
-class Agreement extends Model
+class Agreement extends Model implements SheetSubject
 {
     /** @use HasFactory<AgreementFactory> */
     use BelongsToLabel, HasFactory;
@@ -230,6 +231,31 @@ class Agreement extends Model
     {
         $this->releases()->sync($releaseIds);
         $this->tracks()->sync(Track::query()->withoutGlobalScope('label')->onRelease($releaseIds)->whereIn('id', $trackIds ?: [0])->pluck('id')->all());
+    }
+
+    /**
+     * The tracks its metadata sheet names: the ones chosen, or every
+     * track of its releases when it covers them as a whole.
+     *
+     * @return Collection<int, Track>
+     */
+    public function sheetTracks(): Collection
+    {
+        $chosen = $this->tracks()->orderBy('tracks.id')->get();
+
+        if ($chosen->isNotEmpty()) {
+            return $chosen;
+        }
+
+        $releaseIds = array_values($this->releases()->get(['releases.id'])->map(fn (Release $release): int => $release->id)->all());
+
+        return Track::query()->withoutGlobalScope('label')->onRelease($releaseIds)
+            ->orderBy('release_id')->orderBy('disc_number')->orderBy('track_number')->orderBy('id')->get();
+    }
+
+    public function sheetName(): string
+    {
+        return $this->name;
     }
 
     /**

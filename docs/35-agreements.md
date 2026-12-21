@@ -39,6 +39,10 @@ The label is a party to every agreement, also when an artist grants the rights: 
 
 The page of a draft shows its text as it stands. A field that is still empty shows in square brackets, such as `[share]`. The text of a draft follows the template, the payee and the label's legal details: change any of them and the draft changes with it.
 
+### Drafting from a release intake
+
+A [release intake](36-release-intake.md) asks the artist for the tracklist, the details, the masters and the cover before there is an agreement. Once you have accepted everything, **Draft the agreement** on the tab **Intake** of the release opens **New agreement** with the payee, the name of the release and the release as a whole filled in. Choose the template and the terms, and leave **Deliverables** empty: they were delivered already. The intake then leads to the agreement.
+
 ## Sending for signature
 
 **Send for signature** is offered once nothing is missing. Otherwise the page says what is: an empty field, a deleted template, or nobody who signs for the label.

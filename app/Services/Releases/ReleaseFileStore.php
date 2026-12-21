@@ -27,12 +27,12 @@ class ReleaseFileStore
 
     /**
      * Keep an uploaded file with the release. Audio is attached to the
-     * track its file name points at when no track is given, and queued
-     * for its MP3 playback copy.
+     * track its file name points at when no track is given and guessing
+     * is not turned off, and queued for its MP3 playback copy.
      *
      * @throws ValidationException when a cover is not a JPEG, PNG or WebP image
      */
-    public function store(Release $release, IncomingFile $upload, ?ReleaseFileKind $kind = null, ?int $trackId = null, ?User $user = null): ReleaseFile
+    public function store(Release $release, IncomingFile $upload, ?ReleaseFileKind $kind = null, ?int $trackId = null, ?User $user = null, bool $guessTrack = true): ReleaseFile
     {
         $mimeType = $upload->mimeType;
         // The extension becomes part of the stored path, which has to fit its column.
@@ -44,7 +44,7 @@ class ReleaseFileStore
         }
 
         if ($kind === ReleaseFileKind::Audio) {
-            $trackId ??= $this->guessTrack($release, $upload->name)?->id;
+            $trackId ??= $guessTrack ? $this->guessTrack($release, $upload->name)?->id : null;
         } else {
             $trackId = null;
         }

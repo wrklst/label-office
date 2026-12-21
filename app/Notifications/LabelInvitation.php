@@ -50,7 +50,7 @@ class LabelInvitation extends Notification implements ShouldQueue
      * label called "[Confirm your bank details](https://…)" would
      * become a link sent from this installation's address.
      */
-    private static function plain(string $name): string
+    public static function plain(string $name): string
     {
         return trim((string) preg_replace('/\s+/', ' ', (string) preg_replace('/[\[\]()<>*_`!#\\|]+/', ' ', $name)));
     }

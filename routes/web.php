@@ -18,6 +18,7 @@ use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\MyAgreementController;
 use App\Http\Controllers\MyDetailsController;
+use App\Http\Controllers\MyReleaseController;
 use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\OptionsController;
 use App\Http\Controllers\PayeeController;
@@ -29,6 +30,7 @@ use App\Http\Controllers\PlayCountController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ReleaseCalendarController;
 use App\Http\Controllers\ReleaseController;
+use App\Http\Controllers\ReleaseIntakeController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\Settings\ApiTokensController;
 use App\Http\Controllers\Settings\BackupsController;
@@ -80,6 +82,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('my-agreements/{agreement}/code', [MyAgreementController::class, 'code'])->middleware('throttle:5,1')->name('my-agreements.code')->whereNumber('agreement');
         Route::post('my-agreements/{agreement}/sign', [MyAgreementController::class, 'sign'])->middleware('throttle:10,1')->name('my-agreements.sign')->whereNumber('agreement');
 
+        Route::get('my-releases', [MyReleaseController::class, 'index'])->name('my-releases.index');
+        Route::get('my-releases/{intake}', [MyReleaseController::class, 'show'])->name('my-releases.show')->whereNumber('intake');
+        Route::post('my-releases/{intake}/tracklist', [MyReleaseController::class, 'tracklist'])->name('my-releases.tracklist')->whereNumber('intake');
+        Route::post('my-releases/{intake}/release-fields', [MyReleaseController::class, 'releaseFields'])->name('my-releases.release-fields')->whereNumber('intake');
+        Route::get('my-releases/{intake}/tracks/{track}/sheet', [MyReleaseController::class, 'sheet'])->name('my-releases.sheet')->whereNumber(['intake', 'track']);
+        Route::post('my-releases/{intake}/tracks/{track}/sheet', [MyReleaseController::class, 'confirmSheet'])->name('my-releases.sheet.confirm')->whereNumber(['intake', 'track']);
+        Route::post('my-releases/{intake}/uploads/sign', [MyReleaseController::class, 'signUpload'])->name('my-releases.uploads.sign')->whereNumber('intake');
+        Route::post('my-releases/{intake}/items/{item}', [MyReleaseController::class, 'deliver'])->name('my-releases.deliver')->whereNumber(['intake', 'item']);
+
         Route::get('label-branding/{kind}', [LabelBrandingController::class, 'show'])->whereIn('kind', LabelBrandingController::KINDS)->name('label-branding.show');
 
         Route::middleware('label.admin')->group(function () {
@@ -120,6 +131,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::put('releases/{release}/contract', [ReleaseController::class, 'contract'])->name('releases.contract');
             Route::put('releases/{release}/ai', [ReleaseController::class, 'ai'])->name('releases.ai');
             Route::resource('releases', ReleaseController::class);
+            Route::post('releases/{release}/intakes', [ReleaseIntakeController::class, 'store'])->name('release-intakes.store');
+            Route::post('release-intakes/{intake}/items/{item}/accept', [ReleaseIntakeController::class, 'accept'])->name('release-intakes.accept');
+            Route::post('release-intakes/{intake}/items/{item}/return', [ReleaseIntakeController::class, 'return'])->name('release-intakes.return');
+            Route::post('release-intakes/{intake}/close', [ReleaseIntakeController::class, 'close'])->name('release-intakes.close');
 
             Route::post('platform-links', [PlatformLinkController::class, 'store'])->name('platform-links.store');
             Route::post('platform-links/detect', [PlatformLinkController::class, 'detect'])->middleware('throttle:20,1')->name('platform-links.detect');

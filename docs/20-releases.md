@@ -216,8 +216,9 @@ Click a release name anywhere to open its page. The heading shows the name (with
 | Links    | **Where to find it**, **Link pages** and **MusicBrainz and Discogs**; see [Where to find it](#where-to-find-it) and [Link pages](#link-pages). |
 | Income   | The report of how the income developed, and **Tracks by income**.                                                                              |
 | Items    | Every name a statement, platform or manual entry used for the release or one of its tracks.                                                    |
+| Intake   | What an artist hands in for the release before the agreement: the tracklist, the details, the masters, the cover.                              |
 
-The tabs **Files**, **Links** and **Items** show how many there are.
+The tabs **Files**, **Links** and **Items** show how many there are; **Intake** shows how many parts an artist sent wait for you.
 
 ### Overview
 
@@ -260,6 +261,10 @@ How the income of the release developed, which platforms it came from and what e
 ### Items
 
 Every name a statement, platform or manual entry used for the release or one of its tracks, 25 to a page and sortable. **Manage items** above the table opens the Items list filtered to this release, and the number of transactions of an item links to those transactions. The columns are **Name on statements** (with the sources that used the name and its format group below), **Booked on** (the track, or **Whole release**, with the contract override if set), **Transactions** and **Amount**; see [Tracks, artists and items](21-tracks-artists-and-items.md#items).
+
+### Intake
+
+Ask the artist for the tracklist, the details of the release and of each track, the masters and the cover, and accept or hand back each part they send; then draft the agreement. See [Release intake](36-release-intake.md).
 
 ## Where to find it
 

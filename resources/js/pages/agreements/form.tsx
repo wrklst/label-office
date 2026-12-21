@@ -78,9 +78,17 @@ const TERMS: {
 
 export default function AgreementForm({
     agreement,
+    prefill,
     templateOptions,
 }: {
     agreement: Agreement | null;
+    /** A new agreement drafted from a release intake: its payee and release. */
+    prefill?: {
+        intake_id: number;
+        name: string;
+        payee_id: number;
+        coverage: CoveredRelease[];
+    } | null;
     templateOptions: TemplateOption[];
 }) {
     const [templateId, setTemplateId] = useState(
@@ -88,7 +96,7 @@ export default function AgreementForm({
     );
     const [licensor, setLicensor] = useState(agreement?.licensor ?? 'label');
     const [payeeId, setPayeeId] = useState<number | ''>(
-        agreement?.payee_id ?? '',
+        agreement?.payee_id ?? prefill?.payee_id ?? '',
     );
     const template = templateOptions.find(
         (option) => String(option.id) === templateId,
@@ -98,7 +106,11 @@ export default function AgreementForm({
     return (
         <Page
             title={agreement ? `Edit ${agreement.name}` : 'New agreement'}
-            description="A draft can be changed freely. Sending it for signature freezes its text."
+            description={
+                prefill
+                    ? 'Drafted from a release intake: the payee and the release are filled in. They delivered everything already, so leave the deliverables empty.'
+                    : 'A draft can be changed freely. Sending it for signature freezes its text.'
+            }
         >
             <Form
                 {...(agreement
@@ -108,6 +120,13 @@ export default function AgreementForm({
             >
                 {({ errors, processing }) => (
                     <>
+                        {prefill && (
+                            <input
+                                type="hidden"
+                                name="intake_id"
+                                value={prefill.intake_id}
+                            />
+                        )}
                         <Panel title="Agreement">
                             <div className="grid gap-6">
                                 <Field
@@ -120,7 +139,9 @@ export default function AgreementForm({
                                     <Input
                                         id="name"
                                         name="name"
-                                        defaultValue={agreement?.name}
+                                        defaultValue={
+                                            agreement?.name ?? prefill?.name
+                                        }
                                         placeholder="Example Song – Example Remix"
                                         required
                                     />
@@ -218,7 +239,11 @@ export default function AgreementForm({
                             description="The releases the agreement covers. Of each release it covers everything, or only the tracks you tick: on a remix release, the one or two remixes this deal is for."
                         >
                             <CoverageFields
-                                initial={agreement?.coverage ?? []}
+                                initial={
+                                    agreement?.coverage ??
+                                    prefill?.coverage ??
+                                    []
+                                }
                                 params={{ payee_id: payeeId }}
                             />
                             {(errors.release_ids ??

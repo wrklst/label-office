@@ -151,17 +151,15 @@ class ReleaseFileController extends Controller
         ]);
 
         $kind = ReleaseFileKind::from($validated['kind']);
+        $wasAudio = $releaseFile->isAudio();
 
         if ($kind === ReleaseFileKind::Cover) {
             if (! in_array($releaseFile->mime_type, ReleaseFileStore::COVER_TYPES, true)) {
                 return back()->withErrors(['kind' => 'A cover must be a JPEG, PNG or WebP image.']);
             }
 
-            ReleaseFile::query()->where('release_id', $releaseFile->release_id)->where('kind', ReleaseFileKind::Cover)
-                ->whereKeyNot($releaseFile->id)->update(['kind' => ReleaseFileKind::Artwork]);
+            $releaseFile->makeCover();
         }
-
-        $wasAudio = $releaseFile->isAudio();
 
         $releaseFile->update([
             'kind' => $kind,

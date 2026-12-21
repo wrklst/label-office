@@ -218,6 +218,14 @@ class Track extends Model
     }
 
     /**
+     * The title with its version: "Example Track (Remix)".
+     */
+    public function title(): string
+    {
+        return $this->version ? "{$this->name} ({$this->version})" : $this->name;
+    }
+
+    /**
      * @return BelongsTo<Artist, $this>
      */
     public function artist(): BelongsTo

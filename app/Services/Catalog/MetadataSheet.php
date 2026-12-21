@@ -2,21 +2,21 @@
 
 namespace App\Services\Catalog;
 
-use App\Models\Agreement;
 use App\Models\AgreementDeliverable;
-use App\Models\Release;
+use App\Models\ReleaseIntakeItem;
 use App\Models\Track;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
 
 /**
- * The metadata sheet of an agreement: what the payee says about each
- * track the agreement is about, who wrote it and with which share, what
+ * The metadata sheet: what the payee says about each track an agreement
+ * or a release intake asks about, who wrote it and with which share, what
  * it samples, whether it is a cover, how AI was used. The payee fills it
- * in under My agreements and confirms it; the confirmed sheet is kept as
- * a text with its SHA-256, like the text of the agreement itself, and
- * what the tracks have fields for is written to them once the label
- * accepts it.
+ * in and confirms it; the confirmed sheet is kept as a text with its
+ * SHA-256, like the text of an agreement itself, and what the tracks
+ * have fields for is written to them once the label accepts it.
+ *
+ * It is held by the deliverable of an agreement or by the item of an
+ * intake, which keep the text under different names.
  */
 class MetadataSheet
 {
@@ -25,40 +25,22 @@ class MetadataSheet
     public const array AI_USE = ['none', 'partly', 'all'];
 
     /**
-     * The tracks the agreement is about: the ones chosen, or every track
-     * of its releases when it covers them as a whole.
-     *
-     * @return Collection<int, Track>
-     */
-    public static function tracks(Agreement $agreement): Collection
-    {
-        $chosen = $agreement->tracks()->orderBy('tracks.id')->get();
-
-        if ($chosen->isNotEmpty()) {
-            return $chosen;
-        }
-
-        return Track::query()->withoutGlobalScope('label')->onRelease(self::releaseIds($agreement))
-            ->orderBy('release_id')->orderBy('disc_number')->orderBy('track_number')->orderBy('id')->get();
-    }
-
-    /**
      * What the form opens with: the sheet confirmed last, or for a first
      * time what the label has on the tracks, for the payee to correct.
      *
      * @return list<array<string, mixed>>
      */
-    public static function draft(Agreement $agreement, AgreementDeliverable $deliverable): array
+    public static function draft(SheetSubject $subject, AgreementDeliverable|ReleaseIntakeItem $holder): array
     {
-        $confirmed = collect(self::read($deliverable)['tracks'] ?? [])->keyBy('track_id');
+        $confirmed = collect(self::read($holder)['tracks'] ?? [])->keyBy('track_id');
 
-        return array_values(self::tracks($agreement)->map(function (Track $track) use ($confirmed): array {
+        return array_values($subject->sheetTracks()->map(function (Track $track) use ($confirmed): array {
             $composers = $track->credits['composers'] ?? [];
             $lyricists = $track->credits['lyricists'] ?? [];
 
             return [
                 'track_id' => $track->id,
-                'title' => self::title($track),
+                'title' => $track->title(),
                 'writers' => array_map(fn (string $name): array => [
                     'name' => $name,
                     'role' => match (true) {
@@ -88,12 +70,12 @@ class MetadataSheet
      * Keep what the payee confirmed, as the text its hash is taken of.
      *
      * @param  array<mixed>  $tracks  As MetadataSheetRequest validated them.
-     * @return bool False, and nothing is kept, when the sheet does not name every track of the agreement and no other.
+     * @return bool False, and nothing is kept, when the sheet does not name every track of the subject and no other.
      */
-    public static function confirm(AgreementDeliverable $deliverable, Agreement $agreement, array $tracks, User $user): bool
+    public static function confirm(AgreementDeliverable|ReleaseIntakeItem $holder, SheetSubject $subject, array $tracks, User $user): bool
     {
         $tracks = array_values(array_filter($tracks, is_array(...)));
-        $titles = self::tracks($agreement)->mapWithKeys(fn (Track $track): array => [$track->id => self::title($track)]);
+        $titles = $subject->sheetTracks()->mapWithKeys(fn (Track $track): array => [$track->id => $track->title()]);
         $named = array_map(fn (array $track): int => (int) ($track['track_id'] ?? 0), $tracks);
 
         if (collect($named)->sort()->values()->all() !== $titles->keys()->sort()->values()->all()) {
@@ -101,7 +83,7 @@ class MetadataSheet
         }
 
         $sheet = (string) json_encode([
-            'agreement' => $agreement->name,
+            'agreement' => $subject->sheetName(),
             'confirmed_by' => $user->name,
             'confirmed_at' => now()->toIso8601String(),
             'tracks' => array_map(fn (array $track): array => [
@@ -132,13 +114,8 @@ class MetadataSheet
             ], $tracks),
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
-        $deliverable->update([
-            'status' => AgreementDeliverable::DELIVERED,
-            'sheet' => $sheet,
-            'sheet_hash' => hash('sha256', $sheet),
-            'delivered_at' => now(),
-            'returned_note' => null,
-        ]);
+        $column = self::column($holder);
+        $holder->markDelivered([$column => $sheet, "{$column}_hash" => hash('sha256', $sheet)]);
 
         return true;
     }
@@ -148,9 +125,10 @@ class MetadataSheet
      *
      * @return array{agreement: string, confirmed_by: string, confirmed_at: string, tracks: list<array<string, mixed>>}|null
      */
-    public static function read(AgreementDeliverable $deliverable): ?array
+    public static function read(AgreementDeliverable|ReleaseIntakeItem $holder): ?array
     {
-        $sheet = $deliverable->sheet === null ? null : json_decode($deliverable->sheet, true);
+        $text = $holder->getAttribute(self::column($holder));
+        $sheet = is_string($text) ? json_decode($text, true) : null;
 
         return is_array($sheet) && is_array($sheet['tracks'] ?? null) ? [
             'agreement' => (string) ($sheet['agreement'] ?? ''),
@@ -166,14 +144,15 @@ class MetadataSheet
      * publishers its publishers, so the exports carry them; shares,
      * samples and what it covers stay on the sheet.
      */
-    public static function apply(AgreementDeliverable $deliverable): void
+    public static function apply(AgreementDeliverable|ReleaseIntakeItem $holder): void
     {
         // ponytail: shares, IPI numbers, samples and covers are read on the sheet only; give tracks fields for them when an export needs them.
-        $releaseIds = self::releaseIds($deliverable->agreement);
+        $subject = $holder instanceof ReleaseIntakeItem ? $holder : $holder->agreement;
+        // Only a track the sheet is still about.
+        $tracks = $subject->sheetTracks()->keyBy('id');
 
-        foreach (self::read($deliverable)['tracks'] ?? [] as $entry) {
-            // Only a track that is still on a release of the agreement.
-            $track = Track::query()->withoutGlobalScope('label')->onRelease($releaseIds)->whereKey($entry['track_id'] ?? 0)->first();
+        foreach (self::read($holder)['tracks'] ?? [] as $entry) {
+            $track = $tracks->get((int) ($entry['track_id'] ?? 0));
 
             if ($track === null) {
                 continue;
@@ -195,15 +174,10 @@ class MetadataSheet
     }
 
     /**
-     * @return list<int>
+     * Where the holder keeps the confirmed text.
      */
-    private static function releaseIds(Agreement $agreement): array
+    private static function column(AgreementDeliverable|ReleaseIntakeItem $holder): string
     {
-        return array_values($agreement->releases()->get(['releases.id'])->map(fn (Release $release): int => $release->id)->all());
-    }
-
-    private static function title(Track $track): string
-    {
-        return $track->version ? "{$track->name} ({$track->version})" : $track->name;
+        return $holder instanceof ReleaseIntakeItem ? 'payload' : 'sheet';
     }
 }

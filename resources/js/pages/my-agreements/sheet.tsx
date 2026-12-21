@@ -1,6 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
 import { Plus, X } from 'lucide-react';
-import MyAgreementController from '@/actions/App/Http/Controllers/MyAgreementController';
 import { WRITER_ROLES } from '@/components/agreement-deliverables';
 import type {
     SheetSample,
@@ -14,7 +13,7 @@ import { Notice, Page, Panel } from '@/components/page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { index, show } from '@/routes/my-agreements';
+import { index } from '@/routes/my-agreements';
 
 const NEW_WRITER: SheetWriter = {
     name: '',
@@ -31,12 +30,21 @@ const NEW_SAMPLE: SheetSample = { what: '', link: '', cleared: false };
 const WRITER_COLUMNS =
     'gap-2 md:grid-cols-[minmax(0,2fr)_10rem_5.5rem_8.5rem_6.5rem_minmax(0,2fr)_2.25rem]';
 
+/**
+ * The metadata sheet of an agreement, and of a track a release intake
+ * asks about: what it is for, where it is confirmed and where it leads
+ * back to come with it.
+ */
 export default function MetadataSheet({
     agreement,
     deliverable,
     tracks: opened,
+    action,
+    back,
 }: {
-    agreement: { id: number; name: string; label: string | null };
+    agreement: { name: string; label: string | null };
+    action: string;
+    back: { href: string; label: string };
     deliverable: {
         id: number;
         title: string;
@@ -86,7 +94,7 @@ export default function MetadataSheet({
             description={`For “${agreement.name}” with ${label}. Say for every track who wrote it and with which share, what it samples, whether it is a cover and how AI was used. Societies, shops and distributors ask the label for exactly this.`}
             actions={
                 <Button variant="outline" asChild>
-                    <Link href={show(agreement.id)}>Back to the agreement</Link>
+                    <Link href={back.href}>{back.label}</Link>
                 </Button>
             }
         >
@@ -100,13 +108,7 @@ export default function MetadataSheet({
                 className="grid gap-6"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    form.post(
-                        MyAgreementController.confirmSheet.url([
-                            agreement.id,
-                            deliverable.id,
-                        ]),
-                        { preserveScroll: true },
-                    );
+                    form.post(action, { preserveScroll: true });
                 }}
             >
                 {tracks.map((track, position) => {
