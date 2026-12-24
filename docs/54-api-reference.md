@@ -14,9 +14,9 @@ Addresses are relative to `/api/v1`. **Token** is the least access a token needs
 | `GET` | `/website/artists` | Website | The artists of the label, by name: those on its roster and those with a public release. "roster=1" narrows them to the roster. |
 | `GET` | `/website/artists/{artist}` | Website | One artist, by number or by the address the label gave them, with their profile, their public releases, newest first, and the files the label marked for the website. |
 | `GET` | `/website/artists/{artist}/image` | Signed address | The picture of an artist a website shows, one on the roster or with a public release, under a signed address like a cover. |
-| `GET` | `/website/releases` | Website | The public releases, newest first. "artist" narrows them to the releases of one artist, "search" to a name or catalog number. |
-| `GET` | `/website/releases/{release}` | Website | One public release with its tracks. |
-| `GET` | `/website/releases/{release}/cover-{size}.jpg` | Signed address | The cover of a public release. The address carries a signature in place of a token, so a page can show the image; it stops working when the release is no longer public. |
+| `GET` | `/website/releases` | Website | The public releases, newest first. "artist" narrows them to the releases of one artist, "search" to a name or catalog number. "upcoming=1" adds those not announced yet and needs a Read token. |
+| `GET` | `/website/releases/{release}` | Website | One public release with its tracks. "upcoming=1" also finds one not announced yet and needs a Read token. |
+| `GET` | `/website/releases/{release}/cover-{size}.jpg` | Signed address | The cover of a public release. The address carries a signature in place of a token, so a page can show the image; it stops working when the release is no longer public. The address of one not announced yet says so, and works for an hour. |
 
 ## Agreement Templates
 

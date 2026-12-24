@@ -6,6 +6,7 @@ use App\Enums\ArtistRole;
 use App\Models\Artist;
 use App\Models\PlatformLink;
 use App\Models\Release;
+use App\Models\ReleaseFile;
 use App\Models\Track;
 use App\Services\Catalog\PlatformLinks;
 use App\Services\Releases\ArtistCredits;
@@ -48,11 +49,24 @@ class ReleaseResource extends JsonResource
             'c_line' => $this->c_line,
             'description' => $this->press_release,
             'cover' => $this->cover === null ? null : collect(ReleaseImageSize::cases())->mapWithKeys(fn (ReleaseImageSize $size): array => [
-                $size->value => URL::signedRoute('api.website.cover', ['release' => $this->id, 'size' => $size->value, 'v' => $this->cover->id]),
+                $size->value => self::coverAddress($this->resource, $this->cover, $size),
             ])->all(),
             'links' => self::links($this->platformLinks),
             'tracks' => TrackResource::collection($this->whenLoaded('tracks')),
         ];
+    }
+
+    /**
+     * For good, or for an hour while the release is not announced yet:
+     * whoever has such an address sees the cover without a token.
+     */
+    private static function coverAddress(Release $release, ReleaseFile $cover, ReleaseImageSize $size): string
+    {
+        $parameters = ['release' => $release->id, 'size' => $size->value, 'v' => $cover->id];
+
+        return $release->isAnnounced()
+            ? URL::signedRoute('api.website.cover', $parameters)
+            : URL::temporarySignedRoute('api.website.cover', now()->addHour(), [...$parameters, 'upcoming' => 1]);
     }
 
     /**

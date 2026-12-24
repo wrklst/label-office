@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ApiAccess;
 use App\Http\Controllers\ArtistImageController;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Website\ArtistResource;
@@ -20,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Passport\AccessToken;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -29,6 +31,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * their profiles and the files the label marked for it. Nothing of
  * the label's accounts, contracts, notes or unannounced releases is
  * here, so a token that only reads this may sit in the code of a page.
+ * A program that prepares releases before they are announced, as the
+ * admin of a shop does, asks for them with "upcoming=1" and a token
+ * that reads the whole label.
  * The fields are fixed: a website built on them keeps working when the
  * app changes.
  */
@@ -54,13 +59,15 @@ class WebsiteController extends Controller
     /**
      * The public releases, newest first. "artist" narrows them to the
      * releases of one artist, "search" to a name or catalog number.
+     * "upcoming=1" adds those not announced yet and needs a Read token.
      */
     public function releases(Request $request): AnonymousResourceCollection
     {
         $search = trim((string) $request->query('search'));
 
         return ReleaseResource::collection(
-            Release::query()->announced()
+            Release::query()
+                ->unless($this->showsUpcoming($request), fn (Builder $releases) => $releases->announced())
                 ->with(['artist:id,name', 'artists:id,name', 'cover', 'platformLinks' => fn ($links) => $links->whereNull('dismissed_at')])
                 ->when($request->integer('artist'), fn (Builder $releases, int $artist) => $this->creditedTo($releases, $artist))
                 ->when($search !== '', fn (Builder $releases) => $releases->where(fn (Builder $matching) => $matching
@@ -71,11 +78,12 @@ class WebsiteController extends Controller
     }
 
     /**
-     * One public release with its tracks.
+     * One public release with its tracks. "upcoming=1" also finds one
+     * not announced yet and needs a Read token.
      */
-    public function release(Release $release): ReleaseResource
+    public function release(Request $request, Release $release): ReleaseResource
     {
-        abort_unless(Release::query()->announced()->whereKey($release->id)->exists(), 404);
+        abort_unless($this->showsUpcoming($request) || $release->isAnnounced(), 404);
 
         return new ReleaseResource($release->load([
             'artist:id,name', 'artists:id,name', 'cover',
@@ -114,11 +122,15 @@ class WebsiteController extends Controller
     /**
      * The cover of a public release. The address carries a signature in
      * place of a token, so a page can show the image; it stops working
-     * when the release is no longer public.
+     * when the release is no longer public. The address of one not
+     * announced yet says so, and works for an hour.
      */
-    public function cover(Release $release, ReleaseImageSize $size, ReleaseImageVariants $variants): Response
+    public function cover(Request $request, Release $release, ReleaseImageSize $size, ReleaseImageVariants $variants): Response
     {
-        abort_unless(Release::query()->withoutGlobalScope('label')->announced()->whereKey($release->id)->exists(), 404);
+        // Under the signature: only ReleaseResource writes this into an address, and never without an end.
+        $isUpcoming = $request->boolean('upcoming');
+
+        abort_unless($isUpcoming || $release->isAnnounced(), 404);
 
         $file = $release->cover ?? abort(404);
 
@@ -128,7 +140,10 @@ class WebsiteController extends Controller
             abort(404);
         }
 
-        return Storage::disk(ReleaseImageVariants::DISK)->response($path, "cover-{$size->value}.jpg", self::imageHeaders('image/jpeg'));
+        return Storage::disk(ReleaseImageVariants::DISK)->response($path, "cover-{$size->value}.jpg", [
+            ...self::imageHeaders('image/jpeg'),
+            ...($isUpcoming ? ['Cache-Control' => 'private, no-store'] : []),
+        ]);
     }
 
     /**
@@ -223,6 +238,27 @@ class WebsiteController extends Controller
         return $releases->where(fn (Builder $credited) => $credited
             ->where('releases.artist_id', $artistId)
             ->orWhereHas('artists', fn (Builder $artists) => $artists->whereKey($artistId)));
+    }
+
+    /**
+     * Whether the request asks for releases the public may not know of
+     * yet. A token that sits in the code of a page never gets them.
+     */
+    private function showsUpcoming(Request $request): bool
+    {
+        if (! $request->boolean('upcoming')) {
+            return false;
+        }
+
+        $token = $request->user()?->currentAccessToken();
+
+        abort_unless(
+            $token instanceof AccessToken && ($token->can(ApiAccess::Read->value) || $token->can(ApiAccess::CONNECTED_APP)),
+            403,
+            'Releases that are not announced yet need a token with the access Read.',
+        );
+
+        return true;
     }
 
     private function perPage(Request $request): int

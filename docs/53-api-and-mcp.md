@@ -132,6 +132,8 @@ A release is **public** once its release date has come, or its pre-order date if
 | `GET /website/artists`                 | The artists, by name. `roster=1` narrows them to the roster.                                                     |
 | `GET /website/artists/{id or address}` | One artist with their profile, their public releases and the files marked **On website**.                        |
 
+A program that prepares releases before the public knows of them, such as the admin of a shop, adds `upcoming=1` to `/website/releases` or `/website/releases/{id}`. The answer then also has the releases that are not announced yet, with or without a date, in the same fields. This needs a token with the access **Read**; a **Website** token gets status 403, because it may sit in the code of a page. Keep a **Read** token on a server: it opens everything an admin of the label sees.
+
 Lists hold 24 records a page; `per_page` takes up to 100 and `page` the page. Beside `data`, an answer names the pages under `links` and `meta`.
 
 ```js
@@ -191,6 +193,7 @@ An `<img>` cannot send a token. The addresses of covers, artist pictures and fil
 
 - Sizes: `thumb` (a 96 pixel square), `medium` (600 pixels), `share` (1200) and `large` (3000).
 - An address keeps working as long as what it shows is public. The cover of a release that is taken back, or a file that is no longer ticked **On website**, answers 404 whatever the address says.
+- The cover of a release that is not announced yet has an address that works for an hour. Load the image when you get the address. In it, `v` stays the same until the cover changes.
 - A new cover gets a new address. Take the addresses from the API when the site is built or the page is loaded instead of keeping them for good.
 - Browsers and caches may keep a cover for a year and a file of an artist for a day. A file taken off the website can still be shown from such a copy until the day is over.
 

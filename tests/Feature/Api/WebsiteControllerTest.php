@@ -139,6 +139,51 @@ test('a release that is not public, or of another label, gets 404', function () 
     withApiToken($token)->getJson("/api/v1/website/releases/{$foreign->id}")->assertNotFound();
 });
 
+test('a token that reads the label gets the upcoming releases too, when it asks for them', function (ApiAccess $access) {
+    $label = Label::factory()->create();
+    releaseThatIsOut($label, ['name' => 'Out']);
+    $upcoming = releaseThatIsOut($label, ['name' => 'Upcoming', 'released_on' => '2027-01-15']);
+    releaseThatIsOut($label, ['name' => 'Without a date', 'released_on' => null]);
+    $foreign = releaseThatIsOut(Label::factory()->create(), ['released_on' => '2027-01-15']);
+    $token = apiToken($label, $access);
+
+    withApiToken($token)->getJson('/api/v1/website/releases?upcoming=1')->assertOk()->assertJsonPath('data.*.name', ['Upcoming', 'Out', 'Without a date']);
+    withApiToken($token)->getJson("/api/v1/website/releases/{$upcoming->id}?upcoming=1")->assertOk()->assertJsonPath('data.name', 'Upcoming');
+    withApiToken($token)->getJson("/api/v1/website/releases/{$foreign->id}?upcoming=1")->assertNotFound();
+
+    withApiToken($token)->getJson('/api/v1/website/releases')->assertJsonPath('data.*.name', ['Out']);
+    withApiToken($token)->getJson("/api/v1/website/releases/{$upcoming->id}")->assertNotFound();
+})->with([ApiAccess::Read, ApiAccess::Write]);
+
+test('a website token never gets the upcoming releases', function () {
+    $label = Label::factory()->create();
+    $upcoming = releaseThatIsOut($label, ['name' => 'Kept Back', 'released_on' => '2027-01-15']);
+    $token = apiToken($label, ApiAccess::Website);
+
+    withApiToken($token)->getJson('/api/v1/website/releases?upcoming=1')->assertForbidden()->assertDontSee('Kept Back');
+    withApiToken($token)->getJson("/api/v1/website/releases/{$upcoming->id}?upcoming=1")->assertForbidden();
+});
+
+test('the cover of an upcoming release opens for an hour, and its address can not be made to last', function () {
+    $label = Label::factory()->create();
+    $release = releaseThatIsOut($label, ['released_on' => '2027-01-15']);
+    Storage::disk('local')->put('releases/cover.jpg', UploadedFile::fake()->image('cover.jpg', 800, 800)->getContent());
+    $cover = ReleaseFile::factory()->create(['label_id' => $label->id, 'release_id' => $release->id, 'kind' => ReleaseFileKind::Cover, 'path' => 'releases/cover.jpg', 'original_name' => 'cover.jpg', 'mime_type' => 'image/jpeg']);
+
+    $address = withApiToken(apiToken($label, ApiAccess::Read))->getJson("/api/v1/website/releases/{$release->id}?upcoming=1")->json('data.cover.medium');
+
+    expect($address)->toContain("v={$cover->id}");
+    expect($this->get($address)->assertOk()->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('public');
+    $this->get(preg_replace('/expires=\d+&/', '', $address))->assertForbidden();
+    // A lasting address, as one gets while a release is public, does not open an upcoming one.
+    $lasting = URL::signedRoute('api.website.cover', ['release' => $release->id, 'size' => 'medium']);
+    $this->get($lasting)->assertNotFound();
+    $this->get("{$lasting}&upcoming=1")->assertForbidden();
+
+    $this->travel(61)->minutes();
+    $this->get($address)->assertForbidden();
+});
+
 test('the releases can be narrowed to an artist and to a search, and a page holds 100 at most', function () {
     $label = Label::factory()->create();
     $first = releaseThatIsOut($label, ['name' => 'Alpha', 'catalog_number' => 'EX001']);

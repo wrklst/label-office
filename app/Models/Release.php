@@ -211,6 +211,14 @@ class Release extends Model
     }
 
     /**
+     * Whether the release is one of those: see scopeAnnounced().
+     */
+    public function isAnnounced(): bool
+    {
+        return $this->released_on?->lte(today()) || $this->preorder_on?->lte(today());
+    }
+
+    /**
      * The tracks on the release in their order, each with the number it has
      * here: a track that is on several releases has one per release.
      *
